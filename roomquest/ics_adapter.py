@@ -583,6 +583,33 @@ def _finite_calendar_subscription(source, calendar, events):
             and sum(component.name == 'VEVENT' for component in calendar.subcomponents) == len(events))
 
 
+def _explicit_google_occurrences(calendar, events):
+    """Check whether batching can split the feed without separating a series."""
+    if sum(component.name == 'VEVENT' for component in calendar.subcomponents) != len(events):
+        return False
+    anchors = set()
+    singles = set()
+    series = set()
+    for event in events:
+        uid = str(event.get('UID', ''))
+        if not uid or any(key in event for key in ('RRULE', 'EXRULE', 'RDATE', 'EXDATE')):
+            return False
+        if 'RECURRENCE-ID' not in event:
+            if uid in singles:
+                return False
+            singles.add(uid)
+            continue
+        anchor = event.decoded('RECURRENCE-ID')
+        if not _aware(anchor) or event['RECURRENCE-ID'].params.get('RANGE'):
+            return False
+        identity = (uid, anchor.astimezone(timezone.utc))
+        if identity in anchors:
+            return False
+        anchors.add(identity)
+        series.add(uid)
+    return singles.isdisjoint(series)
+
+
 def _finite_subscription_payloads(calendar, events):
     """Keep publisher headers/timezones and normalize every validated component.
 
@@ -627,9 +654,10 @@ def parse(payload, source, *, legacy=False, include_description=False):
     events=cal.walk("VEVENT")
     original_event_count = len(events)
     if len(events)>MAX_RAW_ICS_COMPONENTS:raise ValueError("source_record_limit")
-    google_archive = not mecklenburg and bool(re.fullmatch(
+    archive_url = source.get('feed_url') or source.get('url') or ''
+    google_archive = archive_url != MECKLENBURG_LIBRARY_FEED and bool(re.fullmatch(
         r'https://calendar[.]google[.]com/calendar/ical/[^/?#]+/public/basic[.]ics',
-        source.get('feed_url') or source.get('url') or '',
+        archive_url,
     ))
     if google_archive:
         trimmed = _prune_expired_until_groups(cal, datetime.now(timezone.utc), google_archive=True)
@@ -713,19 +741,23 @@ def parse(payload, source, *, legacy=False, include_description=False):
             raise ValueError('source_record_limit')
     # Feed histories can precede the future records. Keep the existing 1000-item
     # parser bound honest instead of silently calling a truncated feed empty.
-    if len(events)>NORMALIZER_COMPONENT_BATCH and not finite_subscription:
+    batch_explicit = (google_archive and len(events) > NORMALIZER_COMPONENT_BATCH
+                      and _explicit_google_occurrences(cal, events))
+    if len(events)>NORMALIZER_COMPONENT_BATCH and not (finite_subscription or batch_explicit):
         raise ValueError("source_record_limit")
     date_notices = _civic_dates(cal, source)
     # Keep the occurrence's own native image on every ICS path. The shared
     # normalizer reads already-fetched VEVENT fields after recurrence expansion;
     # image retention must not depend on the legacy venue/description switch.
     payloads = (_finite_subscription_payloads(cal, events)
-                if finite_subscription and original_event_count > NORMALIZER_COMPONENT_BATCH else (payload,))
+                if batch_explicit or (finite_subscription and original_event_count > NORMALIZER_COMPONENT_BATCH) else (payload,))
     result = []
     for normalized_payload in payloads:
         result.extend(parse_ics_preview(normalized_payload,allow_ongoing=True,include_images=True, include_description=True,
                                        sanitize_description=not include_description,
                                        include_source_semantics=source.get('ical_optimization_enabled') is True))
+    if batch_explicit and len({(row['id'], row['starts_at']) for row in result}) != len(result):
+        raise ValueError('recurrence_identity_conflict')
     if not result and not date_notices and unsupported:raise ValueError(unsupported[0])
     # Known native publisher identities may supply an event page when URL is
     # absent. Otherwise retain the validated actual feed fallback. Never guess a
