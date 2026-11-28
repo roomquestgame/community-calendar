@@ -79,3 +79,13 @@ def test_slow_calendar_progresses_across_runs_and_rechecks_permission(monkeypatc
     denied = records()
     cp.enrich_missing_descriptions(denied, source, fetch, None)
     assert all(not r.get('description') for r in denied)
+
+
+def test_matched_detail_expands_teaser_and_preserves_primary_on_empty_detail():
+    from roomquest.iowa_civicplus import _apply_detail
+    url = 'https://city.example.org/calendar.aspx?EID=81'
+    row = {'description': 'For children under five. ' + url}
+    _apply_detail(row, url, '')
+    assert row['description'].endswith(url)
+    _apply_detail(row, url, 'Join us for songs, books and interactive activities.')
+    assert row['description'] == 'For children under five.\n\nJoin us for songs, books and interactive activities.'

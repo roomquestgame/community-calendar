@@ -188,3 +188,12 @@ def test_optional_venue_fallback_does_not_bypass_publisher_robots():
         raise PreviewError('robots_denied')
     with pytest.raises(PreviewError,match='^robots_denied$'):
         collect({**SOURCE,'source_key':'municipal_chambermaster_fixture'},xml,monotonic()+5,denied)
+
+
+def test_growthzone_publishes_same_cleaned_description_used_for_fingerprinting():
+    xml, _ = payload()
+    root = ET.fromstring(xml)
+    ET.SubElement(root.find('EventDisplay'), 'Description').text = '<p>Meet local growers.</p>'
+    [row] = parse_growthzone_preview(ET.tostring(root, encoding='unicode'), SOURCE, retain_original=True)
+    assert row['description'] == 'Meet local growers.'
+    assert row['collector_event_content_v1']['facts']['description'] == row['description']

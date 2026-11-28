@@ -93,6 +93,18 @@ def _detail_cache(feed, entries=None):
         return {}
 
 
+def _apply_detail(row, url, narrative):
+    if not narrative:
+        return
+    primary = (row.get('description') or '').removesuffix(url).strip()
+    if not primary or primary.casefold() in narrative.casefold():
+        row['description'] = narrative
+    elif narrative.casefold() not in primary.casefold():
+        combined = primary + '\n\n' + narrative
+        if len(combined) <= 12000:
+            row['description'] = combined
+
+
 def enrich_missing_descriptions(records, source, fetch, deadline):
     """Match a CivicPlus event permalink to the exact calendar occurrence."""
     from roomquest.event_description import description
@@ -105,10 +117,15 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
         return
     candidates = []
     for row in records:
-        if row.get('description') or row.get('civic_notice'):
+        if row.get('civic_notice'):
             continue
         url = row.get('event_url')
         if not url or civicplus_detail_url(url, row['id'].split('__', 1)[0], feed) != url:
+            continue
+        # Some CivicPlus exports send a short teaser followed by the exact
+        # event permalink. Keep its facts when the event page expands on it.
+        primary = (row.get('description') or '').strip()
+        if primary and (not primary.endswith(url) or len(primary.removesuffix(url).strip()) > 200):
             continue
         identity = [url, row['title'], row['starts_at'], row.get('timezone') or source.get('timezone')]
         key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
@@ -129,13 +146,13 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
             except PreviewError:
                 permitted = False
             if permitted:
-                row['description'] = entry[1]
+                _apply_detail(row, url, entry[1])
                 retained[key] = entry
         else:
             pending.append((key, url, row))
     pages = {}
     updated = False
-    for key, url, row in pending:
+    for key, url, row in sorted(pending, key=lambda item: bool(item[2].get('description'))):
         if url not in pages:
             if len(pages) >= 20 or (deadline is not None and monotonic() + 2 >= deadline):
                 continue
@@ -174,7 +191,7 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 continue
             if matches:
                 narrative = description(str(body))
-                row['description'] = narrative
+                _apply_detail(row, url, narrative)
                 retained[key] = [now + (96 if narrative else 4) * 3600, narrative]
                 updated = True
                 break

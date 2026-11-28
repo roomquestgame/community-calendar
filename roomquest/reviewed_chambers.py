@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
 from roomquest.collection_window import calendar_anchor
 from roomquest.mapsee_adapter import record, timestamp, plain
+from roomquest.event_description import description as clean_description
 from roomquest.publisher_evidence import attach, optional_description
 from roomquest.mycountyparks import cancelled
 
@@ -97,7 +98,7 @@ def collect(source, payload, *, now=None, retain_original=False):
         ident=e.findtext('EventID') or '';slug=e.findtext('Slug') or ''
         if not re.fullmatch(r'[1-9][0-9]{0,19}',ident) or not slug or len(slug)>300 or not all(c.isalnum() or c=='-' for c in slug):
             raise ValueError('publisher_identity_changed')
-        title=plain(e.findtext('Name'));description=plain(e.findtext('Description'))[:2000]
+        title=plain(e.findtext('Name'));description=clean_description(e.findtext('Description'))
         if not title or cancelled(title,description):continue
         starts=timestamp(e.findtext('StartDate'),identity[1]);ends=timestamp(e.findtext('EndDate'),identity[1])
         if not starts or starts>=now+timedelta(days=60):continue
@@ -149,7 +150,7 @@ def collect(source, payload, *, now=None, retain_original=False):
             if raw_start is not None and (raw_end is None or (raw_end.tzinfo is None) == (raw_start.tzinfo is None)):
                 schedule = 'local' if raw_start.tzinfo is None else 'utc'
                 facts = {
-                    'title': title, 'description': plain(e.findtext('Description')) or None,
+                    'title': title, 'description': description or None,
                     'is_all_day': False, 'publisher_status': 'scheduled',
                     f'starts_at_{schedule}': raw_start.isoformat(),
                     f'ends_at_{schedule}': raw_end.isoformat() if raw_end else None,
