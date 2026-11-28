@@ -55,6 +55,7 @@ def is_calendar_subscription_url(url):
         feed = [value for key, value in params if key.lower() == "feed"]
         return bool(
             path.endswith(".ics") or ical == ["1"]
+            or path.rstrip("/") == "/events/feed/ical"
             or path.endswith("/ical_subscribe.php")
             or (path.endswith("/icalendar.aspx") and feed == ["calendar"])
             or path.rstrip("/").endswith(("/events/ical", "/calendar/ical", "/events/ical-feed"))

@@ -673,3 +673,43 @@ def test_ics_shaped_url_does_not_admit_an_unregistered_html_source(origin):
         worker.preview_source({"source_key": "historical_html_fixture", "feed_url": URL,
                                "kind": "html", "platform_adapter": "html"}, deadline_at=150)
     assert origin.requests == []
+
+
+@pytest.mark.parametrize("feed", [
+    "https://branch.example/events/feed/ical",
+    "https://branch.example/events/feed/ical?branches%5B77%5D=77",
+    "https://branch.example/events/feed/ical?branches%5B80%5D=80&start=2026-11-28&end=2027-01-27",
+])
+def test_librarymarket_subscription_keeps_filters(feed):
+    from roomquest.calendar_subscription import is_calendar_subscription_url, valid_subscription_redirect
+    assert is_calendar_subscription_url(feed)
+    assert valid_subscription_redirect(feed, feed)
+    assert not valid_subscription_redirect(feed, feed + ("&" if "?" in feed else "?") + "branches=1")
+
+
+@pytest.mark.parametrize("family", ["maryland", "atlantic", "beaufort", "st_helena"])
+def test_library_specialty_preview_uses_subscription_on_actual_export(family, monkeypatch):
+    from roomquest import atlantic_city_community, beaufort_library_branches, maryland_sources
+    if family == "maryland":
+        key, url = next(iter(maryland_sources.LIBRARIES.items()))
+        collect_url = url
+    elif family == "atlantic":
+        key = atlantic_city_community.COUNTY
+        url = collect_url = atlantic_city_community.SOURCES[key][0]
+    else:
+        key = (beaufort_library_branches.ST_HELENA_KEY if family == "st_helena"
+               else next(iter(beaufort_library_branches.SOURCES)))
+        url = beaufort_library_branches.feed_url(key)
+        collect_url = beaufort_library_branches.collection_url(key)
+
+    def capture(target, accept, **options):
+        assert target == collect_url and accept == "text/calendar"
+        assert options["respect_robots"] and options["calendar_subscription"]
+        assert options["allowed_hosts"] == (urlsplit(url).hostname,)
+        raise worker.PreviewError("test_subscription_observed")
+
+    from urllib.parse import urlsplit
+    monkeypatch.setattr(worker, "fetch_publisher", capture)
+    with pytest.raises(worker.PreviewError, match="test_subscription_observed"):
+        worker.preview_source({"source_key": key, "feed_url": url, "kind": "ical",
+                               "platform_adapter": "ical", "timezone": "America/New_York"})
