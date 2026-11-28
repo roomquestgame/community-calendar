@@ -3555,42 +3555,50 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
             profile = profiles().get(source["source_key"])
             if not profile or profile["type"] != "ics" or profile["url"] != source.get("feed_url"):
                 raise PreviewError("unregistered_mapsee_source")
+        from roomquest.calendar_subscription import is_calendar_subscription_url
+        subscription = is_calendar_subscription_url(source['feed_url'])
+
+        def fetch_ical(url, accept, **options):
+            # Apply the feed-client policy to the exact enrolled calendar only.
+            # Historical catalog keys and dedicated adapters retain their identity
+            # checks; detail/enrichment requests keep ordinary crawler behavior.
+            if subscription and url == source['feed_url'] and accept == 'text/calendar':
+                options['respect_robots'] = True
+                options.setdefault('allowed_hosts', (urlparse(url).hostname,))
+                options['calendar_subscription'] = True
+            return fetch_publisher(url, accept, **options)
+
         deadline = min(monotonic() + (35 if direct_ical else 20), deadline_at - 8 if deadline_at is not None else float("inf"))
         try:
             if source_key in nebraska_library_ics.SOURCES:
-                payload = fetch_publisher(source["feed_url"], "text/calendar", respect_robots=True,
-                                          deadline_at=deadline, allowed_hosts=(urlparse(source["feed_url"]).hostname,))
+                payload = fetch_ical(source["feed_url"], "text/calendar", respect_robots=True,
+                                     deadline_at=deadline, allowed_hosts=(urlparse(source["feed_url"]).hostname,))
                 records = nebraska_library_ics.collect(source, payload)
             elif source_key == omaha_lincoln.BOTTLE_ROCKET:
-                records = omaha_lincoln.collect_bottle_rocket(source, lambda url, accept: fetch_publisher(
+                records = omaha_lincoln.collect_bottle_rocket(source, lambda url, accept: fetch_ical(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=("calendar.google.com",)))
             elif source_key == omaha_lincoln.UNL_PUBLIC:
-                records = omaha_lincoln.collect_unl_public(source, lambda url, accept: fetch_publisher(
+                records = omaha_lincoln.collect_unl_public(source, lambda url, accept: fetch_ical(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=(omaha_lincoln.UNL_HOST,)))
             elif source_key in nebraska_public_calendars.SOURCES:
-                records = nebraska_public_calendars.collect(source, lambda url, accept: fetch_publisher(
+                records = nebraska_public_calendars.collect(source, lambda url, accept: fetch_ical(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=(urlparse(nebraska_public_calendars.SOURCES[source_key][0]).hostname,)))
             elif source_key in omaha_lincoln.new_ical_feeds():
-                records = omaha_lincoln.collect(source, lambda url, accept: fetch_publisher(
+                records = omaha_lincoln.collect(source, lambda url, accept: fetch_ical(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=(urlparse(omaha_lincoln.new_ical_feeds()[source_key]).hostname,)))
             elif source_key in maryland_sources.ICS:
-                records = maryland_sources.collect_ics(source, lambda url, accept: fetch_publisher(
+                records = maryland_sources.collect_ics(source, lambda url, accept: fetch_ical(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=(urlparse(maryland_sources.ICS[source_key]).hostname,)))
             else:
                 host_scope = {}
-                from roomquest.calendar_subscription import is_calendar_subscription_url
-                subscription = direct_ical and is_calendar_subscription_url(source['feed_url'])
-                if subscription:
-                    host_scope.update(allowed_hosts=(urlparse(source['feed_url']).hostname,),
-                                      calendar_subscription=True)
                 if civic_ics or raleigh_url or portsmouth_url:
                     host_scope["allowed_hosts"] = (urlparse(source["feed_url"]).hostname,)
-                payload = fetch_publisher(
+                payload = fetch_ical(
                     source["feed_url"], "text/calendar",
                     respect_robots=civic_ics or bool(raleigh_url or portsmouth_url) or mapsee or direct_ical
                     or source_key in {"mecklenburg_va_libraries", "sarpy_tourism_ne"},
@@ -3598,7 +3606,7 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 calendar_source = {"url": source["feed_url"], "source_key": source_key,
                                    **{key: source[key] for key in ('timezone', 'ical_optimization_enabled', 'civic_contract_version',
                                       'civic_jurisdiction_id', 'civic_jurisdiction_name') if key in source}}
-                if (subscription and type(source.get('calendar_subscription_version')) is int
+                if (direct_ical and subscription and type(source.get('calendar_subscription_version')) is int
                         and source['calendar_subscription_version'] == 1):
                     calendar_source['calendar_subscription_version'] = 1
                 records = parse(payload, calendar_source, legacy=not mapsee,

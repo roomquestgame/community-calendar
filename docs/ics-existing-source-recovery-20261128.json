@@ -1,0 +1,801 @@
+{
+  "observed_at": "2026-11-28 18:02:54.875305+00",
+  "state": "prepared; collector/backend release and live Admin eligibility pending; no recovery action performed",
+  "source_scope": "164 current municipal ICS records with preview_error or intake_reason robots_denied",
+  "deployed_collector_ref": "14fa9c596",
+  "recognizer_blob": "fb4bb94955df4067680b9e2f43567feb067dff14",
+  "recognizer_accepted_count": 147,
+  "recognizer_accepted_source_ids": [
+    78,
+    79,
+    80,
+    2229,
+    2279,
+    2280,
+    2304,
+    2339,
+    2340,
+    2362,
+    2369,
+    2426,
+    2449,
+    2463,
+    2477,
+    2531,
+    2533,
+    2546,
+    2572,
+    2576,
+    2581,
+    2607,
+    2608,
+    2613,
+    2614,
+    2615,
+    2616,
+    2636,
+    2645,
+    2647,
+    2734,
+    2752,
+    2764,
+    2787,
+    2799,
+    2800,
+    2801,
+    2802,
+    2803,
+    2804,
+    2811,
+    2814,
+    2819,
+    2836,
+    2838,
+    2853,
+    2878,
+    2887,
+    2905,
+    2908,
+    2909,
+    2933,
+    2941,
+    3021,
+    3042,
+    3067,
+    3103,
+    3104,
+    3121,
+    3135,
+    3149,
+    3209,
+    3244,
+    3245,
+    3246,
+    3247,
+    3278,
+    3307,
+    3309,
+    3321,
+    3332,
+    3340,
+    3427,
+    3435,
+    3461,
+    3477,
+    3499,
+    3502,
+    3527,
+    3528,
+    3541,
+    3542,
+    3549,
+    3610,
+    3622,
+    3637,
+    3646,
+    3649,
+    3650,
+    3686,
+    3694,
+    3695,
+    3723,
+    3777,
+    3837,
+    3847,
+    3861,
+    3884,
+    3892,
+    3910,
+    3912,
+    3921,
+    3951,
+    3966,
+    3974,
+    3975,
+    3989,
+    4026,
+    4045,
+    4051,
+    4052,
+    4082,
+    4106,
+    4109,
+    4110,
+    4111,
+    4130,
+    4143,
+    4157,
+    4161,
+    4205,
+    4210,
+    4230,
+    4231,
+    4239,
+    5109,
+    5131,
+    5191,
+    5255,
+    5311,
+    5334,
+    5335,
+    5336,
+    5337,
+    5338,
+    5339,
+    5340,
+    5343,
+    5346,
+    5347,
+    5353,
+    5354,
+    5417,
+    5418,
+    5419,
+    5439,
+    5454
+  ],
+  "selection_groups": {
+    "proposed_after_live_admin_eligibility": [
+      78,
+      2229,
+      2279,
+      2280,
+      2304,
+      2339,
+      2340,
+      2362,
+      2369,
+      2426,
+      2449,
+      2463,
+      2477,
+      2531,
+      2533,
+      2546,
+      2572,
+      2576,
+      2581,
+      2607,
+      2608,
+      2613,
+      2614,
+      2615,
+      2616,
+      2636,
+      2645,
+      2647,
+      2734,
+      2752,
+      2764,
+      2787,
+      2799,
+      2800,
+      2801,
+      2802,
+      2803,
+      2804,
+      2811,
+      2814,
+      2819,
+      2836,
+      2838,
+      2853,
+      2878,
+      2887,
+      2905,
+      2908,
+      2909,
+      2933,
+      2941,
+      3021,
+      3042,
+      3067,
+      3103,
+      3104,
+      3121,
+      3135,
+      3149,
+      3209,
+      3244,
+      3245,
+      3246,
+      3247,
+      3278,
+      3307,
+      3309,
+      3321,
+      3332,
+      3340,
+      3427,
+      3435,
+      3461,
+      3477,
+      3499,
+      3502,
+      3527,
+      3528,
+      3541,
+      3542,
+      3549,
+      3610,
+      3622,
+      3637,
+      3646,
+      3649,
+      3650,
+      3686,
+      3694,
+      3695,
+      3723,
+      3777,
+      3837,
+      3847,
+      3861,
+      3884,
+      3892,
+      3910,
+      3912,
+      3921,
+      3951,
+      3966,
+      3974,
+      3975,
+      3989,
+      4026,
+      4045,
+      4051,
+      4052,
+      4082,
+      4106,
+      4109,
+      4110,
+      4111,
+      4130,
+      4143,
+      4157,
+      4161,
+      4205,
+      4210,
+      4230,
+      4231,
+      4239,
+      5255,
+      5311,
+      5454
+    ],
+    "prior_publisher_http_403_in_review_notes": [
+      79,
+      80
+    ],
+    "existing_registry_control_requires_review": [
+      5109,
+      5131,
+      5191,
+      5339,
+      5343,
+      5346,
+      5417,
+      5418,
+      5419,
+      5439
+    ],
+    "transport_url_not_recognized": [
+      5134,
+      5135,
+      5136,
+      5137,
+      5138,
+      5139,
+      5140,
+      5141,
+      5142,
+      5143,
+      5482,
+      5813,
+      5814,
+      5815,
+      5816,
+      5817,
+      5873
+    ],
+    "conflicting_latest_collection_error": [
+      5334,
+      5335,
+      5336,
+      5337,
+      5338,
+      5340,
+      5347
+    ],
+    "reviewed_duplicate_use_source_5352": [
+      5353,
+      5354
+    ]
+  },
+  "first_canary_source_ids": [
+    2229,
+    3884,
+    2279,
+    2426,
+    5311
+  ],
+  "first_canary_sources": [
+    {
+      "id": 2229,
+      "host": "calendar.google.com",
+      "publisher_name": "801 Labs",
+      "url_shape": "google_public_calendar",
+      "url_sha256": "23ae8ec1155fc5a1c32549874d3f830d61666ebd711928d46416fd8a3f1cc8d0",
+      "source_family": "mapsee",
+      "approval": "paused",
+      "rights_status": "permitted",
+      "health": "disabled",
+      "intake_state": "deactivated",
+      "intake_reason": "robots_denied",
+      "preview_status": "failed",
+      "preview_error": "robots_denied",
+      "registry_enabled": true,
+      "mapsee_profile_matches": true,
+      "matching_registrations": []
+    },
+    {
+      "id": 3884,
+      "host": "amld.org",
+      "publisher_name": "Senior Citizens Center",
+      "url_shape": "ics_file",
+      "url_sha256": "b0a7540ddbcdc14444f41ef4d8fd0b6c6d12f096bed72c5e0032bde181ed1659",
+      "source_family": "mapsee",
+      "approval": "paused",
+      "rights_status": "permitted",
+      "health": "disabled",
+      "intake_state": "deactivated",
+      "intake_reason": "robots_denied",
+      "preview_status": "failed",
+      "preview_error": "robots_denied",
+      "registry_enabled": true,
+      "mapsee_profile_matches": true,
+      "matching_registrations": []
+    },
+    {
+      "id": 2279,
+      "host": "amadorwine.com",
+      "publisher_name": "Amador Vintners Wine Events (California)",
+      "url_shape": "ical_1_export",
+      "url_sha256": "4cd7fca8d86d5053d130f962c99a4ad082d20b73ba422ba72712106b6b1d311c",
+      "source_family": "mapsee",
+      "approval": "paused",
+      "rights_status": "permitted",
+      "health": "disabled",
+      "intake_state": "deactivated",
+      "intake_reason": "robots_denied",
+      "preview_status": "failed",
+      "preview_error": "robots_denied",
+      "registry_enabled": true,
+      "mapsee_profile_matches": true,
+      "matching_registrations": []
+    },
+    {
+      "id": 2426,
+      "host": "bothellwa.gov",
+      "publisher_name": "Bothell \u2014 City of Bothell Events",
+      "url_shape": "civicplus_calendar_export",
+      "url_sha256": "0d8c6e74990091579d084587c5e428287e7aef2a25421d52ac3bec13ccded6df",
+      "source_family": "mapsee",
+      "approval": "paused",
+      "rights_status": "permitted",
+      "health": "disabled",
+      "intake_state": "deactivated",
+      "intake_reason": "robots_denied",
+      "preview_status": "failed",
+      "preview_error": "robots_denied",
+      "registry_enabled": true,
+      "mapsee_profile_matches": true,
+      "matching_registrations": []
+    },
+    {
+      "id": 5311,
+      "host": "tockify.com",
+      "publisher_name": "Elizabeth River Trail Foundation",
+      "url_shape": "explicit_ics_api_path",
+      "url_sha256": "a590dc833e91a13b868d50fbac1c8a754a73b7c5fafe6ca23b1fd338bcf47ee0",
+      "source_family": "direct_registration",
+      "approval": "paused",
+      "rights_status": "permitted",
+      "health": "disabled",
+      "intake_state": "deactivated",
+      "intake_reason": "robots_denied",
+      "preview_status": "failed",
+      "preview_error": "robots_denied",
+      "registry_enabled": true,
+      "mapsee_profile_matches": null,
+      "matching_registrations": [
+        {
+          "id": 1082,
+          "source_id": null,
+          "status": "disabled",
+          "reason": "robots_denied",
+          "relation": "source_or_decoded_url_match"
+        }
+      ]
+    }
+  ],
+  "transport_unsupported_sources": [
+    {
+      "id": 5134,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 Central"
+    },
+    {
+      "id": 5135,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 East Columbia"
+    },
+    {
+      "id": 5136,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 Elkridge"
+    },
+    {
+      "id": 5137,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 Glenwood"
+    },
+    {
+      "id": 5138,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 Miller"
+    },
+    {
+      "id": 5139,
+      "host": "howardcounty.librarycalendar.com",
+      "publisher_name": "Howard County Library System \u2014 Savage"
+    },
+    {
+      "id": 5140,
+      "host": "www.aacpl.net",
+      "publisher_name": "Anne Arundel County Public Library \u2014 Crofton"
+    },
+    {
+      "id": 5141,
+      "host": "www.aacpl.net",
+      "publisher_name": "Anne Arundel County Public Library \u2014 Odenton"
+    },
+    {
+      "id": 5142,
+      "host": "www.aacpl.net",
+      "publisher_name": "Anne Arundel County Public Library \u2014 Severn"
+    },
+    {
+      "id": 5143,
+      "host": "www.aacpl.net",
+      "publisher_name": "Anne Arundel County Public Library \u2014 Busch Annapolis"
+    },
+    {
+      "id": 5482,
+      "host": "atlanticcounty.librarycalendar.com",
+      "publisher_name": "Atlantic County Library System"
+    },
+    {
+      "id": 5813,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 Hilton Head Branch"
+    },
+    {
+      "id": 5814,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 Bluffton Branch"
+    },
+    {
+      "id": 5815,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 Beaufort Library"
+    },
+    {
+      "id": 5816,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 Port Royal Branch"
+    },
+    {
+      "id": 5817,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 Lobeco Branch"
+    },
+    {
+      "id": 5873,
+      "host": "beaufort.librarycalendar.com",
+      "publisher_name": "Beaufort County Library \u2014 St. Helena Branch"
+    }
+  ],
+  "remaining_batches": [
+    [
+      78,
+      2339,
+      2340,
+      2546,
+      2572
+    ],
+    [
+      2280,
+      2608,
+      2613,
+      2645,
+      2734
+    ],
+    [
+      2304,
+      2614,
+      2647,
+      2752,
+      2799
+    ],
+    [
+      2362,
+      2615,
+      2800,
+      2811,
+      2814
+    ],
+    [
+      2369,
+      2616,
+      2801,
+      2838,
+      2905
+    ],
+    [
+      2449,
+      2802,
+      2908,
+      3103,
+      3121
+    ],
+    [
+      2463,
+      2803,
+      3104,
+      3149,
+      3244
+    ],
+    [
+      2477,
+      2804,
+      3245,
+      3307,
+      3332
+    ],
+    [
+      2531,
+      3246,
+      3502,
+      3549,
+      3622
+    ],
+    [
+      2533,
+      3247,
+      3646,
+      3650,
+      3694
+    ],
+    [
+      2576,
+      3695,
+      3723,
+      3777,
+      3847
+    ],
+    [
+      2581,
+      3892,
+      3974,
+      3989,
+      4045
+    ],
+    [
+      2607,
+      3975,
+      4082,
+      4109,
+      4157
+    ],
+    [
+      2636,
+      4110,
+      4210,
+      4230,
+      4231
+    ],
+    [
+      2764,
+      4111,
+      4239,
+      5255,
+      5454
+    ],
+    [
+      2787
+    ],
+    [
+      2819
+    ],
+    [
+      2836
+    ],
+    [
+      2853
+    ],
+    [
+      2878
+    ],
+    [
+      2887
+    ],
+    [
+      2909
+    ],
+    [
+      2933
+    ],
+    [
+      2941
+    ],
+    [
+      3021
+    ],
+    [
+      3042
+    ],
+    [
+      3067
+    ],
+    [
+      3135
+    ],
+    [
+      3209
+    ],
+    [
+      3278
+    ],
+    [
+      3309
+    ],
+    [
+      3321
+    ],
+    [
+      3340
+    ],
+    [
+      3427
+    ],
+    [
+      3435
+    ],
+    [
+      3461
+    ],
+    [
+      3477
+    ],
+    [
+      3499
+    ],
+    [
+      3527
+    ],
+    [
+      3528
+    ],
+    [
+      3541
+    ],
+    [
+      3542
+    ],
+    [
+      3610
+    ],
+    [
+      3637
+    ],
+    [
+      3649
+    ],
+    [
+      3686
+    ],
+    [
+      3837
+    ],
+    [
+      3861
+    ],
+    [
+      3910
+    ],
+    [
+      3912
+    ],
+    [
+      3921
+    ],
+    [
+      3951
+    ],
+    [
+      3966
+    ],
+    [
+      4026
+    ],
+    [
+      4051
+    ],
+    [
+      4052
+    ],
+    [
+      4106
+    ],
+    [
+      4130
+    ],
+    [
+      4143
+    ],
+    [
+      4161
+    ],
+    [
+      4205
+    ]
+  ],
+  "batch_rules": [
+    "First five use five distinct publisher hosts and feed forms.",
+    "After observing canary outcomes, remaining proposed batches contain at most five sources and at most one source per host.",
+    "Every action must use the current deployed Admin predicate/row-lock and current state; a prepared ID is not runtime eligibility.",
+    "Preserve original source identity and existing registrations; source5311 matches disabled registration1082, which must not create another source.",
+    "Keep actual publisher access denials, URL/host checks, pacing, budgets, recurrence and normal event publication checks.",
+    "No expanded finite-capacity claim is granted to historical sources by this transport fix."
+  ],
+  "local_verification": {
+    "before_fix": {
+      "new_regressions_failed": 3,
+      "boundary_cases_passed": 2
+    },
+    "after_fix": {
+      "passed": 129,
+      "failed": 0,
+      "command": "python -m pytest -q --tb=short tests/test_calendar_subscription.py tests/test_calendar_subscription_finite.py",
+      "seconds": 17.24
+    },
+    "diff_check": "passed"
+  },
+  "limitations": [
+    "No publisher fetches were performed for cohort preparation.",
+    "Private/email calendar identifiers and full feed URLs are omitted. A Google public-path identifier is not evidence of a private calendar.",
+    "Reviewed geocoder holds, active worker leases and any concurrent state changes remain subject to the live Admin eligibility check.",
+    "Same-path selector variants were kept distinct; no exact/decoded same-resource source alias was found in the bounded same-host candidate inventory."
+  ]
+}
