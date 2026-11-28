@@ -18,3 +18,6 @@ pypdf==6.21.4
 # Offline coordinate timezone lookup and reproducible boundary dataset.
 timezonefinder==9.2.0
 timezonefinder-data==4.2026.6
+
+# Share matched CivicPlus publisher details across paced collection runs.
+vercel-cache==0.8.0

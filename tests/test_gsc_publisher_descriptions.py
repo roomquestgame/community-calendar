@@ -33,7 +33,8 @@ def test_optional_detail_failure_preserves_primary_rows_and_existing_copy():
     from roomquest.preview_worker import PreviewError
     source = {'feed_url': 'https://calendar.example.org/common/modules/iCalendar/iCalendar.aspx?catID=3'}
     first = {'id': '123', 'description': 'Publisher feed copy'}
-    second = {'id': '124', 'event_url': 'https://calendar.example.org/calendar.aspx?EID=124'}
+    second = {'id': '124', 'title': 'Workshop', 'starts_at': '2026-12-18T22:00:00+00:00',
+              'event_url': 'https://calendar.example.org/calendar.aspx?EID=124'}
     rows = [first.copy(), second.copy()]
 
     def unavailable(url, accept, **opts):
@@ -42,3 +43,39 @@ def test_optional_detail_failure_preserves_primary_rows_and_existing_copy():
 
     enrich_missing_descriptions(rows, source, unavailable, None)
     assert rows == [first, second]
+
+
+def test_slow_calendar_progresses_across_runs_and_rechecks_permission(monkeypatch):
+    from roomquest import iowa_civicplus as cp, preview_worker
+    memo = {}
+    def cache(feed, entries=None):
+        if entries is not None:
+            memo.update(entries)
+        return dict(memo)
+    monkeypatch.setattr(cp, '_detail_cache', cache)
+    monkeypatch.setattr(preview_worker, 'robots_allowed', lambda *args, **kw: True)
+    feed = 'https://city.example.org/common/modules/iCalendar/iCalendar.aspx?catID=32'
+    source = {'feed_url': feed, 'timezone': None}
+    def records():
+        return [dict(id=str(i), title='Class', starts_at='2026-12-18T22:00:00+00:00',
+                     timezone='America/New_York', event_url=f'https://city.example.org/calendar.aspx?EID={i}')
+                for i in (1, 2)]
+    fetched = []
+    def fetch(url, accept, **opts):
+        fetched.append(url)
+        if len(fetched) == 2:
+            raise preview_worker.PreviewError('publisher_pacing_deferred')
+        return ('<div itemscope itemtype="https://schema.org/Event"><span itemprop="name"><h2>Class</h2></span>'
+                '<time itemprop="startDate">2026-12-18T17:00:00</time>'
+                '<div itemprop="description">Publisher description.</div></div>')
+    first = records()
+    cp.enrich_missing_descriptions(first, source, fetch, None)
+    assert [r.get('description') for r in first] == ['Publisher description.', None]
+    second = records()
+    cp.enrich_missing_descriptions(second, source, fetch, None)
+    assert [r.get('description') for r in second] == ['Publisher description.'] * 2
+    assert [u[-1] for u in fetched] == ['1', '2', '2']
+    monkeypatch.setattr(preview_worker, 'robots_allowed', lambda *args, **kw: False)
+    denied = records()
+    cp.enrich_missing_descriptions(denied, source, fetch, None)
+    assert all(not r.get('description') for r in denied)
