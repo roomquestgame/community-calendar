@@ -400,3 +400,16 @@ def test_standard_dialog_accepts_only_documented_spaced_hyphen_typography():
         payload['popupdata'] = mismatch
         with pytest.raises(ValueError):
             ticketweb_event_discovery.parse(json.dumps(payload), url='https://venue.example.org/calendar/', zone='UTC')
+
+
+def test_tickera_reads_matched_detail_and_excludes_checkout_and_venue_policy():
+    url = 'https://venue.example/event/show/'
+    row = {'title': "Bob's band", 'starts_at': '2026-12-17T01:00:00+00:00', 'event_url': url}
+    raw = (f'<link rel="canonical" href="{url}"><article class="type-tc_events"><h1>Bob’s band</h1>'
+           '<div class="entry-content"><h3>Wed Dec 16, 2026 8:00 pm</h3>'
+           '<p>Meet the performers.<p><div class="tickera">Add to cart</div>'
+           '<strong>Our policies are the following:</strong><ul><li>Checkout terms.</li></ul></div></article>')
+    from roomquest.tickera_provider import _detail_body
+    assert _detail_body(raw, row, zone='America/New_York') == 'Meet the performers.'
+    assert _detail_body(raw, dict(row, title='Another band'), zone='America/New_York') is None
+    assert _detail_body(raw, dict(row, starts_at='2026-12-17T02:00:00+00:00'), zone='America/New_York') is None
