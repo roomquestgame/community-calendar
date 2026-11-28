@@ -15,6 +15,10 @@ from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
+MAX_RAW_ICS_COMPONENTS = 5000
+NORMALIZER_COMPONENT_BATCH = 1000
+_RECURRENCE_FIELDS = ('RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID')
+
 ELIZABETH_RIVER_TRAIL_KEY = 'municipal_72638c5f3fc856f8aea5fa1f'
 ELIZABETH_RIVER_TRAIL_FEED = 'https://tockify.com/api/feeds/ics/ertpublic'
 _ELIZABETH_RIVER_TRAIL_LOCATION = re.compile(
@@ -546,6 +550,41 @@ def apply_declared_calendar_timezone(calendar):
     return changed
 
 
+def _finite_calendar_subscription(source, calendar, events):
+    """Admit only the exact registered finite-feed contract, not a type hint.
+
+    Recurrence fields on any VEVENT, including cancellations and history,
+    retain the existing recurrence bounds. VTIMEZONE rules define clocks;
+    they do not amplify the number of event records.
+    """
+    if type(source.get('calendar_subscription_version')) is not int or source['calendar_subscription_version'] != 1:
+        return False
+    from roomquest.calendar_subscription import is_calendar_subscription_url
+    from roomquest.registration_formats import source_key
+    url = source.get('url')
+    return (is_calendar_subscription_url(url) and source.get('source_key') == source_key(url)
+            and not any(key in event for event in events for key in _RECURRENCE_FIELDS)
+            # Do not duplicate or flatten malformed nested VEVENT components
+            # while separating the complete top-level collection into batches.
+            and sum(component.name == 'VEVENT' for component in calendar.subcomponents) == len(events))
+
+
+def _finite_subscription_payloads(calendar, events):
+    """Keep publisher headers/timezones and normalize every validated component.
+
+    The caller already validated the complete <=5000-component snapshot. The
+    old normalizer can safely consume each <=1000-component batch because this
+    path has no recurrence or exception expansion. Nothing is pruned by date.
+    """
+    header = deepcopy(calendar)
+    header.subcomponents = [component for component in header.subcomponents
+                            if component.name != 'VEVENT']
+    for offset in range(0, len(events), NORMALIZER_COMPONENT_BATCH):
+        chunk = deepcopy(header)
+        chunk.subcomponents.extend(events[offset:offset + NORMALIZER_COMPONENT_BATCH])
+        yield chunk.to_ical().decode()
+
+
 def parse(payload, source, *, legacy=False, include_description=False):
     from icalendar import Calendar
     from roomquest import odu_campusgroups
@@ -573,7 +612,7 @@ def parse(payload, source, *, legacy=False, include_description=False):
         payload = cal.to_ical().decode()
     events=cal.walk("VEVENT")
     original_event_count = len(events)
-    if len(events)>5000:raise ValueError("source_record_limit")
+    if len(events)>MAX_RAW_ICS_COMPONENTS:raise ValueError("source_record_limit")
     unsupported=[]
     for e in events:
         if str(e.get("STATUS","")).upper() in {"CANCELLED","CANCELED"}:continue
@@ -624,6 +663,7 @@ def parse(payload, source, *, legacy=False, include_description=False):
                 from dateutil.rrule import rrulestr
                 rrulestr(e["RRULE"].to_ical().decode(),dtstart=start)
             except (ValueError,TypeError,OverflowError) as exc:raise ValueError("recurrence_invalid") from exc
+    finite_subscription = _finite_calendar_subscription(source, cal, events)
     if mecklenburg:
         # Do not let pruning evade the original raw-component ceiling. All
         # component/recurrence validation above still sees the full payload.
@@ -649,15 +689,19 @@ def parse(payload, source, *, legacy=False, include_description=False):
             raise ValueError('source_record_limit')
     # Feed histories can precede the future records. Keep the existing 1000-item
     # parser bound honest instead of silently calling a truncated feed empty.
-    if original_event_count>1000:
+    if original_event_count>1000 and not finite_subscription:
         raise ValueError("source_record_limit")
     date_notices = _civic_dates(cal, source)
     # Keep the occurrence's own native image on every ICS path. The shared
     # normalizer reads already-fetched VEVENT fields after recurrence expansion;
     # image retention must not depend on the legacy venue/description switch.
-    result=parse_ics_preview(payload,allow_ongoing=True,include_images=True, include_description=True,
-                             sanitize_description=not include_description,
-                             include_source_semantics=source.get('ical_optimization_enabled') is True)
+    payloads = (_finite_subscription_payloads(cal, events)
+                if finite_subscription and original_event_count > NORMALIZER_COMPONENT_BATCH else (payload,))
+    result = []
+    for normalized_payload in payloads:
+        result.extend(parse_ics_preview(normalized_payload,allow_ongoing=True,include_images=True, include_description=True,
+                                       sanitize_description=not include_description,
+                                       include_source_semantics=source.get('ical_optimization_enabled') is True))
     if not result and not date_notices and unsupported:raise ValueError(unsupported[0])
     # Known native publisher identities may supply an event page when URL is
     # absent. Otherwise retain the validated actual feed fallback. Never guess a
@@ -738,5 +782,8 @@ def parse(payload, source, *, legacy=False, include_description=False):
     if source.get("url") in (PLEASANT_GROVE, WEST_BROAD):
         result = richmond_church_events(result, source["url"])
     result.extend(date_notices)
-    if len(result)>500:raise ValueError("source_record_limit")
+    # Finite subscriptions cannot emit more records than the already bounded
+    # raw components. The worker retains its existing small staging batches;
+    # snapshots above the incremental-manifest bound use its full-staging path.
+    if len(result)>(MAX_RAW_ICS_COMPONENTS if finite_subscription else 500):raise ValueError("source_record_limit")
     return result

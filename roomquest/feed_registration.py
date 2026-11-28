@@ -13,6 +13,7 @@ from roomquest.preview_worker import PreviewError, fetch_publisher, public_sourc
 from roomquest.publisher_pacing import capture_publisher_pacing
 from roomquest.registration_auto_defer import auto_defer_nonactionable
 from roomquest.wordpress_capabilities import publisher_linked_ical_subscription
+from roomquest.calendar_subscription import POLICY_VERSION, is_calendar_subscription_url, validate_calendar_subscription
 
 ACCEPT = 'text/calendar, application/json, application/xml, text/xml, text/html;q=0.8'
 DENIALS = {'robots_denied', 'publisher_http_401', 'publisher_http_403'}
@@ -456,6 +457,20 @@ def register(ticket):
                     return {'outcome': result['p_outcome'] if recorded else 'lease_expired'}
             def check(target, endpoint_only=False, venue_website=False):
                 nonlocal recognized_provider, recognized_endpoint
+                if is_calendar_subscription_url(target):
+                    body = fetch_publisher(target, 'text/calendar', respect_robots=True,
+                        calendar_subscription=True, deadline_at=deadline,
+                        allowed_hosts=(urlsplit(target).hostname,))
+                    # Keep this branch closed even when transport is replaced
+                    # in a test or future adapter. No HTML/provider recovery.
+                    try:
+                        validate_calendar_subscription(body)
+                    except ValueError as exc:
+                        return review(str(exc), 'ical'), None
+                    result = classify(target, body, endpoint_only=True)
+                    if result.get('p_outcome') == 'verified':
+                        result['p_reason'] = POLICY_VERSION
+                    return result, body
                 def fetch(resource, accept, **options):
                     return fetch_publisher(resource, accept, respect_robots=True, deadline_at=deadline,
                                            allowed_hosts=(urlsplit(target).hostname,),
