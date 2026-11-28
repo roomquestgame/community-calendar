@@ -131,14 +131,14 @@ def _aware(value):
     return isinstance(value, datetime) and value.tzinfo is not None
 
 
-def _prune_expired_until_groups(calendar, now):
+def _prune_expired_until_groups(calendar, now, *, google_archive=False):
     """Drop only provably ended, timed UID groups after raw ICS validation.
 
     Keep COUNT-only/all-day rules, RDATE/EXRULE, RANGE exceptions, ambiguous
     masters, unresolved times and any override moved into the future. The
     cutoff precedes the collection-day boundary in every IANA timezone.
     Including the final occurrence's duration preserves ongoing occurrences.
-    This is used only for the explicitly enrolled Mecklenburg library feed.
+    Google archives can also contain old standalone events and date-only UNTILs.
     """
     groups = defaultdict(list)
     for event in calendar.walk('VEVENT'):
@@ -149,6 +149,13 @@ def _prune_expired_until_groups(calendar, now):
         if not uid:
             continue
         masters = [event for event in group if not event.get('RECURRENCE-ID')]
+        if google_archive and len(group) == 1:
+            event = group[0]
+            if not event.errors and not any(key in event for key in _RECURRENCE_FIELDS):
+                start, end = event.decoded('DTSTART', None), event.decoded('DTEND', None)
+                if _aware(start) and _aware(end) and start <= end < cutoff:
+                    expired.add(uid)
+                    continue
         if len(masters) != 1 or not masters[0].get('RRULE'):
             continue
         if any(event.get('RDATE') or event.get('EXRULE') or
@@ -156,11 +163,18 @@ def _prune_expired_until_groups(calendar, now):
                for event in group):
             continue
         master = masters[0]
+        if any(event.errors for event in group) or isinstance(master['RRULE'], list):
+            continue
+        if google_archive and any(event is not master and 'RRULE' in event for event in group):
+            continue
         untils = master['RRULE'].get('UNTIL') or []
         if len(untils) != 1:
             continue
         until = untils[0]
         start, end = master.decoded('DTSTART', None), master.decoded('DTEND', None)
+        if google_archive and type(until) is date:
+            # Upper bound across calendar time zones. Never use it to generate occurrences.
+            until = datetime.combine(until, time.max, timezone.utc) + timedelta(days=1)
         if not all(_aware(value) for value in (until, start, end)) or end < start:
             continue
         if until >= cutoff or end >= cutoff or until + (end - start) >= cutoff:
@@ -178,7 +192,7 @@ def _prune_expired_until_groups(calendar, now):
     trimmed.subcomponents = [component for component in trimmed.subcomponents
                              if component.name != 'VEVENT' or
                              str(component.get('UID', '')) not in expired]
-    logger.info('ics_expired_series_pruned source=%s groups=%s', MECKLENBURG_LIBRARY_KEY, len(expired))
+    logger.info('ics_expired_groups_pruned groups=%s', len(expired))
     return trimmed
 
 
@@ -613,6 +627,16 @@ def parse(payload, source, *, legacy=False, include_description=False):
     events=cal.walk("VEVENT")
     original_event_count = len(events)
     if len(events)>MAX_RAW_ICS_COMPONENTS:raise ValueError("source_record_limit")
+    google_archive = not mecklenburg and bool(re.fullmatch(
+        r'https://calendar[.]google[.]com/calendar/ical/[^/?#]+/public/basic[.]ics',
+        source.get('feed_url') or source.get('url') or '',
+    ))
+    if google_archive:
+        trimmed = _prune_expired_until_groups(cal, datetime.now(timezone.utc), google_archive=True)
+        if trimmed is not cal:
+            cal = trimmed
+            payload = cal.to_ical().decode()
+            events = cal.walk('VEVENT')
     unsupported=[]
     for e in events:
         if str(e.get("STATUS","")).upper() in {"CANCELLED","CANCELED"}:continue
@@ -683,13 +707,13 @@ def parse(payload, source, *, legacy=False, include_description=False):
         expanded = expand_rrules(payload,window_days=60,window_start=recurrence_start())
         if expanded is None:
             raise ValueError("recurrence_expansion_failed")
-        if mecklenburg and len(expanded) > 1000:
+        if (mecklenburg or google_archive) and len(expanded) > NORMALIZER_COMPONENT_BATCH:
             # The unchanged normalizer reads at most 1000 components. Never
             # call a truncated Mecklenburg snapshot complete.
             raise ValueError('source_record_limit')
     # Feed histories can precede the future records. Keep the existing 1000-item
     # parser bound honest instead of silently calling a truncated feed empty.
-    if original_event_count>1000 and not finite_subscription:
+    if len(events)>NORMALIZER_COMPONENT_BATCH and not finite_subscription:
         raise ValueError("source_record_limit")
     date_notices = _civic_dates(cal, source)
     # Keep the occurrence's own native image on every ICS path. The shared
