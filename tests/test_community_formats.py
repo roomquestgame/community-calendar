@@ -102,3 +102,17 @@ def test_no_venue_enrichment_or_geocoder_calls():
  with patch('roomquest.preview_worker.fetch_publisher',return_value=rss(venue='Unknown Place',street='')) as fetch:
   out=preview_source(source(WP))
  assert fetch.call_count==1 and out['p_events'][0]['lat'] is None
+
+@pytest.mark.parametrize(('body','expected'), [
+    ('<p>Full program plus registration requirements.</p>'
+     '<p>The post <a href="https://venue.example.org/event/1">Community Workshop</a>'
+     ' appeared first on <a href="https://venue.example.org">Venue</a>.</p>',
+     'Full program plus registration requirements.'),
+    ('<script>tracking()</script>', 'Come join the workshop.'),
+])
+def test_wordpress_rss_prefers_publisher_body_and_preserves_excerpt(body, expected):
+    extra = ('<description>Come join the workshop.</description>'
+             '<c:encoded xmlns:c="http://purl.org/rss/1.0/modules/content/"><![CDATA['
+             + body + ']]></c:encoded>')
+    rows = parse_rss(rss(extra=extra), source(WP), 'America/Chicago')
+    assert rows[0]['description'] == expected

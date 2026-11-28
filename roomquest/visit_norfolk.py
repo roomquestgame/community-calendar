@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 from bs4 import BeautifulSoup
 
 from roomquest.mapsee_adapter import plain, record
+from roomquest.wordpress_rss_description import item_description
 
 KEY = 'municipal_3370957815b2ab3827be1e90'
 HOST = 'www.visitnorfolk.com'
@@ -80,6 +81,6 @@ def collect(source, fetch):
         row = record(title, begins.isoformat(), ends.isoformat() if ends and ends > begins else None,
                      venue, address, '', link, target.path.rstrip('/'), tz=ZONE)
         if row:
-            row['description'] = plain(item.findtext('description'))[:2000]
+            row['description'] = item_description(item)
             rows.append(row)
     return sorted(rows, key=lambda row: (row['starts_at'], row['id']))
