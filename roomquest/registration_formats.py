@@ -179,7 +179,9 @@ def probe(url, body, kind):
     from roomquest.mapsee_adapter import TRIBE_UTC_DEFAULT_ZONES, parse_tribe
     try:
         if kind == 'ical':
-            rows = parse_ical(body, {'url': url, 'source_key': source_key(url)}, legacy=True)
+            from roomquest.calendar_subscription import is_calendar_subscription_url
+            subscription = {'calendar_subscription_version': 1} if is_calendar_subscription_url(url) else {}
+            rows = parse_ical(body, {'url': url, 'source_key': source_key(url), **subscription}, legacy=True)
         elif kind == 'wordpress':
             from roomquest.reviewed_venue_addresses import complete_tec_venues
             payload = complete_tec_venues(json.loads(body), {'url': url, 'source_key': source_key(url)})

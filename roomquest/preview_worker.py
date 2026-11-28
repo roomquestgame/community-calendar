@@ -482,14 +482,16 @@ def _html_declared_charset(payload: bytes) -> str | None:
 def fetch_publisher(url: str, accept: str, *, respect_robots: bool = False,
                     deadline_at: float | None = None, allowed_hosts=None,
                     follow_redirects: bool = True, calendar_form=None,
-                    calendar_json=None, network_budget_seconds: float = 18) -> str | bytes:
+                    calendar_json=None, network_budget_seconds: float = 18,
+                    calendar_subscription: bool = False) -> str | bytes:
     """Fetch an approved public source through the shared validated transport."""
     return _fetch_publisher_request(url, accept, respect_robots=respect_robots,
                                     deadline_at=deadline_at, allowed_hosts=allowed_hosts,
                                     follow_redirects=follow_redirects,
                                     calendar_form=calendar_form,
                                     calendar_json=calendar_json,
-                                    network_budget_seconds=network_budget_seconds)
+                                    network_budget_seconds=network_budget_seconds,
+                                    calendar_subscription=calendar_subscription)
 
 
 def fetch_visit_raleigh_page(url: str, *, deadline_at=None) -> str:
@@ -730,7 +732,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                              comedyworx_instance=None, brewing_instance=None,
                              liberty_action=None, liberty_token=None,
                              follow_redirects: bool = True,
-                             network_budget_seconds: float = 18) -> str | bytes:
+                             network_budget_seconds: float = 18,
+                             calendar_subscription: bool = False) -> str | bytes:
     """Use the shared bounded transport for approved HTTPS publisher content.
 
     Keep URL/DNS validation and bounded downloads. As in upstream Udell,
@@ -741,6 +744,20 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
     if (type(network_budget_seconds) not in (int, float)
             or not 0 < network_budget_seconds <= 18):
         raise PreviewError('invalid_source_network_budget')
+    if calendar_subscription is not False:
+        from roomquest.calendar_subscription import (
+            is_calendar_subscription_url, valid_subscription_redirect,
+            validate_calendar_subscription,
+        )
+        if (calendar_subscription is not True or respect_robots is not True
+                or accept != 'text/calendar' or not is_calendar_subscription_url(url)
+                or allowed_hosts != (urlsplit(url).hostname,)
+                or any(value is not None for value in (
+                    calendar_form, calendar_json, localhop_app_id, game_theory_key,
+                    chapel_calendar_body, comedyworx_instance, brewing_instance,
+                    liberty_action, liberty_token))
+                or cardboard_arena_calendar is not False or visit_raleigh_api is not False):
+            raise PreviewError('invalid_calendar_subscription_request')
     liberty_action_id = None
     if liberty_action is not None or liberty_token is not None:
         from roomquest import liberty_calendar as calendar
@@ -979,6 +996,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
     with requests.Session() as session:
         for _ in range(5):
             parsed = urlparse(current)
+            if calendar_subscription and not valid_subscription_redirect(url, current):
+                raise PreviewError('invalid_calendar_subscription_redirect')
             if allowed_hosts is not None and parsed.hostname not in allowed_hosts:
                 raise PreviewError("redirect_host_not_approved")
             if not public_source_url(safe_url if localhop_app_id is not None or visit_raleigh_api else current):
@@ -987,7 +1006,15 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
             if respect_robots and monotonic() >= current_deadline:
                 raise PreviewError("source_fetch_deadline")
             validate_public_dns(parsed.hostname or "")
-            if respect_robots and not robots_allowed(
+            if calendar_subscription:
+                # A deliberately supplied subscription is a closed feed GET,
+                # not link traversal. Still read robots for pacing and retain
+                # real access/429 failures; only crawler path matching differs.
+                _robots_rules(parsed.netloc, deadline_at=current_deadline)
+                _, unbounded = observe_crawl_delay(_robots_delays.get(parsed.netloc, 1))
+                if unbounded:
+                    raise PreviewError('publisher_wait_requires_review')
+            elif respect_robots and not robots_allowed(
                     parsed.netloc, _robots_request_path(current),
                     deadline_at=current_deadline):
                 raise _robots_denied("path_disallowed")
@@ -1051,12 +1078,17 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                         current, accept, response.headers) if conditional else None)
                     if cached_ical is not None:
                         response.close()
+                        if calendar_subscription:
+                            try:
+                                validate_calendar_subscription(cached_ical)
+                            except ValueError as exc:
+                                raise PreviewError(str(exc)) from exc
                         return cached_ical
                     response_encoding = response.encoding or "utf-8-sig"
                     if respect_robots and "charset=" not in response.headers.get("Content-Type", "").lower():
                         response_encoding = "utf-8-sig"
                     reused = incremental.revalidated(current, accept, response.headers,
-                        encoding=response_encoding, errors="strict" if respect_robots else "replace") if conditional else None
+                        encoding=response_encoding, errors="strict" if respect_robots else "replace") if conditional and not calendar_subscription else None
                     response.close()
                     if reused is not None:
                         return reused
@@ -1138,12 +1170,17 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                 try:
                     payload = b"".join(chunks)
                     decoded = payload.decode(encoding, errors="strict" if respect_robots else "replace")
+                    if calendar_subscription:
+                        try:
+                            validate_calendar_subscription(decoded)
+                        except ValueError as exc:
+                            raise PreviewError(str(exc)) from exc
                     if incremental is not None:
                         reused = incremental.record_body(current, accept, payload, response.headers,
                             encoding=encoding, errors="strict" if respect_robots else "replace")
                         ical_conditional_cache.record_body(current, accept, payload, response.headers,
                                                            encoding=encoding)
-                        if reused is not None:
+                        if reused is not None and not calendar_subscription:
                             return reused
                     return decoded
                 except UnicodeError as exc:
@@ -3546,6 +3583,11 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                     allowed_hosts=(urlparse(maryland_sources.ICS[source_key]).hostname,)))
             else:
                 host_scope = {}
+                from roomquest.calendar_subscription import is_calendar_subscription_url
+                subscription = direct_ical and is_calendar_subscription_url(source['feed_url'])
+                if subscription:
+                    host_scope.update(allowed_hosts=(urlparse(source['feed_url']).hostname,),
+                                      calendar_subscription=True)
                 if civic_ics or raleigh_url or portsmouth_url:
                     host_scope["allowed_hosts"] = (urlparse(source["feed_url"]).hostname,)
                 payload = fetch_publisher(
@@ -3556,6 +3598,9 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 calendar_source = {"url": source["feed_url"], "source_key": source_key,
                                    **{key: source[key] for key in ('timezone', 'ical_optimization_enabled', 'civic_contract_version',
                                       'civic_jurisdiction_id', 'civic_jurisdiction_name') if key in source}}
+                if (subscription and type(source.get('calendar_subscription_version')) is int
+                        and source['calendar_subscription_version'] == 1):
+                    calendar_source['calendar_subscription_version'] = 1
                 records = parse(payload, calendar_source, legacy=not mapsee,
                                 include_description=civic_ics or raleigh_ics or source_key == "independence_ia_library_family")
                 if direct_ical and not (civic_ics or raleigh_url or portsmouth_url):
