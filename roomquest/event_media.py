@@ -312,16 +312,24 @@ def _native_image_access(url, host, deadline, *, attempted):
 
 
 def probe_image(url: str, *, candidate_validator=None, deadline=None, clock=None,
-                host_limiter=None, session=None, respect_robots=False) -> tuple[str, str] | None:
+                host_limiter=None, session=None, respect_robots=False,
+                initial_pacing=False) -> tuple[str, str] | None:
     current = url
     clock = clock or monotonic
-    deadline = min(deadline, clock() + PROBE_SECONDS) if deadline is not None else clock() + PROBE_SECONDS
+    overall_deadline = deadline if deadline is not None else clock() + PROBE_SECONDS
+    # Detail work already reserves its result acknowledgment. Its first image
+    # admission may use the remaining run time while retaining a full probe;
+    # other callers retain the existing combined admission/probe budget.
+    probe_deadline = (None if initial_pacing and respect_robots and deadline is not None
+                      else min(overall_deadline, clock() + PROBE_SECONDS))
     attempted = False
     # A dedicated run supplies one reusable Session per executor thread. Legacy
     # callers retain their short-lived Session; no Session crosses threads.
     with nullcontext(session) if session is not None else requests.Session() as session:
         for _ in range(3):
-            remaining = deadline - clock()
+            request_deadline = (probe_deadline if probe_deadline is not None
+                                else overall_deadline - PROBE_SECONDS)
+            remaining = request_deadline - clock()
             if remaining < 0.25:
                 raise MediaDeferred('deadline', attempted=attempted)
             if (not event_image(current)
@@ -339,9 +347,11 @@ def probe_image(url: str, *, candidate_validator=None, deadline=None, clock=None
             permit = host_limiter.request(host) if host_limiter is not None else nullcontext()
             try:
                 with permit:
-                    if respect_robots and not _native_image_access(current, host, deadline, attempted=attempted):
+                    if respect_robots and not _native_image_access(current, host, request_deadline, attempted=attempted):
                         return None
-                    remaining = deadline - clock()
+                    if probe_deadline is None:
+                        probe_deadline = min(overall_deadline, clock() + PROBE_SECONDS)
+                    remaining = probe_deadline - clock()
                     if remaining < 0.25:
                         raise MediaDeferred('deadline', attempted=attempted)
                     connect_timeout = min(2, remaining / 3)
@@ -350,7 +360,7 @@ def probe_image(url: str, *, candidate_validator=None, deadline=None, clock=None
                     with session.get(current, timeout=(connect_timeout, read_timeout), stream=True,
                                      allow_redirects=False, headers={'User-Agent': 'RoomQuestCommunityCalendar/0.2',
                                                                      'Range': 'bytes=0-4095', 'Accept': 'image/*'}) as response:
-                        if clock() >= deadline:
+                        if clock() >= probe_deadline:
                             raise MediaDeferred('deadline', attempted=True)
                         if response.status_code in (301,302,303,307,308):
                             current = urljoin(current, response.headers.get('Location', ''))
@@ -375,7 +385,7 @@ def probe_image(url: str, *, candidate_validator=None, deadline=None, clock=None
                             return None
                         # Read only a prefix; never download/copy full publisher files.
                         data = next(response.iter_content(4096), b'')
-                        if clock() >= deadline:
+                        if clock() >= probe_deadline:
                             raise MediaDeferred('deadline', attempted=True)
                         return (current, mime) if image_signature(data, mime) else None
             except MediaDeferred as error:
@@ -393,6 +403,7 @@ def resolve_photo(claim: dict, *, fetcher=None, probe=None, clock=None, deadline
     candidate_validator = None
     native_content = False
     detail_content = False
+    page_fetched = False
     from roomquest.registered_native_content import CAPABILITY, media_claim, image_candidate
     if DETAIL_IMAGE_CAPABILITY in claim:
         if not detail_image_claim(claim):
@@ -438,17 +449,22 @@ def resolve_photo(claim: dict, *, fetcher=None, probe=None, clock=None, deadline
                 claim, deadline=deadline - PROBE_SECONDS, clock=clock, host_limiter=host_limiter))
         else:
             html = (fetcher or fetch_page)(claim['event_url'])
+        page_fetched = True
         candidate = extract_photo(html, claim['event_url'], claim['title'],
                                   allow_heading_prefix=detail_content)
     if not candidate or clock() + 8 >= deadline:
         if candidate and strict_deadline:
-            raise MediaDeferred('deadline')
+            raise MediaDeferred('deadline', attempted=page_fetched)
         return None
-    verified = probe(candidate) if probe is not None else probe_image(
-        candidate, candidate_validator=candidate_validator,
-        deadline=deadline if strict_deadline else None,
-        clock=clock if strict_deadline else None, host_limiter=host_limiter, session=session,
-        respect_robots=native_content)
+    try:
+        verified = probe(candidate) if probe is not None else probe_image(
+            candidate, candidate_validator=candidate_validator,
+            deadline=deadline if strict_deadline else None,
+            clock=clock if strict_deadline else None, host_limiter=host_limiter, session=session,
+            respect_robots=native_content, initial_pacing=detail_content)
+    except MediaDeferred as error:
+        error.attempted = error.attempted or page_fetched
+        raise
     if verified and candidate_validator is not None and not candidate_validator(verified[0]):
         return None
     return {'image_url': verified[0], 'mime_type': verified[1],
