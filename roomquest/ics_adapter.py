@@ -131,6 +131,28 @@ def _aware(value):
     return isinstance(value, datetime) and value.tzinfo is not None
 
 
+def _short_series_end(event):
+    """Find the final occurrence for small DAILY or WEEKLY COUNT archives."""
+    from dateutil.rrule import rrulestr
+    rule = event['RRULE']
+    counts = rule.get('COUNT', [])
+    intervals = rule.get('INTERVAL', [1])
+    if (set(rule) - {'FREQ', 'INTERVAL', 'COUNT', 'WKST', 'BYDAY'}
+            or rule.get('FREQ') not in (['DAILY'], ['WEEKLY'])
+            or len(counts) != 1 or not 1 <= counts[0] <= 32
+            or len(intervals) != 1 or not 1 <= intervals[0] <= 8
+            or any(day not in {'MO','TU','WE','TH','FR','SA','SU'} for day in rule.get('BYDAY', []))
+            or (rule.get('FREQ') == ['DAILY'] and 'BYDAY' in rule)):
+        return None
+    start = event.decoded('DTSTART', None)
+    if not _aware(start):
+        return None
+    try:
+        return rrulestr(rule.to_ical().decode(), dtstart=start)[counts[0] - 1]
+    except (ValueError, TypeError, OverflowError, IndexError):
+        return None
+
+
 def _prune_expired_until_groups(calendar, now, *, google_archive=False):
     """Drop only provably ended, timed UID groups after raw ICS validation.
 
@@ -153,7 +175,9 @@ def _prune_expired_until_groups(calendar, now, *, google_archive=False):
             event = group[0]
             if not event.errors and not any(key in event for key in _RECURRENCE_FIELDS):
                 start, end = event.decoded('DTSTART', None), event.decoded('DTEND', None)
-                if _aware(start) and _aware(end) and start <= end < cutoff:
+                expired_date = (type(start) is date and type(end) is date
+                                and start <= end < cutoff.date())
+                if expired_date or (_aware(start) and _aware(end) and start <= end < cutoff):
                     expired.add(uid)
                     continue
         if len(masters) != 1 or not masters[0].get('RRULE'):
@@ -168,10 +192,25 @@ def _prune_expired_until_groups(calendar, now, *, google_archive=False):
         if google_archive and any(event is not master and 'RRULE' in event for event in group):
             continue
         untils = master['RRULE'].get('UNTIL') or []
-        if len(untils) != 1:
+        if len(untils) == 1:
+            until = untils[0]
+        elif google_archive and not untils:
+            until = _short_series_end(master)
+            if until is None:
+                continue
+        else:
             continue
-        until = untils[0]
         start, end = master.decoded('DTSTART', None), master.decoded('DTEND', None)
+        if google_archive and type(start) is date and type(end) is date and type(until) is date:
+            # RFC DATE ends are exclusive. Keep any moved or ambiguous exception.
+            if (end >= start and until < cutoff.date() and end < cutoff.date()
+                    and cutoff.date() - until > end - start
+                    and all(type(event.decoded('DTSTART', None)) is date
+                            and type(event.decoded('DTEND', None)) is date
+                            and event.decoded('DTSTART') <= event.decoded('DTEND') < cutoff.date()
+                            for event in group)):
+                expired.add(uid)
+            continue
         if google_archive and type(until) is date:
             # Upper bound across calendar time zones. Never use it to generate occurrences.
             until = datetime.combine(until, time.max, timezone.utc) + timedelta(days=1)
