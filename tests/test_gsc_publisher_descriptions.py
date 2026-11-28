@@ -1,7 +1,7 @@
 from datetime import date
 from bs4 import BeautifulSoup
 from roomquest import hermitage_programs as museum
-from roomquest.iowa_civicplus import enrich_greenbelt
+from roomquest.iowa_civicplus import enrich_missing_descriptions
 
 
 def test_concert_description_is_scoped_to_the_matching_performer():
@@ -14,15 +14,31 @@ def test_concert_description_is_scoped_to_the_matching_performer():
 
 
 def test_civicplus_detail_requires_matching_title_and_start():
-    url = 'https://www.greenbeltmd.gov/calendar.aspx?EID=2648'
-    source = {'timezone': 'America/New_York', 'feed_url':
-              'https://www.greenbeltmd.gov/common/modules/iCalendar/iCalendar.aspx?catID=32&feed=calendar'}
-    base = {'id': '2648', 'title': 'Workshop', 'event_url': url, 'description': ''}
+    url = 'https://calendar.example.org/calendar.aspx?EID=2648'
+    source = {'timezone': None, 'feed_url':
+              'https://calendar.example.org/common/modules/iCalendar/iCalendar.aspx?catID=32&feed=calendar'}
+    base = {'id': '2648', 'title': 'Workshop', 'timezone': 'America/New_York', 'event_url': url, 'description': ''}
     rows = [{**base, 'starts_at': f'2026-12-{d}T22:00:00+00:00'} for d in ('18', '19')]
     def fetch(link, accept, **options):
         assert link == url and options['respect_robots']
+        assert options['allowed_hosts'] == ('calendar.example.org',)
         return ('<div itemscope itemtype="https://schema.org/Event"><span itemprop="name">'
                 '<h2>Workshop</h2></span><time itemprop="startDate">2026-12-18T17:00:00</time>'
                 '<div itemprop="description"><p>Build a birdhouse.</p></div></div>')
-    enrich_greenbelt(rows, source, fetch, None)
+    enrich_missing_descriptions(rows, source, fetch, None)
     assert [r['description'] for r in rows] == ['Build a birdhouse.', '']
+
+
+def test_optional_detail_failure_preserves_primary_rows_and_existing_copy():
+    from roomquest.preview_worker import PreviewError
+    source = {'feed_url': 'https://calendar.example.org/common/modules/iCalendar/iCalendar.aspx?catID=3'}
+    first = {'id': '123', 'description': 'Publisher feed copy'}
+    second = {'id': '124', 'event_url': 'https://calendar.example.org/calendar.aspx?EID=124'}
+    rows = [first.copy(), second.copy()]
+
+    def unavailable(url, accept, **opts):
+        assert url == second['event_url']
+        raise PreviewError('publisher_http_503')
+
+    enrich_missing_descriptions(rows, source, unavailable, None)
+    assert rows == [first, second]

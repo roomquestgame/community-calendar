@@ -1,6 +1,8 @@
 """Read matched CivicPlus event details on the existing ICS lane."""
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from time import monotonic
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from bs4 import BeautifulSoup
 import logging
 
@@ -68,26 +70,39 @@ def enrich(records, source, fetch, deadline):
     return result
 
 
-def enrich_greenbelt(records, source, fetch, deadline):
+def enrich_missing_descriptions(records, source, fetch, deadline):
+    """Match a CivicPlus event permalink to the exact calendar occurrence."""
     from roomquest.event_description import description
     from roomquest.ics_adapter import civicplus_detail_url
+    from roomquest.preview_worker import PreviewError
 
-    feed = 'https://www.greenbeltmd.gov/common/modules/iCalendar/iCalendar.aspx?catID=32&feed=calendar'
-    if source.get('feed_url') != feed or source.get('timezone') != 'America/New_York':
-        raise ValueError('unregistered_civicplus_source')
-    missing = [row for row in records if not row.get('description')]
-    if len(missing) > 20:
-        raise ValueError('source_detail_limit')
+    feed = source['feed_url']
+    origin = urlsplit(feed)
+    if origin.path.casefold() != '/common/modules/icalendar/icalendar.aspx':
+        return
     pages = {}
-    for row in missing:
-        url = row.get('event_url') or ''
-        if civicplus_detail_url(url, row['id'].split('__', 1)[0], feed) != url or not url:
+    for row in records:
+        if row.get('description') or row.get('civic_notice'):
+            continue
+        url = row.get('event_url')
+        if not url or civicplus_detail_url(url, row['id'].split('__', 1)[0], feed) != url:
             continue
         if url not in pages:
-            html = fetch(url, 'text/html', respect_robots=True, deadline_at=deadline,
-                         allowed_hosts=('www.greenbeltmd.gov',))
-            pages[url] = BeautifulSoup(html, 'html.parser')
-        for event in pages[url].select('[itemscope][itemtype$="/Event"]'):
+            if len(pages) >= 20 or (deadline is not None and monotonic() + 2 >= deadline):
+                continue
+            try:
+                html = fetch(url, 'text/html', respect_robots=True, deadline_at=deadline,
+                             allowed_hosts=(origin.hostname,))
+            except PreviewError as exc:
+                # An inaccessible optional detail must not discard the primary calendar.
+                logger.info('civicplus_detail_unavailable source=%s reason=%s', source.get('source_key'), exc)
+                if str(exc) in ('publisher_http_404', 'publisher_http_410'):
+                    pages[url] = []
+                    continue
+                break
+            soup = BeautifulSoup(html, 'html.parser')
+            pages[url] = soup.select('[itemscope][itemtype$="/Event"]')
+        for event in pages[url]:
             name = event.select_one('[itemprop="name"] h2')
             start = event.select_one('[itemprop="startDate"]')
             body = event.select_one('div[itemprop="description"]')
@@ -95,10 +110,19 @@ def enrich_greenbelt(records, source, fetch, deadline):
                 continue
             try:
                 when = datetime.fromisoformat(start.get('content') or start.get_text(strip=True))
-            except ValueError:
+                instant = datetime.fromisoformat(row['starts_at'])
+                if when.tzinfo is None:
+                    zone_name = row.get('timezone') or source.get('timezone')
+                    if not zone_name or instant.tzinfo is None:
+                        continue
+                    zone = ZoneInfo(zone_name)
+                    if when.replace(tzinfo=zone, fold=0).utcoffset() != when.replace(tzinfo=zone, fold=1).utcoffset():
+                        continue
+                    matches = when == instant.astimezone(zone).replace(tzinfo=None)
+                else:
+                    matches = when == instant
+            except (ValueError, ZoneInfoNotFoundError):
                 continue
-            if when.tzinfo is None:
-                when = when.replace(tzinfo=ZoneInfo(source['timezone']))
-            if when == datetime.fromisoformat(row['starts_at']):
+            if matches:
                 row['description'] = description(str(body))
                 break

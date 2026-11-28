@@ -3625,9 +3625,9 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 if civic_ics:
                     from roomquest.ics_adapter import normalize_virginia_civic
                     records = normalize_virginia_civic(records, source["feed_url"])
-            if source_key == 'municipal_mapsee_da35955b16fcee55eb721431':
-                from roomquest.iowa_civicplus import enrich_greenbelt
-                enrich_greenbelt(records, source, fetch_publisher, deadline)
+                if (mapsee or direct_ical) and not civic_ics:
+                    from roomquest.iowa_civicplus import enrich_missing_descriptions
+                    enrich_missing_descriptions(records, source, fetch_publisher, deadline)
             if source.get('source_key') == 'independence_ia_library_family':
                 from roomquest.iowa_civicplus import enrich
                 records = enrich(records, source, fetch_publisher, deadline)
