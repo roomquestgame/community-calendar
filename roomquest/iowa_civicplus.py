@@ -130,6 +130,7 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
         candidates.append((key, url, row))
     if not candidates:
         return
+    paced = source.get('source_key') in PACED_DETAIL_SOURCES
     now = int(time())
     cached = _detail_cache(feed)
     retained = {}
@@ -142,14 +143,17 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
             try:
                 permitted = robots_allowed(origin.netloc, _robots_request_path(url), deadline_at=deadline)
             except PreviewError:
+                if paced:
+                    raise
                 permitted = False
             if permitted:
                 _apply_detail(row, url, entry[1])
                 retained[key] = entry
         else:
             pending.append((key, url, row))
-    paced = source.get('source_key') in PACED_DETAIL_SOURCES
+    cached_count = len(retained)
     deferred = False
+    deferred_error = None
     pages = {}
     updated = False
     for key, url, row in sorted(pending, key=lambda item: bool(item[2].get('description'))):
@@ -163,10 +167,12 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
             except PreviewError as exc:
                 # An inaccessible optional detail must not discard the primary calendar.
                 logger.info('civicplus_detail_unavailable source=%s reason=%s', source.get('source_key'), exc)
-                if str(exc) in ('publisher_http_404', 'publisher_http_410'):
+                if str(exc) in ('publisher_http_404', 'publisher_http_410') or (paced and str(exc) == 'robots_denied'):
                     pages[url] = []
                 else:
                     deferred = str(exc) in ('publisher_pacing_deferred', 'source_fetch_deadline')
+                    if paced and not deferred:
+                        deferred_error = exc
                     break
             else:
                 soup = BeautifulSoup(html, 'html.parser')
@@ -195,14 +201,14 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
             if matches:
                 narrative = description(str(body))
                 _apply_detail(row, url, narrative)
-                retained[key] = [now + (96 if narrative else 4) * 3600, narrative]
+                retained[key] = [now + (96 if narrative or paced else 4) * 3600, narrative]
                 updated = True
                 break
         else:
-            # Briefly remember a checked but unavailable or mismatched occurrence.
+            # Remember a checked but unavailable or mismatched occurrence.
             # It contributes no text. Later events can progress on the next pass.
             if paced:
-                retained[key] = [now + 4 * 3600, '']
+                retained[key] = [now + 96 * 3600, '']
                 updated = True
     if updated:
         # Keep one entry below the runtime cache item ceiling, including JSON escaping.
@@ -214,5 +220,11 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 break
             bounded[key] = value
         _detail_cache(feed, bounded)
+    if paced:
+        logger.info('civicplus_detail_progress source=%s total=%d cached=%d checked=%d pending=%d',
+                    source.get('source_key'), len(candidates), cached_count,
+                    len(retained) - cached_count, len(candidates) - len(retained))
+    if deferred_error is not None:
+        raise deferred_error
     if paced and deferred:
         raise PreviewError('publisher_pacing_deferred')
