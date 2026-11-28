@@ -1461,8 +1461,10 @@ def parse_growthzone_preview(payload: str, source: dict, *, retain_original=Fals
                           item.get("location"), None, None, item.get("url"), event_id,
                           category=item.get("category", ""),
                           address=item.get("address", ""), city=item.get("city", ""))
-        if record and retain_original:
+        if record:
             from roomquest.event_description import description
+            record['description'] = description(element.findtext('Description'))
+        if record and retain_original:
             publisher_times = [
                 datetime.fromisoformat(raw) if raw else None
                 for raw in (element.findtext("StartDate"), element.findtext("EndDate"))
@@ -1474,7 +1476,7 @@ def parse_growthzone_preview(payload: str, source: dict, *, retain_original=Fals
                 record["collector_event_content_v1"] = {
                     "version": 1, "event_id": record["id"],
                     "facts": {
-                        "title": record["title"], "description": description(element.findtext("Description")) or None,
+                        "title": record["title"], "description": record["description"] or None,
                         "is_all_day": False, "publisher_status": "scheduled",
                         f"starts_at_{schedule}": start.isoformat(),
                         f"ends_at_{schedule}": end.isoformat() if end else None,
