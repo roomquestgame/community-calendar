@@ -3574,7 +3574,10 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 options['calendar_subscription'] = True
             return fetch_publisher(url, accept, **options)
 
-        deadline = min(monotonic() + (35 if direct_ical else 20), deadline_at - 8 if deadline_at is not None else float("inf"))
+        civicplus_details = (mapsee or direct_ical) and not civic_ics and (
+            urlsplit(source['feed_url']).path.casefold() == '/common/modules/icalendar/icalendar.aspx')
+        deadline = min(monotonic() + (35 if direct_ical or civicplus_details else 20),
+                       deadline_at - 8 if deadline_at is not None else float("inf"))
         try:
             if source_key in nebraska_library_ics.SOURCES:
                 payload = fetch_ical(source["feed_url"], "text/calendar", respect_robots=True,
@@ -3625,7 +3628,7 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 if civic_ics:
                     from roomquest.ics_adapter import normalize_virginia_civic
                     records = normalize_virginia_civic(records, source["feed_url"])
-                if (mapsee or direct_ical) and not civic_ics:
+                if civicplus_details:
                     from roomquest.iowa_civicplus import enrich_missing_descriptions
                     enrich_missing_descriptions(records, source, fetch_publisher, deadline)
             if source.get('source_key') == 'independence_ia_library_family':
