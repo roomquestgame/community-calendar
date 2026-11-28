@@ -192,7 +192,8 @@ def test_detail_fetch_uses_publisher_policy_exact_host_and_bounded_deadline(monk
     result = media.resolve_photo(detail_claim(), probe=lambda image: (image, 'image/jpeg'),
                                  clock=lambda: 0, deadline=30, strict_deadline=True)
     assert result == {'image_url': PHOTO, 'mime_type': 'image/jpeg', 'evidence_url': EVENT}
-    fetch.assert_called_once_with(EVENT, 'text/html', respect_robots=True, deadline_at=10,
+    fetch.assert_called_once_with(EVENT, 'text/html', respect_robots=True, deadline_at=22,
+                                  network_budget_seconds=10,
                                   allowed_hosts=('calendar.example.org', 'www.calendar.example.org'))
 
 
