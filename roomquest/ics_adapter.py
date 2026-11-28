@@ -805,8 +805,9 @@ def parse(payload, source, *, legacy=False, include_description=False):
     # category. VEVENT CATEGORIES can be a multi-valued vCategory or repeated.
     # Bound the labels before they enter our JSON staging contract.
     source_url = source.get('url') or ''
+    civicplus_feed = urlsplit(source_url).path.lower() == '/common/modules/icalendar/icalendar.aspx'
     direct_civicplus = bool(re.fullmatch(r'municipal_[0-9a-f]{24}', source.get('source_key') or '')
-                            and urlsplit(source_url).path.lower() == '/common/modules/icalendar/icalendar.aspx')
+                            and civicplus_feed)
     if direct_civicplus:
         # Some CivicPlus calendars announce an explicit cancellation in the title.
         result = [row for row in result if not re.search(r'\s[-–—]\s*cancell?ed\s*$', row['title'], re.I)]
@@ -830,7 +831,7 @@ def parse(payload, source, *, legacy=False, include_description=False):
         uid = str(event.get('UID', ''))
         if candidate := communico_detail_url(source_url, uid):
             communico_urls[uid] = candidate
-        if direct_civicplus or (include_description and source.get('source_key') == 'independence_ia_library_family'):
+        if civicplus_feed or (include_description and source.get('source_key') == 'independence_ia_library_family'):
             uid = str(event.get('UID', ''))
             detail_urls[uid] = civicplus_detail_url(str(event.get('DESCRIPTION', '')), uid, source['url'])
 
@@ -852,8 +853,11 @@ def parse(payload, source, *, legacy=False, include_description=False):
             if not detail_urls.get(uid):
                 raise ValueError('publisher_detail_link_missing')
             e['event_url'] = detail_urls[uid]
-        if direct_civicplus and not e.get('event_url'):
-            e['event_url'] = detail_urls.get(e['id'].split('__', 1)[0])
+        if civicplus_feed and (not e.get('event_url') or
+                              urlsplit(e['event_url']).path.casefold() == urlsplit(source_url).path.casefold()):
+            detail = detail_urls.get(e['id'].split('__', 1)[0])
+            if detail:
+                e['event_url'] = detail
         uid = e['id'].split('__', 1)[0]
         if uid in communico_urls and communico_detail_url(source_url, uid, e.get('event_url')):
             e['event_url'] = communico_urls[uid]
