@@ -413,3 +413,20 @@ def test_tickera_reads_matched_detail_and_excludes_checkout_and_venue_policy():
     assert _detail_body(raw, row, zone='America/New_York') == 'Meet the performers.'
     assert _detail_body(raw, dict(row, title='Another band'), zone='America/New_York') is None
     assert _detail_body(raw, dict(row, starts_at='2026-12-17T02:00:00+00:00'), zone='America/New_York') is None
+
+
+@pytest.mark.parametrize(('publisher_street', 'verified'), [
+    ('723 Rigsbee Avenue, Durham NC 27701', True), ('Other address', False),
+])
+def test_motorco_refresh_keeps_reviewed_street_in_publication_input(publisher_street, verified):
+    street = '723 Rigsbee Avenue, Durham, NC 27701'
+    listing = 'https://motorcomusic.com/calendar/'
+    page = tickera_page().replace('venue.example.org', 'motorcomusic.com')
+    page += f'<footer><div class="ast-builder-html-element">{publisher_street}\n© Motorco</div></footer>'
+    profile = dict(publisher_default_venue='Motorco Music Hall', publisher_default_evidence=
+                   'Verified registration website https://motorcomusic.com/ matched reviewed venue address ' + street)
+    with patch('roomquest.publisher_detail_cache.enrich_occurrences'):
+        [row] = provider_registration.collect(listing, 'tickera', lambda *args: '{"timezone_string":"America/New_York"}',
+                                              body=page, profile=profile, retain_original=True, deadline=None)
+    assert (row['venue_address'] == street) is verified
+    assert (row['collector_event_content_v1']['facts'].get('venue_address') == street) is verified

@@ -146,6 +146,18 @@ def collect(source, fetch, *, body=None, deadline_at=None, retain_original=False
     zone = timezone(page, fetch, listing)
     rows = parse(page, url=listing, zone=zone, retain_original=retain_original)
     if retain_original and listing == 'https://motorcomusic.com/calendar/':
+        # The registered single-venue calendar supplies its street in its footer.
+        # The reviewed profile and current publisher page must corroborate it.
+        street = '723 Rigsbee Avenue, Durham, NC 27701'
+        if (source.get('publisher_default_venue') == 'Motorco Music Hall'
+                and source.get('publisher_default_evidence') ==
+                'Verified registration website https://motorcomusic.com/ matched reviewed venue address ' + street
+                and any(node.get_text(' ', strip=True).splitlines()[0].strip() == '723 Rigsbee Avenue, Durham NC 27701'
+                        for node in BeautifulSoup(page, 'html.parser').select('.ast-builder-html-element')
+                        if node.get_text(' ', strip=True))):
+            for row in rows:
+                row.update(venue_name='Motorco Music Hall', venue_address=street)
+                row['collector_event_content_v1']['facts'].update(venue_name=row['venue_name'], venue_address=street)
         from functools import partial
         from roomquest.publisher_detail_cache import enrich_occurrences
         enrich_occurrences(rows, source, fetch, deadline_at,
