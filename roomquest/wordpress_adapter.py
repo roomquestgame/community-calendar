@@ -465,6 +465,9 @@ def collect(source, fetch, *, deadline_at=None):
             raise ValueError('conflicting_event_occurrence')
         unique[key] = row
     result = sorted(unique.values(), key=lambda e: (e['starts_at'], e['title']))
+    from roomquest import tec_detail_descriptions
+    if native_content and source.get('feed_url') in tec_detail_descriptions.AUDITED_FEEDS:
+        tec_detail_descriptions.enrich(result, source, fetch, deadline)
     if rosemont:
         _rosemont_log('normalized', held=rosemont_held, excluded=rosemont_excluded, records=len(result))
         if not result and rosemont_held:

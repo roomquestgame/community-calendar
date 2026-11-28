@@ -1,9 +1,7 @@
 """Read matched CivicPlus event details on the existing ICS lane."""
 from datetime import datetime, timezone
-import asyncio
 import hashlib
 import json
-import os
 from time import monotonic, time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -75,22 +73,8 @@ def enrich(records, source, fetch, deadline):
 
 
 def _detail_cache(feed, entries=None):
-    # One bounded cache operation per feed. Network failure leaves the primary calendar usable.
-    if not os.environ.get('VERCEL'):
-        return {}
-    async def access():
-        from vercel.cache.aio import get_cache
-        cache = get_cache(namespace='civicplus-event-details-v1')
-        key = hashlib.sha256(feed.encode()).hexdigest()
-        if entries is None:
-            return await cache.get(key)
-        await cache.set(key, entries, {'ttl': 96 * 3600})
-
-    try:
-        return asyncio.run(asyncio.wait_for(access(), timeout=1.5)) or {}
-    except Exception:
-        logger.info('civicplus_detail_cache_unavailable')
-        return {}
+    from roomquest.publisher_detail_cache import detail_cache
+    return detail_cache('civicplus-event-details-v1', feed, entries)
 
 
 def _apply_detail(row, url, narrative):
