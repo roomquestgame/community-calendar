@@ -174,8 +174,32 @@ def research_clean_miss(lead, website_url, html, *, ticket, admit, complete,
     treat a venue-address research permit as authorization. The adapter must
     return a UUID permit_id or no permit. A spent permit is never refunded.
     """
+    trace = {"candidate_count": 0, "selection": "not_attempted"}
+
+    def finish(result, stage):
+        # Diagnostic enums and an existing candidate hash only. Never include
+        # publisher/model text, URLs, tickets, permits, or credentials.
+        fields = {**trace, "stage": stage}
+        status = result.get("status")
+        fields["status"] = status if status in (
+            "candidate", "review", "retry", "denied") else "unclassified"
+        if "reason" in result:
+            reason = result["reason"]
+            fields["reason"] = reason if reason in (
+                "source_fetch_deadline", "rover_no_candidates", "rover_not_admitted",
+                "rover_admission_unavailable", "rover_model_unavailable",
+                "rover_no_verified_selection", "invalid_selection", "not_calendar",
+                "calendar_access_denied", "calendar_not_verified", "robots_denied",
+                "publisher_http_401", "publisher_http_403", "publisher_unavailable",
+            ) else "unclassified"
+        if result.get("kind") in ("ical", "wordpress", "squarespace", "html_listing"):
+            fields["kind"] = result["kind"]
+        print("rover_calendar_outcome", json.dumps(
+            fields, sort_keys=True, separators=(",", ":")))
+        return result
+
     if monotonic() >= deadline:
-        return {"status": "retry", "reason": "source_fetch_deadline"}
+        return finish({"status": "retry", "reason": "source_fetch_deadline"}, "input")
     links = candidates(html, website_url)
     # Reserve only if the exact prompt fits the shared bounded model transport.
     while links and len(MODEL_SYSTEM.encode()) + len(json.dumps({
@@ -183,22 +207,33 @@ def research_clean_miss(lead, website_url, html, *, ticket, admit, complete,
         "links": [{"id": item["id"], "label": item["label"]} for item in links]
     }).encode()) > MAX_MODEL_INPUT_BYTES:
         links.pop()
+    trace["candidate_count"] = min(len(links), MAX_LINKS)
     if not links:
-        return {"status": "review", "reason": "rover_no_candidates"}
+        return finish({"status": "review", "reason": "rover_no_candidates"}, "input")
     try:
         permit = admit(ticket)
         if not isinstance(permit, dict) or not isinstance(permit.get("permit_id"), str):
-            return {"status": "review", "reason": "rover_not_admitted"}
+            return finish({"status": "review", "reason": "rover_not_admitted"}, "admission")
         UUID(permit["permit_id"])
     except (ValueError, TypeError, TimeoutError, PreviewError):
-        return {"status": "retry", "reason": "rover_admission_unavailable"}
+        return finish({"status": "retry", "reason": "rover_admission_unavailable"}, "admission")
     if monotonic() >= deadline:
-        return {"status": "retry", "reason": "source_fetch_deadline"}
+        return finish({"status": "retry", "reason": "source_fetch_deadline"}, "model")
     model_failure = False
     def invoke(system, payload):
         nonlocal model_failure
         try:
-            return complete(permit["permit_id"], system, payload, deadline)
+            response = complete(permit["permit_id"], system, payload, deadline)
+            trace["selection"] = "invalid_response"
+            # Classify explicit abstention without changing the strict parser
+            # or accepting a response that select_candidate would reject.
+            try:
+                if isinstance(response, str) and len(response.encode("utf-8")) <= MAX_RESPONSE:
+                    if json.loads(response) == {"candidate_id": None}:
+                        trace["selection"] = "abstained"
+            except (ValueError, TypeError):
+                pass
+            return response
         except (ValueError, TypeError, OSError) as exc:
             model_failure = True
             from roomquest.venue_research import ProviderError
@@ -210,13 +245,19 @@ def research_clean_miss(lead, website_url, html, *, ticket, admit, complete,
             return None
     selected = propose(lead.get("name"), links, complete=invoke)
     if model_failure:
-        return {"status": "retry", "reason": "rover_model_unavailable"}
+        return finish({"status": "retry", "reason": "rover_model_unavailable"}, "model")
     if not selected:
-        return {"status": "review", "reason": "rover_no_verified_selection"}
+        return finish({"status": "review", "reason": "rover_no_verified_selection"}, "model")
+    trace["selection"] = "selected"
+    selected_id = next((entry["id"] for entry in links
+                        if entry["url"] == selected["url"]), None)
+    if (isinstance(selected_id, str) and len(selected_id) == 24
+            and all(char in "0123456789abcdef" for char in selected_id)):
+        trace["candidate_id"] = selected_id
     if monotonic() >= deadline:
-        return {"status": "retry", "reason": "source_fetch_deadline"}
-    return inspect_selection(website_url, lead.get("event_url") or "",
-                             selected, fetch=fetch, deadline=deadline)
+        return finish({"status": "retry", "reason": "source_fetch_deadline"}, "validation")
+    return finish(inspect_selection(website_url, lead.get("event_url") or "",
+                                    selected, fetch=fetch, deadline=deadline), "validation")
 
 
 def configured(env=None, *, oidc_token=None):

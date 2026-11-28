@@ -237,7 +237,9 @@ class RoverFreeCreditTests(unittest.TestCase):
         self.assertEqual(result, {"status": "retry", "reason": "rover_model_unavailable"})
         admit.assert_called_once()
         fetch.assert_not_called()
-        self.assertEqual(log.getvalue(), 'rover_model_failure {"code":"permission_error","status":403}\n')
+        self.assertEqual(log.getvalue(), 'rover_model_failure {"code":"permission_error","status":403}\n'
+                         'rover_calendar_outcome {"candidate_count":1,"reason":"rover_model_unavailable",'
+                         '"selection":"not_attempted","stage":"model","status":"retry"}\n')
 
     def test_real_rover_invalid_selection_does_not_retry_or_visit(self):
         for text in ('{"candidate_id":null}', '{"candidate_id":"invented"}',
