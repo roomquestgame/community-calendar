@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+from roomquest.event_description import description
 from roomquest.lynnhaven_river import _clock
 from roomquest.mapsee_adapter import plain, record
 
@@ -24,6 +25,20 @@ WEEKDAY = re.compile(r'([A-Za-z]+),\s*([0-9]{1,2})/([0-9]{1,2})\b')
 CONCERT = re.compile(r'([A-Za-z]+),\s*([A-Za-z]+)\s+([0-9]{1,2}):')
 
 
+def _paragraph_description(node):
+    if not node or node.name != 'p':
+        return ''
+    for inline in node.select('span, strong, em, b, i, a'):
+        inline.unwrap()
+    node.smooth()
+    return description(str(node))
+
+
+def _intro(heading):
+    paragraph = heading.find_next_sibling() if heading else None
+    return _paragraph_description(paragraph)
+
+
 def _concert(page, day):
     text = ' '.join(page.stripped_strings)
     clock = re.search(r'Performances begin at ([0-9:\sapm]+)\s+and', text, re.I)
@@ -37,7 +52,7 @@ def _concert(page, day):
         performer = header.find_next_sibling('h3')
         start = _clock(clock[1])
         if performer and start:
-            return f'Live from the Music Room: {plain(performer.get_text())}', start, None
+            return f'Live from the Music Room: {plain(performer.get_text())}', start, None, _intro(performer)
     return None
 
 
@@ -45,12 +60,13 @@ def _tour(page, day):
     text = ' '.join(page.stripped_strings)
     clock = re.search(r'tours begin at ([0-9:\sapm]+) and last ([1-9]) hours?', text, re.I)
     listing = next((n.get_text(' ', strip=True) for n in page.select('p')
-                    if n.get_text(' ', strip=True).startswith('TOUR DATES:')), '')
+                    if re.match(r'^TOUR DATES?:', n.get_text(' ', strip=True), re.I)), '')
     if not clock or not re.search(rf'\b{day:%B} {day.day}(?:st|nd|rd|th)\b', listing, re.I):
         return None
     start = _clock(clock[1])
     if start and start[0] + int(clock[2]) < 24:
-        return 'Secrets of the Hermitage Tour', start, (start[0] + int(clock[2]), start[1])
+        heading = next((h for h in page.select('h4') if h.get_text(' ', strip=True).upper().startswith('SECRETS OF THE HERMITAGE')), None)
+        return 'Secrets of the Hermitage Tour', start, (start[0] + int(clock[2]), start[1]), _intro(heading)
     return None
 
 
@@ -64,7 +80,10 @@ def _twilight(page, day):
             continue
         start, end = (_clock(re.sub(r'\s+', '', value)) for value in (match[4], match[5]))
         if start and end and start < end:
-            return 'Winter Twilight', start, end
+            section = header.find_parent(class_='wpb_row')
+            following = section.find_next_sibling(class_='wpb_row') if section else None
+            intro = following.select_one('.wpb_text_column > .wpb_wrapper > p:first-child') if following else None
+            return 'Winter Twilight', start, end, _paragraph_description(intro)
     return None
 
 
@@ -105,11 +124,12 @@ def collect(source, fetch, *, deadline_at=None, now=None):
         found = PARSERS[family](pages[path], day)
         if found is None:
             continue
-        title, start, end = found
+        title, start, end, narrative = found
         starts = datetime(day.year, day.month, day.day, *start)
         ends = datetime(day.year, day.month, day.day, *end) if end else None
         row = record(title, starts.isoformat(), ends.isoformat() if ends else None, VENUE,
                      ADDRESS, 'Norfolk', url, f'{path}:{day.isoformat()}', tz=ZONE.key)
         if row:
+            row['description'] = narrative
             records[(path, day)] = row
     return sorted(records.values(), key=lambda row: (row['starts_at'], row['id']))
