@@ -89,6 +89,20 @@ def _apply_detail(row, url, narrative):
             row['description'] = combined
 
 
+# These audited calendars publish their narratives only on event permalinks.
+# Keep their prior complete snapshot while the host pacing window resets.
+PACED_DETAIL_SOURCES = frozenset({
+    'municipal_mapsee_10df625ab4e2b67dbbb4846a',
+    'municipal_mapsee_2364dca5c5d3692d7878ac4c',
+    'municipal_mapsee_3a12b0035b9f088ae6d6fda2',
+    'municipal_mapsee_4056c0ef7c69f0dbc4daec4b',
+    'municipal_mapsee_4ed8b988bd5ed08720238a52',
+    'municipal_mapsee_9223bf1cbfdaece16f88f052',
+    'municipal_mapsee_a3e3eb53e2b2bf16552755bb',
+    'municipal_mapsee_f1689b28bc80af87c5ea3e99',
+})
+
+
 def enrich_missing_descriptions(records, source, fetch, deadline):
     """Match a CivicPlus event permalink to the exact calendar occurrence."""
     from roomquest.event_description import description
@@ -134,12 +148,15 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 retained[key] = entry
         else:
             pending.append((key, url, row))
+    paced = source.get('source_key') in PACED_DETAIL_SOURCES
+    deferred = False
     pages = {}
     updated = False
     for key, url, row in sorted(pending, key=lambda item: bool(item[2].get('description'))):
         if url not in pages:
             if len(pages) >= 20 or (deadline is not None and monotonic() + 2 >= deadline):
-                continue
+                deferred = True
+                break
             try:
                 html = fetch(url, 'text/html', respect_robots=True, deadline_at=deadline,
                              allowed_hosts=(origin.hostname,))
@@ -148,10 +165,12 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 logger.info('civicplus_detail_unavailable source=%s reason=%s', source.get('source_key'), exc)
                 if str(exc) in ('publisher_http_404', 'publisher_http_410'):
                     pages[url] = []
-                    continue
-                break
-            soup = BeautifulSoup(html, 'html.parser')
-            pages[url] = soup.select('[itemscope][itemtype$="/Event"]')
+                else:
+                    deferred = str(exc) in ('publisher_pacing_deferred', 'source_fetch_deadline')
+                    break
+            else:
+                soup = BeautifulSoup(html, 'html.parser')
+                pages[url] = soup.select('[itemscope][itemtype$="/Event"]')
         for event in pages[url]:
             name = event.select_one('[itemprop="name"] h2')
             start = event.select_one('[itemprop="startDate"]')
@@ -179,6 +198,12 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 retained[key] = [now + (96 if narrative else 4) * 3600, narrative]
                 updated = True
                 break
+        else:
+            # Briefly remember a checked but unavailable or mismatched occurrence.
+            # It contributes no text. Later events can progress on the next pass.
+            if paced:
+                retained[key] = [now + 4 * 3600, '']
+                updated = True
     if updated:
         # Keep one entry below the runtime cache item ceiling, including JSON escaping.
         bounded = {}
@@ -189,3 +214,5 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
                 break
             bounded[key] = value
         _detail_cache(feed, bounded)
+    if paced and deferred:
+        raise PreviewError('publisher_pacing_deferred')
