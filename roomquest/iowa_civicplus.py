@@ -1,4 +1,4 @@
-"""Exact enrolled Independence Library detail enrichment on the existing ICS lane."""
+"""Read matched CivicPlus event details on the existing ICS lane."""
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
@@ -66,3 +66,39 @@ def enrich(records, source, fetch, deadline):
             continue
         result.append(record)
     return result
+
+
+def enrich_greenbelt(records, source, fetch, deadline):
+    from roomquest.event_description import description
+    from roomquest.ics_adapter import civicplus_detail_url
+
+    feed = 'https://www.greenbeltmd.gov/common/modules/iCalendar/iCalendar.aspx?catID=32&feed=calendar'
+    if source.get('feed_url') != feed or source.get('timezone') != 'America/New_York':
+        raise ValueError('unregistered_civicplus_source')
+    missing = [row for row in records if not row.get('description')]
+    if len(missing) > 20:
+        raise ValueError('source_detail_limit')
+    pages = {}
+    for row in missing:
+        url = row.get('event_url') or ''
+        if civicplus_detail_url(url, row['id'].split('__', 1)[0], feed) != url or not url:
+            continue
+        if url not in pages:
+            html = fetch(url, 'text/html', respect_robots=True, deadline_at=deadline,
+                         allowed_hosts=('www.greenbeltmd.gov',))
+            pages[url] = BeautifulSoup(html, 'html.parser')
+        for event in pages[url].select('[itemscope][itemtype$="/Event"]'):
+            name = event.select_one('[itemprop="name"] h2')
+            start = event.select_one('[itemprop="startDate"]')
+            body = event.select_one('div[itemprop="description"]')
+            if not (name and start and body) or name.get_text(' ', strip=True) != row['title']:
+                continue
+            try:
+                when = datetime.fromisoformat(start.get('content') or start.get_text(strip=True))
+            except ValueError:
+                continue
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=ZoneInfo(source['timezone']))
+            if when == datetime.fromisoformat(row['starts_at']):
+                row['description'] = description(str(body))
+                break
