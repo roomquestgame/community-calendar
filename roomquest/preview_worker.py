@@ -482,13 +482,14 @@ def _html_declared_charset(payload: bytes) -> str | None:
 def fetch_publisher(url: str, accept: str, *, respect_robots: bool = False,
                     deadline_at: float | None = None, allowed_hosts=None,
                     follow_redirects: bool = True, calendar_form=None,
-                    calendar_json=None) -> str | bytes:
+                    calendar_json=None, network_budget_seconds: float = 18) -> str | bytes:
     """Fetch an approved public source through the shared validated transport."""
     return _fetch_publisher_request(url, accept, respect_robots=respect_robots,
                                     deadline_at=deadline_at, allowed_hosts=allowed_hosts,
                                     follow_redirects=follow_redirects,
                                     calendar_form=calendar_form,
-                                    calendar_json=calendar_json)
+                                    calendar_json=calendar_json,
+                                    network_budget_seconds=network_budget_seconds)
 
 
 def fetch_visit_raleigh_page(url: str, *, deadline_at=None) -> str:
@@ -728,7 +729,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                              game_theory_key=None, chapel_calendar_body=None,
                              comedyworx_instance=None, brewing_instance=None,
                              liberty_action=None, liberty_token=None,
-                             follow_redirects: bool = True) -> str | bytes:
+                             follow_redirects: bool = True,
+                             network_budget_seconds: float = 18) -> str | bytes:
     """Use the shared bounded transport for approved HTTPS publisher content.
 
     Keep URL/DNS validation and bounded downloads. As in upstream Udell,
@@ -736,6 +738,9 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
     destination URLs still pass public-network checks before each GET redirect.
     Reviewed display-only POSTs are source scoped and never redirected.
     """
+    if (type(network_budget_seconds) not in (int, float)
+            or not 0 < network_budget_seconds <= 18):
+        raise PreviewError('invalid_source_network_budget')
     liberty_action_id = None
     if liberty_action is not None or liberty_token is not None:
         from roomquest import liberty_calendar as calendar
@@ -968,7 +973,7 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                    and liberty_action is None and liberty_token is None else None)
     current = url
     admission_deadline = deadline_at if deadline_at is not None else monotonic() + 18
-    deadline = min(admission_deadline, monotonic() + 18)
+    deadline = min(admission_deadline, monotonic() + network_budget_seconds)
     network_started = False
     unconditional = set()
     with requests.Session() as session:
@@ -994,9 +999,9 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                     raise PreviewError("source_fetch_deadline")
             if not network_started:
                 # Admission can consume a valid part of the source budget;
-                # preserve the 18-second network cap after admission. Redirects
+                # preserve the bounded network cap after admission. Redirects
                 # share that cap and never restart the enclosing deadline.
-                deadline = min(admission_deadline, monotonic() + 18)
+                deadline = min(admission_deadline, monotonic() + network_budget_seconds)
                 network_started = True
             try:
                 remaining = max(0.1, deadline - monotonic())

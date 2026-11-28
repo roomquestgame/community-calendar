@@ -249,7 +249,7 @@ def fetch_detail_page(claim, *, deadline, clock, host_limiter=None):
     with permit, capture_publisher_pacing() as pacing:
         try:
             return fetch_publisher(url, 'text/html', respect_robots=True,
-                                   deadline_at=min(deadline, clock() + DETAIL_PAGE_SECONDS),
+                                   deadline_at=deadline, network_budget_seconds=DETAIL_PAGE_SECONDS,
                                    allowed_hosts=hosts)
         except PreviewError as error:
             code = error.args[0] if error.args else None
