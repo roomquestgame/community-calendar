@@ -1,6 +1,10 @@
 """Read matched CivicPlus event details on the existing ICS lane."""
 from datetime import datetime, timezone
-from time import monotonic
+import asyncio
+import hashlib
+import json
+import os
+from time import monotonic, time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from bs4 import BeautifulSoup
@@ -70,23 +74,68 @@ def enrich(records, source, fetch, deadline):
     return result
 
 
+def _detail_cache(feed, entries=None):
+    # One bounded cache operation per feed. Network failure leaves the primary calendar usable.
+    if not os.environ.get('VERCEL'):
+        return {}
+    async def access():
+        from vercel.cache.aio import get_cache
+        cache = get_cache(namespace='civicplus-event-details-v1')
+        key = hashlib.sha256(feed.encode()).hexdigest()
+        if entries is None:
+            return await cache.get(key)
+        await cache.set(key, entries, {'ttl': 96 * 3600})
+
+    try:
+        return asyncio.run(asyncio.wait_for(access(), timeout=1.5)) or {}
+    except Exception:
+        logger.info('civicplus_detail_cache_unavailable')
+        return {}
+
+
 def enrich_missing_descriptions(records, source, fetch, deadline):
     """Match a CivicPlus event permalink to the exact calendar occurrence."""
     from roomquest.event_description import description
     from roomquest.ics_adapter import civicplus_detail_url
-    from roomquest.preview_worker import PreviewError
+    from roomquest.preview_worker import PreviewError, _robots_request_path, robots_allowed
 
     feed = source['feed_url']
     origin = urlsplit(feed)
     if origin.path.casefold() != '/common/modules/icalendar/icalendar.aspx':
         return
-    pages = {}
+    candidates = []
     for row in records:
         if row.get('description') or row.get('civic_notice'):
             continue
         url = row.get('event_url')
         if not url or civicplus_detail_url(url, row['id'].split('__', 1)[0], feed) != url:
             continue
+        identity = [url, row['title'], row['starts_at'], row.get('timezone') or source.get('timezone')]
+        key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+        candidates.append((key, url, row))
+    if not candidates:
+        return
+    now = int(time())
+    cached = _detail_cache(feed)
+    retained = {}
+    pending = []
+    for key, url, row in candidates:
+        entry = cached.get(key) if isinstance(cached, dict) else None
+        if (isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], int)
+                and now < entry[0] <= now + 96 * 3600 and isinstance(entry[1], str)
+                and len(entry[1]) <= 12000):
+            try:
+                permitted = robots_allowed(origin.netloc, _robots_request_path(url), deadline_at=deadline)
+            except PreviewError:
+                permitted = False
+            if permitted:
+                row['description'] = entry[1]
+                retained[key] = entry
+        else:
+            pending.append((key, url, row))
+    pages = {}
+    updated = False
+    for key, url, row in pending:
         if url not in pages:
             if len(pages) >= 20 or (deadline is not None and monotonic() + 2 >= deadline):
                 continue
@@ -124,5 +173,18 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
             except (ValueError, ZoneInfoNotFoundError):
                 continue
             if matches:
-                row['description'] = description(str(body))
+                narrative = description(str(body))
+                row['description'] = narrative
+                retained[key] = [now + (96 if narrative else 4) * 3600, narrative]
+                updated = True
                 break
+    if updated:
+        # Keep one entry below the runtime cache item ceiling, including JSON escaping.
+        bounded = {}
+        size = 2
+        for key, value in retained.items():
+            size += len(json.dumps({key: value}).encode()) + 1
+            if size > 900_000:
+                break
+            bounded[key] = value
+        _detail_cache(feed, bounded)
