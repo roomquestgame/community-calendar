@@ -10,6 +10,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree as ET
 
 from roomquest.mapsee_adapter import record, address, plain
+from roomquest.wordpress_rss_description import item_description
 
 # Existing source identities stay unchanged. Timezones describe each calendar,
 # not a venue location. A publisher-supplied offset always takes precedence.
@@ -100,10 +101,13 @@ def parse_rss(payload, source, tz):
         identity = text(item, 'guid') or text(item, 'link')
         if not identity:
             raise ValueError('event_identity_missing')
-        rows.append(record(text(item, 'title'), start, end, venue, street, '',
-                           text(item, 'link'), identity,
-                           ', '.join(plain(c.text) for c in item.findall('category')),
-                           lat, lng, tz))
+        row = record(text(item, 'title'), start, end, venue, street, '',
+                     text(item, 'link'), identity,
+                     ', '.join(plain(c.text) for c in item.findall('category')),
+                     lat, lng, tz)
+        if row and mec:
+            row['description'] = item_description(item)
+        rows.append(row)
     return unique(rows)
 
 
