@@ -189,6 +189,58 @@ def _street_without_number_and_unit(value: str) -> str:
     )
 
 
+_NUMBERED_STREET_WORDS = {
+    word: number
+    for number, words in enumerate((
+        ("one", "first"), ("two", "second"), ("three", "third"),
+        ("four", "fourth"), ("five", "fifth"), ("six", "sixth"),
+        ("seven", "seventh"), ("eight", "eighth"), ("nine", "ninth"),
+        ("ten", "tenth"), ("eleven", "eleventh"), ("twelve", "twelfth"),
+        ("thirteen", "thirteenth"), ("fourteen", "fourteenth"),
+        ("fifteen", "fifteenth"), ("sixteen", "sixteenth"),
+        ("seventeen", "seventeenth"), ("eighteen", "eighteenth"),
+        ("nineteen", "nineteenth"), ("twenty", "twentieth"),
+    ), 1)
+    for word in words
+}
+
+
+def _nyc_numbered_street_key(core: str) -> tuple[str, int, str, str] | None:
+    """Compare a whole numbered Street/Avenue, never a house number or name.
+
+    NYC FacDB supplies ``115 STREET`` where Geocodio may say ``115th St``.
+    Only this bounded complete street shape and valid English ordinals are
+    equivalent. Direction and street type remain separate identity fields.
+    """
+    match = re.fullmatch(
+        r"(?:(n|s|e|w) )?([1-9][0-9]{0,3}(?:st|nd|rd|th)?|[a-z]+) "
+        r"(st|ave)(?: (n|s|e|w))?", core)
+    if match is None:
+        return None
+    before, token, kind, after = match.groups()
+    numeric = re.fullmatch(r"([1-9][0-9]{0,3})(st|nd|rd|th)?", token)
+    if numeric:
+        number = int(numeric.group(1))
+        expected = ("th" if 10 < number % 100 < 14 else
+                    {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th"))
+        if numeric.group(2) not in (None, expected):
+            return None
+    else:
+        number = _NUMBERED_STREET_WORDS.get(token)
+        if number is None:
+            return None
+    return before or "", number, kind, after or ""
+
+
+def _street_words_match(actual: str, expected: str, state: str) -> bool:
+    if actual == expected:
+        return True
+    if state != "ny":
+        return False
+    actual_key = _nyc_numbered_street_key(actual)
+    return actual_key is not None and actual_key == _nyc_numbered_street_key(expected)
+
+
 def _gb_address_matches(item: dict, address: str) -> bool:
     """Keep the reviewed street/town identity while retaining provider precision."""
     expected_street, expected_city, _, expected_postal = expected_address_parts(address, "GB")
@@ -262,9 +314,14 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
         str(components.get(k) or "") for k in
         ("predirectional", "street", "suffix", "postdirectional")
     ).strip())
+    expected_core = _street_without_number_and_unit(expected_street)
+    if (provider_core != expected_core and expected_postal and result_postal
+            and expected_postal != result_postal):
+        # The new lexical equivalence must not discard a supplied ZIP conflict.
+        return False
     return bool(
         provider_core
-        and provider_core == _street_without_number_and_unit(expected_street)
+        and _street_words_match(provider_core, expected_core, expected_state)
         and (kind not in {"rooftop", "point"}
              or result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0])
     )
@@ -357,7 +414,7 @@ def _result_diagnostic(payload: dict, address: str, country_code: str, http_stat
     except (TypeError, ValueError, AttributeError, OverflowError):
         address_match = False
     _, town, _, postcode = result_address_parts({"address_components": components}, country_code)
-    expected_street, expected_town, _, expected_postcode = expected_address_parts(address, country_code)
+    expected_street, expected_town, expected_state, expected_postcode = expected_address_parts(address, country_code)
     raw_street = " ".join(str(components.get(k) or "") for k in
                           ("predirectional", "street", "suffix", "postdirectional")).strip()
     if country_code == "GB":
@@ -400,7 +457,9 @@ def _result_diagnostic(payload: dict, address: str, country_code: str, http_stat
         "country_valid": country_matches(components.get("country"), country_code),
         "address_match": address_match,
         "town_match": bool(town and expected_town and town == expected_town),
-        "street_match": bool(street and expected_core and street == expected_core),
+        "street_match": bool(street and expected_core and (
+            _street_words_match(street, expected_core, expected_state) if country_code == "US"
+            else street == expected_core)),
         "postcode_match": bool(postcode and expected_postcode and postcode == expected_postcode),
         "country_present": present("country"), "town_present": present("city"),
         "street_present": present("street"),
