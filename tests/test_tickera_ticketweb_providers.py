@@ -430,3 +430,11 @@ def test_motorco_refresh_keeps_reviewed_street_in_publication_input(publisher_st
                                               body=page, profile=profile, retain_original=True, deadline=None)
     assert (row['venue_address'] == street) is verified
     assert (row['collector_event_content_v1']['facts'].get('venue_address') == street) is verified
+
+
+def test_tickera_detail_preserves_projectable_fingerprint_input():
+    url = 'https://motorcomusic.com/event/show/'
+    row = {'event_url': url, 'collector_event_content_v1': {'facts': {'event_url': url}}}
+    tickera_provider._attach_detail(row, 'A performance from the artist.')
+    assert row['collector_event_content_v1']['facts'] == {
+        'event_url': url, 'description': 'A performance from the artist.'}

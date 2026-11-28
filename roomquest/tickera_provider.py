@@ -198,4 +198,3 @@ def _attach_detail(row, text):
     row['description'] = text
     facts = row['collector_event_content_v1']['facts']
     facts['description'] = text
-    facts.setdefault('publisher_details', {})['description_evidence_url'] = row['event_url']
