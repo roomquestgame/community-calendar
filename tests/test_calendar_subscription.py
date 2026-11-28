@@ -255,11 +255,17 @@ def test_feed_access_denial_remains_a_denial(origin, status):
     assert origin.session.get.call_count == 1
 
 
-@pytest.mark.parametrize("status,reason", [(401, "robots_denied"), (403, "robots_denied"),
-                                           (429, "publisher_rate_limited")])
-def test_robots_access_denial_or_rate_limit_still_prevents_feed_request(origin, status, reason):
+@pytest.mark.parametrize("status", [401, 403])
+def test_private_robots_file_does_not_prevent_public_subscription(origin, calendar_body, status):
     origin.robots_status = status
-    with pytest.raises(worker.PreviewError, match="^" + reason + "$"):
+    origin.responses = [response(calendar_body)]
+    assert fetch_subscription() == calendar_body
+    assert [kind for kind, *_ in origin.requests] == ["robots", "calendar"]
+
+
+def test_robots_rate_limit_still_prevents_feed_request(origin):
+    origin.robots_status = 429
+    with pytest.raises(worker.PreviewError, match="^publisher_rate_limited$"):
         fetch_subscription()
     origin.session.get.assert_not_called()
 

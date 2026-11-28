@@ -1010,7 +1010,13 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                 # A deliberately supplied subscription is a closed feed GET,
                 # not link traversal. Still read robots for pacing and retain
                 # real access/429 failures; only crawler path matching differs.
-                _robots_rules(parsed.netloc, deadline_at=current_deadline)
+                try:
+                    _robots_rules(parsed.netloc, deadline_at=current_deadline)
+                except PreviewError as exc:
+                    # Access status belongs to the pacing document. The exact
+                    # subscription GET independently enforces its own status.
+                    if getattr(exc, "robots_detail", None) not in ("access_http_401", "access_http_403"):
+                        raise
                 _, unbounded = observe_crawl_delay(_robots_delays.get(parsed.netloc, 1))
                 if unbounded:
                     raise PreviewError('publisher_wait_requires_review')
