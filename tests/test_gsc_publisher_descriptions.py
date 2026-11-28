@@ -89,3 +89,32 @@ def test_matched_detail_expands_teaser_and_preserves_primary_on_empty_detail():
     assert row['description'].endswith(url)
     _apply_detail(row, url, 'Join us for songs, books and interactive activities.')
     assert row['description'] == 'For children under five.\n\nJoin us for songs, books and interactive activities.'
+
+def test_audited_calendar_saves_progress_before_paced_retry(monkeypatch):
+    import pytest
+    from roomquest import iowa_civicplus as cp, preview_worker
+    memo = {}
+    monkeypatch.setattr(cp, '_detail_cache', lambda feed, entries=None:
+                        dict(memo) if entries is None else memo.update(entries))
+    monkeypatch.setattr(preview_worker, 'robots_allowed', lambda *args, **kwargs: True)
+    source = dict(source_key=next(iter(cp.PACED_DETAIL_SOURCES)),
+                  feed_url='https://city.example.org/common/modules/iCalendar/iCalendar.aspx?catID=3')
+    def records():
+        return [dict(id=str(i), title='Story Hour', starts_at='2026-12-18T17:00:00+00:00',
+                     event_url=f'https://city.example.org/calendar.aspx?EID={i}') for i in (1, 2, 3)]
+    calls = []
+    def fetch(url, accept, **options):
+        calls.append(url[-1])
+        if url.endswith('1'):
+            raise preview_worker.PreviewError('publisher_http_404')
+        if len(calls) == 3:
+            raise preview_worker.PreviewError('publisher_pacing_deferred')
+        return ('<div itemscope itemtype="https://schema.org/Event"><span itemprop="name">'
+                '<h2>Story Hour</h2></span><time itemprop="startDate">2026-12-18T17:00:00Z</time>'
+                '<div itemprop="description">Read a story with the author.</div></div>')
+    with pytest.raises(preview_worker.PreviewError, match='publisher_pacing_deferred'):
+        cp.enrich_missing_descriptions(records(), source, fetch, None)
+    rows = records()
+    cp.enrich_missing_descriptions(rows, source, fetch, None)
+    assert calls == ['1', '2', '3', '3']
+    assert [r.get('description') for r in rows] == [None, 'Read a story with the author.', 'Read a story with the author.']
