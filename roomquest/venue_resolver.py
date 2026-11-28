@@ -278,6 +278,30 @@ def rpc(action: str, payload=None):
     return supabase_rpc(RPC, {"p_action": action, "p_payload": payload or {}})
 
 
+VENUE_FETCH_FAILURES = frozenset({
+    "robots_denied", "robots_unavailable", "dns_unavailable", "non_public_dns",
+    "source_network_error", "source_fetch_deadline", "collection_deadline",
+    "publisher_wait_requires_review", "publisher_pacing_deferred", "publisher_rate_limited",
+    "invalid_source_url", "invalid_redirect_url", "redirect_blocked", "redirect_host_not_approved",
+    "redirect_missing_location", "too_many_redirects", "invalid_source_encoding",
+    "publisher_response_oversized", "publisher_oversized", "venue_page_oversized",
+    "invalid_publisher_pdf", "venue_page_unavailable", "invalid_venue_url",
+    "directory_conflict", "directory_incomplete", "reviewed_directory_changed",
+})
+
+
+def log_resolution_failure(error, phase):
+    """Preserve bounded transport causes without logging URLs or exception text."""
+    code = "invalid_evidence"
+    if isinstance(error, (PreviewError, ValueError)):
+        value = str(error)
+        if value in VENUE_FETCH_FAILURES or re.fullmatch(r"publisher_http_[1-5][0-9]{2}", value):
+            code = value
+    if isinstance(error, (requests.RequestException, OSError)):
+        code = "network_error"
+    print("venue_resolution_diagnostic", {"phase": phase, "code": code})
+
+
 def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
               oidc_token=None, trigger_claims=None) -> dict:
     stats = {"claimed": 0, "resolved": 0, "review": 0, "errors": 0}
@@ -316,12 +340,14 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                 try:
                     answer = nyc_official_venue.resolve_official(
                         claim, fetch=fetch_publisher, deadline_at=ordinary_deadline)
-                except nyc_official_venue.DirectoryConflict:
+                except nyc_official_venue.DirectoryConflict as exc:
+                    log_resolution_failure(exc, "directory")
                     database("fail", {**identity, "reason": "needs_review", "detail": "conflicting_evidence"})
                     stats["review"] += 1
                     print("venue_resolution_outcome", "conflicting_evidence")
                     continue
                 except PreviewError as exc:
+                    log_resolution_failure(exc, "directory")
                     if str(exc) in {"robots_denied", "publisher_http_401", "publisher_http_403",
                                     "publisher_wait_requires_review", "publisher_rate_limited",
                                     "publisher_http_429"}:
@@ -333,7 +359,8 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                     # directory may use separately published city evidence.
                     print("venue_resolution_outcome", "directory_unavailable")
                     answer = None
-                except (ValueError, requests.RequestException, OSError):
+                except (ValueError, requests.RequestException, OSError) as exc:
+                    log_resolution_failure(exc, "directory")
                     print("venue_resolution_outcome", "directory_unavailable")
                     answer = None
             else:
@@ -350,6 +377,7 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                 stats["review"] += 1
                 print("venue_resolution_outcome", "clean_miss")
         except PreviewError as exc:
+            log_resolution_failure(exc, "venue")
             # Publisher deny/robots restrictions are review holds, not
             # retryable generic network outages; never test a bypass URL.
             blocked = str(exc) in {
@@ -360,7 +388,8 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                               "detail": "publisher_access_denied" if blocked else "page_unavailable"})
             print("venue_resolution_outcome", "publisher_access_denied" if blocked else "page_unavailable")
             stats["review" if blocked else "errors"] += 1
-        except (requests.RequestException, ValueError, OSError):
+        except (requests.RequestException, ValueError, OSError) as exc:
+            log_resolution_failure(exc, "venue")
             database("fail", {**identity, "reason": "page_unavailable", "detail": "page_unavailable"})
             print("venue_resolution_outcome", "page_unavailable")
             stats["errors"] += 1

@@ -66,14 +66,42 @@ def directory_url(name):
     return API + "?" + urlencode({"$select": ",".join(FIELDS), "$where": where, "$limit": "21"})
 
 
-def address_candidate(claim, scope, rows):
+def reviewed_directory_record(claim):
+    """An exact prior review is usable only inside the current provider scope."""
+    if not valid_scope(claim, claim.get("research_scope")):
+        return None
+    from roomquest.nyc_reviewed_directory import record_for
+    return record_for(claim["venue_name"], claim["raw_address"],
+                      claim["location_identity"]["borough"])
+
+
+def reviewed_directory_url(record):
+    # The UID comes only from the reviewed manifest, not from claim metadata.
+    uid = record.get("uid") if isinstance(record, dict) else None
+    if not isinstance(uid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", uid):
+        raise ValueError("reviewed_directory_uid_invalid")
+    return API + "?" + urlencode({"$select": ",".join(FIELDS), "uid": uid, "$limit": "2"})
+
+
+def address_candidate(claim, scope, rows, *, reviewed_record=None):
     if not isinstance(rows, list) or len(rows) >= 21:
         raise DirectoryConflict("directory_incomplete")
+    if reviewed_record is not None:
+        if reviewed_record != reviewed_directory_record(claim):
+            raise ValueError("reviewed_directory_scope_invalid")
+        # Prior review establishes the exact venue alias, while the live
+        # directory must still establish its unchanged physical address.
+        # Missing, duplicate, moved, renamed, or partly returned rows all hold.
+        if len(rows) != 1 or rows[0] != reviewed_record:
+            raise DirectoryConflict("reviewed_directory_changed")
+        expected_name = reviewed_record["facname"]
+    else:
+        expected_name = scope["evidence_venue"]
     candidates = {}
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("directory_contract")
-        if str(row.get("facname") or "").casefold() != scope["evidence_venue"].casefold():
+        if str(row.get("facname") or "").casefold() != expected_name.casefold():
             continue
         borough = str(row.get("boro") or "").strip().lower()
         if borough == "the bronx":
@@ -112,9 +140,11 @@ def resolve_official(claim, *, fetch, deadline_at):
             and cached["evidence_url"].startswith("https://")):
         return {"address": cached["address"], "evidence_url": cached["evidence_url"],
                 "evidence_name": claim["venue_name"], "method": "venue_contact", "country_code": "US"}
-    raw = fetch(directory_url(scope["evidence_venue"]), "application/json",
+    reviewed = reviewed_directory_record(claim)
+    url = reviewed_directory_url(reviewed) if reviewed is not None else directory_url(scope["evidence_venue"])
+    raw = fetch(url, "application/json",
                 respect_robots=True, deadline_at=deadline_at, allowed_hosts=(HOST,),
                 follow_redirects=False)
     if not isinstance(raw, (str, bytes)) or len(raw) > 128000:
         raise ValueError("directory_response_bound")
-    return address_candidate(claim, scope, json.loads(raw))
+    return address_candidate(claim, scope, json.loads(raw), reviewed_record=reviewed)

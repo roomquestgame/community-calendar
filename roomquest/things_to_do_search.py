@@ -11,6 +11,7 @@ import math
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
+from roomquest import feedzilla_resources
 
 TEMPLATE_VERSION = "evergreen-v1"
 FAMILIES = ("playgrounds parks", "walking hiking trails", "dog parks",
@@ -57,37 +58,8 @@ def benchmark_queries():
 
 
 def free_allowance(usage, *, reviewed_benchmark=False, reviewed_until=None):
-    """Require an account-wide free plan AND a zero paid-overage limit.
-
-    A key-specific quota or one-time remaining balance is not a billing fence.
-    Unknown schemas and paid accounts fail closed; never alter account settings.
-    """
-    a = usage.get("account") if isinstance(usage, dict) else None
-    if not isinstance(a, dict) or str(a.get("current_plan", "")).strip().lower() not in {"free", "researcher"}:
-        return None
-    # Owner billing screenshots, 2026-11-16: Researcher, PAYG Off,
-    # requests stop at plan limit. Narrow, expiring benchmark-only evidence.
-    if a.get('paygo_limit', 'missing') is None:
-        from datetime import datetime, timezone
-        from datetime import timedelta
-        now = datetime.now(timezone.utc)
-        reviewed = reviewed_benchmark and now < datetime(2026, 11, 17, 8, 15, tzinfo=timezone.utc)
-        # Only the authenticated job gateway supplies this fixed owner-evidence
-        # expiry. Never extend it on each run or accept an unbounded timestamp.
-        if isinstance(reviewed_until, str):
-            try:
-                expiry = datetime.fromisoformat(reviewed_until.replace('Z', '+00:00'))
-                reviewed = reviewed or now < expiry <= now + timedelta(hours=72)
-            except (ValueError, TypeError):
-                pass
-        if reviewed:
-            a = {**a, 'paygo_limit': 0}
-    if any(type(a.get(k)) not in (int, float) or not math.isfinite(a[k]) or a[k] < 0
-           for k in ("plan_usage", "plan_limit", "paygo_usage", "paygo_limit")):
-        return None
-    if a["paygo_limit"] != 0 or a["paygo_usage"] != 0 or a["plan_limit"] > 1000:
-        return None
-    return max(0, int(min(950, a["plan_limit"]) - a["plan_usage"]))
+    """Compatibility name for Feedzilla's shared account-wide free allowance."""
+    return feedzilla_resources.tavily_free_allowance(usage)
 
 
 def account_fence_reason(usage):
@@ -98,9 +70,9 @@ def account_fence_reason(usage):
     if str(a.get('current_plan', '')).strip().lower() not in {'free', 'researcher'}:
         return 'free_plan_unconfirmed'
     if any(type(a.get(k)) not in (int, float) or not math.isfinite(a[k]) or a[k] < 0
-           for k in ('plan_usage', 'plan_limit', 'paygo_usage', 'paygo_limit')):
+           for k in ('plan_usage', 'plan_limit', 'paygo_usage')):
         return 'account_limits_unconfirmed'
-    if a['paygo_limit'] != 0 or a['paygo_usage'] != 0:
+    if a.get('paygo_limit', 'missing') not in (0, None) or a['paygo_usage'] != 0:
         return 'zero_paid_overage_unconfirmed'
     if a['plan_limit'] > 1000:
         return 'free_plan_limit_unconfirmed'
@@ -125,7 +97,7 @@ def _request(key, endpoint, payload=None):
             return json.loads(raw)
 
 
-def run_search(*, key, job, database, request=None):
+def run_search(*, key, job, database, request=None, resource_database=None):
     """One request; reserve/reconcile are short durable database transactions.
 
     `job` must come from the durable planner, not a public request. The budget
@@ -154,10 +126,23 @@ def run_search(*, key, job, database, request=None):
         return {'status': 'preflight_receipt_unavailable'}
     if status != 'free_only_verified':
         return {'status': status, 'reason': reason}
-    admission = database("reserve_search", {"query_id": job["id"],
-                                             "free_allowance": allowance})
+    try:
+        shared = feedzilla_resources.search_reservation(
+            key, "things_to_do", usage=usage, database=resource_database)
+    except feedzilla_resources.ResourceDeferred as exc:
+        return {"status": "resource_deferred", "reason": exc.reason}
+    try:
+        admission = database("reserve_search", {"query_id": job["id"],
+                                                 "free_allowance": allowance})
+    except Exception:
+        shared.complete(0, outcome="failed", cost_source="not_sent")
+        return {"status": "search_admission_unavailable"}
     if not isinstance(admission, dict) or admission.get("status") != "reserved":
+        shared.complete(0, outcome="failed", cost_source="not_sent")
         return admission
+    if not isinstance(admission.get("reservation_id"), str) or not isinstance(admission.get("lease_token"), str):
+        shared.complete(0, outcome="failed", cost_source="not_sent")
+        return {"status": "search_admission_unavailable"}
     receipt = {"reservation_id": admission["reservation_id"],
                "lease_token": admission["lease_token"], "outcome": "uncertain"}
     try:
@@ -168,6 +153,7 @@ def run_search(*, key, job, database, request=None):
             "include_raw_content": content_probe, "max_results": 5 if content_probe else 10, "include_usage": True,
             "exclude_domains": admission.get("exclude_domains", []),
         })
+        feedzilla_resources.finish_search(shared, response)
         usage = response.get("usage", {}).get("credits")
         if type(usage) not in (int, float) or not math.isfinite(usage) or usage < 0:
             raise ValueError("search_usage_missing")
@@ -202,7 +188,7 @@ def run_search(*, key, job, database, request=None):
     except Exception:
         # Request may have been charged. Keep its reservation, including if the
         # response was malformed; do not retry or print provider/error content.
-        pass
+        shared.complete()
     try:
         return database("finish_search", receipt)
     except Exception:
