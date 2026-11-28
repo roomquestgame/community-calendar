@@ -51,5 +51,5 @@ def test_expired_date_and_short_count_archives_keep_future_exceptions():
     add('moved', old, rrule=weekly)
     add('moved', now + timedelta(days=2), **{'recurrence-id': old})
     add('future', now.date() + timedelta(days=1))
-    result = _prune_expired_until_groups(calendar, now, google_archive=True)
+    result = _prune_expired_until_groups(Calendar.from_ical(calendar.to_ical()), now, google_archive=True)
     assert [str(event['UID']) for event in result.walk('VEVENT')] == ['moved', 'moved', 'future']
