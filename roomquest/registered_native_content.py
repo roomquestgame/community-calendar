@@ -271,6 +271,12 @@ def validate_record(row, source):
         'image_field': 'image' if candidate else None,
     }
     evidence = source['feed_url']
+    if isinstance(proof, dict) and 'description_extraction' in proof:
+        from roomquest.tec_detail_descriptions import AUDITED_FEEDS, EXTRACTION
+        if (not text or source.get('platform_adapter') != 'wordpress'
+                or source['feed_url'] not in AUDITED_FEEDS):
+            raise ValueError('registered_native_evidence_invalid')
+        expected.update(description_extraction=EXTRACTION, description_evidence_url=row['event_url'])
     if html_details(source):
         if isinstance(proof, dict) and proof.get('extraction') == HTML_SPEKTRIX_VERSION:
             evidence = proof.get('evidence_url')

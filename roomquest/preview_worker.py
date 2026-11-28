@@ -4112,8 +4112,13 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 records = maryland_sources.collect_wordpress(source, lambda url, accept: fetch_publisher(
                     url, accept, respect_robots=True, deadline_at=deadline, allowed_hosts=(host,)))
             else:
-                records = collect_wordpress(source, lambda url, accept: fetch_publisher(
-                    url, accept, respect_robots=True, deadline_at=deadline), deadline_at=deadline)
+                from roomquest.tec_detail_descriptions import AUDITED_FEEDS
+                def fetch_wordpress(url, accept):
+                    options = {}
+                    if accept == 'text/html' and source['feed_url'] in AUDITED_FEEDS:
+                        options['allowed_hosts'] = (urlparse(source['feed_url']).hostname,)
+                    return fetch_publisher(url, accept, respect_robots=True, deadline_at=deadline, **options)
+                records = collect_wordpress(source, fetch_wordpress, deadline_at=deadline)
         except PreviewError:
             # Transport errors are already safe, bounded codes (including HTTP digits).
             raise
