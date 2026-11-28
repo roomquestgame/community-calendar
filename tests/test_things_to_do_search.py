@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 from roomquest.things_to_do_search import (benchmark_queries, canonical_url,
@@ -14,8 +15,18 @@ def usage(**changes):
 
 class SharedResourcesFixture:
     def setUp(self):
-        budget = patch("roomquest.feedzilla_resources.resource_database", return_value={
-            "reserved": True, "reservation_id": "398adf59-2255-4351-8972-8f507a10b305", "recorded": True})
+        def resource_db(action, payload):
+            if action == "tavily_preflight":
+                return {"status": "refresh", "refresh_id": "398adf59-2255-4351-8972-8f507a10b305"}
+            if action == "tavily_observe" and payload["outcome"] == "observed":
+                a = payload["account"]
+                return {"recorded": True, "status": "cached", "key_fingerprint": payload["key_fingerprint"],
+                    "usage": {"account": a}, "observation": {
+                        "observed_used": a["plan_usage"], "observed_limit": a["plan_limit"],
+                        "observed_at": payload["observed_at"],
+                        "observed_period": datetime.fromisoformat(payload["observed_at"]).strftime("%Y-%m")}}
+            return {"reserved": True, "reservation_id": "398adf59-2255-4351-8972-8f507a10b305", "recorded": True}
+        budget = patch("roomquest.feedzilla_resources.resource_database", side_effect=resource_db)
         self.resources = budget.start()
         self.addCleanup(budget.stop)
 
@@ -49,7 +60,7 @@ class SearchTests(SharedResourcesFixture, unittest.TestCase):
     def test_null_overage_uses_shared_free_only_reservation(self):
         result, calls = self.run_search(allowance=usage(current_plan='Researcher', paygo_limit=None))
         self.assertEqual(result['outcome'], 'success')
-        reserve = self.resources.call_args_list[0]
+        reserve = next(c for c in self.resources.call_args_list if c.args[0] == "reserve")
         self.assertEqual(reserve.args[0], 'reserve')
         self.assertEqual(reserve.args[1]['observed_used'], 20)
         self.assertEqual(reserve.args[1]['observed_limit'], 1000)
