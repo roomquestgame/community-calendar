@@ -35,6 +35,7 @@ def test_binds_publisher_body_to_the_same_occurrence_and_real_evidence():
     enrich([r], SOURCE, lambda *_: page(r, '<p>Bring a book.</p>'), None, memo=lambda *args: {})
     validate_record(r, SOURCE)
     assert r['description'] == r['collector_event_content_v1']['facts']['description'] == 'Bring a book.'
+    assert r['collector_event_content_v1']['facts'] == {'description': 'Bring a book.'}
     assert r['registered_native_content']['description_evidence_url'] == r['event_url']
     r['registered_native_content']['description_evidence_url'] = row(2)['event_url']
     with pytest.raises(ValueError):

@@ -49,7 +49,6 @@ def _attach(row, text):
     if 'collector_event_content_v1' in row:
         facts = row['collector_event_content_v1']['facts']
         facts['description'] = text
-        facts.setdefault('publisher_details', {})['description_evidence_url'] = row['event_url']
 
 
 def enrich(rows, source, fetch, deadline, memo=None):
