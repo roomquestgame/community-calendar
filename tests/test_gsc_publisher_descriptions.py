@@ -118,3 +118,17 @@ def test_audited_calendar_saves_progress_before_paced_retry(monkeypatch):
     cp.enrich_missing_descriptions(rows, source, fetch, None)
     assert calls == ['1', '2', '3', '3']
     assert [r.get('description') for r in rows] == [None, 'Read a story with the author.', 'Read a story with the author.']
+
+
+def test_audited_network_failure_leaves_last_snapshot_in_place(monkeypatch):
+    import pytest
+    from roomquest import iowa_civicplus as cp, preview_worker
+    source = dict(source_key=next(iter(cp.PACED_DETAIL_SOURCES)),
+                  feed_url='https://city.example.org/common/modules/iCalendar/iCalendar.aspx?catID=3')
+    row = dict(id='1', title='Story Hour', starts_at='2026-12-18T17:00:00+00:00',
+               event_url='https://city.example.org/calendar.aspx?EID=1')
+    def unavailable(*args, **kwargs):
+        raise preview_worker.PreviewError('publisher_http_503')
+    monkeypatch.setattr(cp, '_detail_cache', lambda *args: {})
+    with pytest.raises(preview_worker.PreviewError, match='publisher_http_503'):
+        cp.enrich_missing_descriptions([row], source, unavailable, None)
