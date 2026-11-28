@@ -143,5 +143,47 @@ def collect(source, fetch, *, body=None, deadline_at=None, retain_original=False
     if source.get('platform_adapter') != 'tickera' or source.get('kind') != 'json':
         raise ValueError('unregistered_tickera_source')
     page = body if body is not None else fetch(listing, 'text/html,application/xhtml+xml')
-    return parse(page, url=listing, zone=timezone(page, fetch, listing),
-                 retain_original=retain_original)
+    zone = timezone(page, fetch, listing)
+    rows = parse(page, url=listing, zone=zone, retain_original=retain_original)
+    if retain_original and listing == 'https://motorcomusic.com/calendar/':
+        from functools import partial
+        from roomquest.publisher_detail_cache import enrich_occurrences
+        enrich_occurrences(rows, source, fetch, deadline_at,
+                           extract=partial(_detail_body, zone=zone),
+                           namespace='tickera-detail-body-v1', apply=_attach_detail)
+    return rows
+
+def _detail_body(raw, row, *, zone):
+    from roomquest.event_description import description
+    from roomquest.mapsee_adapter import plain
+    document = BeautifulSoup(raw, 'lxml')
+    canonical = document.select('link[rel="canonical"]')
+    title = document.select('article.type-tc_events h1')
+    contents = document.select('article.type-tc_events .entry-content')
+    if (len(canonical) != 1 or canonical[0].get('href') != row['event_url']
+            or len(title) != 1 or len(contents) != 1):
+        return None
+    def normalized(value):
+        return plain(value).replace('’', "'").casefold()
+    if normalized(title[0].get_text(' ', strip=True)) != normalized(row['title']):
+        return None
+    start = datetime.fromisoformat(row['starts_at']).astimezone(ZoneInfo(zone))
+    expected = start.strftime('%a %b %d, %Y %I:%M %p').casefold().replace(' 0', ' ')
+    clocks = [h for h in contents[0].find_all('h3', recursive=False)
+              if h.get_text(' ', strip=True).casefold().replace(' 0', ' ') == expected]
+    if len(clocks) != 1:
+        return None
+    pieces = []
+    for tag in clocks[0].find_next_siblings():
+        if 'tickera' in tag.get('class', []) or tag.get_text(' ', strip=True).startswith('Our policies are'):
+            break
+        if tag.name == 'p':
+            pieces.append(str(tag))
+    return description(''.join(pieces))
+
+
+def _attach_detail(row, text):
+    row['description'] = text
+    facts = row['collector_event_content_v1']['facts']
+    facts['description'] = text
+    facts.setdefault('publisher_details', {})['description_evidence_url'] = row['event_url']
