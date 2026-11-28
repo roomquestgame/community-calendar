@@ -35,13 +35,35 @@ and configures production venue research through Gateway.
 floor, and reservation tables in the app repository's additive migration
 `20261207078900_feedzilla_shared_monthly_resources.sql`.
 
-Before every Tavily search, read account-wide `GET /usage`, without a project
-filter. Require a known Free/Researcher plan, finite usage and plan limit no
+Before every Tavily search, require a fresh account-wide `GET /usage`
+observation, without a project filter. Require a known Free/Researcher plan, finite usage and plan limit no
 greater than 1,000, and zero recorded PAYG usage. A numeric positive PAYG limit
 or unknown account schema fails closed. A null PAYG limit does not establish
 that billing is disabled; it is accepted only with the known free account and
 the shared reservation below both its free remainder and 1,000. The former
 950-credit buffer and temporary screenshot waiver are not canonical budgets.
+
+Tavily separately limits `/usage` to **10 requests per 10 minutes** across the
+account's keys. The additive `20261207079400` migration coordinates these
+reads through the existing private resource-policy row. Both search callers
+use an atomic refresh lease or reuse a confirmed snapshot for less than the
+existing 60-second freshness window. A cache hit keeps the original
+`observed_at`; it never extends the observation or crosses a UTC month.
+The snapshot contains only the bounded account allowance fields, timestamp,
+and a domain-separated SHA-256 credential fingerprint. A rotated/different
+key requires its own free-account confirmation; raw keys are neither stored
+nor logged.
+
+Successful or definite failed usage reads are spaced at least 60 seconds
+apart. An HTTP 429 records the provider's `Retry-After` as a shared cooldown;
+missing/invalid headers use the documented ten-minute window. The cooldown
+applies to every key and capability and is checked again when reserving a
+search, preventing a preflight/reservation race. Other callers defer without
+another provider GET. An unknown refresh result retains a conservative
+ten-minute read pause before another refresh can be claimed. These are
+provider read-admission safeguards, not search-credit quotas. Existing venue
+permits and their minimum 15-minute deferred retry remain unchanged, and no
+new queue, timer, automatic provider retry, or paid fallback is introduced.
 
 Both search callers explicitly request `search_depth: basic`,
 `auto_parameters: false`, and `include_usage: true`. Basic search reserves one
@@ -93,6 +115,10 @@ unrelated external application can still race a snapshot unless it uses this
 same admission path, and provider reporting can lag. The provider free-only
 account settings, no top-up, current balance check, and shared conservative
 reservations remain necessary. This module never changes billing settings.
+The spending floor remains the greater of the provider observation and local
+accounted use; every completed or uncertain search adds its cost even while
+the same fresh usage snapshot is reused. Expired snapshots require a new
+account read so later usage by other consumers is reconciled.
 
 ## Task permissions and evidence remain separate
 
@@ -127,6 +153,12 @@ live-catalog cost bounds, shared Rover usage, task-scope isolation, resource
 requeueing, and approved-lead failure handling. No live Tavily search or model
 inference was made for these tests. The backend's independent SQL harness
 checks atomic reservation, month-period validation, idempotency, and unknown expiry.
+The usage-admission follow-up also checks credential rotation, concurrent
+refresh claims, original timestamps, month rollover, shared 429 cooldown,
+reserve-time cooldown enforcement, expired refresh recovery, and external
+account usage increases. Deploy its additive database migration before the
+collector; an unavailable preflight facade fails closed without a fallback
+usage GET or search.
 
 Deploy the additive resource RPC before this collector. Retire the old daily
 and 950-credit gates and activate the exact venue model only after the
@@ -138,6 +170,7 @@ run. Deterministic evidence reuse should run before search/model fallback.
 ## Provider references
 
 - [Tavily account and key usage endpoint](https://docs.tavily.com/documentation/api-reference/endpoint/usage)
+- [Tavily account and usage endpoint rate limits](https://docs.tavily.com/documentation/rate-limits)
 - [Tavily API credit pricing](https://docs.tavily.com/documentation/api-credits)
 - [Tavily monthly reset](https://help.tavily.com/articles/3116968635-when-do-my-monthly-api-credits-reset)
 - [Vercel AI Gateway pricing](https://vercel.com/docs/ai-gateway/pricing)

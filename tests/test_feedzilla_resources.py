@@ -1,5 +1,6 @@
 """No live credits: shared admission, charging, and consumer failure boundaries."""
 from decimal import Decimal
+from datetime import datetime
 import io
 import json
 from time import monotonic
@@ -31,6 +32,21 @@ def model_answer(**patch):
             "usage": {"input_tokens": 1000, "output_tokens": 20}, **patch}
 
 
+def snapshot(usage=None, key="secret"):
+    usage = usage or account()
+    return resources.TavilySnapshot(resources._tavily_key_fingerprint(key), usage,
+                                    resources.tavily_observation(usage))
+
+
+def usage_receipt(payload):
+    a = payload["account"]
+    return {"recorded": True, "status": "cached", "key_fingerprint": payload["key_fingerprint"],
+            "usage": {"account": a}, "observation": {
+                "observed_used": a["plan_usage"], "observed_limit": a["plan_limit"],
+                "observed_at": payload["observed_at"],
+                "observed_period": datetime.fromisoformat(payload["observed_at"]).strftime("%Y-%m")}}
+
+
 @pytest.fixture
 def transport(monkeypatch):
     calls = []
@@ -48,6 +64,10 @@ def transport(monkeypatch):
         raise AssertionError("unexpected read")
     def database(action, payload):
         calls.append((action, payload))
+        if action == "tavily_preflight":
+            return {"status": "refresh", "refresh_id": RESERVATION}
+        if action == "tavily_observe" and payload["outcome"] == "observed":
+            return usage_receipt(payload)
         return {"reserved": True, "reservation_id": RESERVATION, "recorded": True}
     monkeypatch.setattr(resources, "read_json", read)
     monkeypatch.setattr(resources, "resource_database", database)
@@ -59,23 +79,25 @@ def transport(monkeypatch):
     {"plan_limit": 1001}, {"plan_limit": 0}, {"paygo_limit": 1},
     {"paygo_usage": 1}, {"current_plan": "paid"}, {"paygo_limit": "missing"},
 ])
-def test_unknown_or_paid_tavily_usage_stops_before_reservation(patch):
-    database = Mock()
+def test_unknown_or_paid_tavily_usage_stops_before_reservation(patch, monkeypatch):
+    database = Mock(side_effect=[{"status": "refresh", "refresh_id": RESERVATION}, {"recorded": True}])
+    monkeypatch.setattr(resources, "read_json", Mock(return_value=account(**patch)))
     with pytest.raises(resources.ResourceDeferred, match="resource_account_unconfirmed"):
-        resources.search_reservation("secret", "venue_address", usage=account(**patch), database=database)
-    database.assert_not_called()
+        resources.search_reservation("secret", "venue_address", database=database)
+    assert [c.args[0] for c in database.call_args_list] == ["tavily_preflight", "tavily_observe"]
+    assert database.call_args.args[1]["outcome"] == "account_unconfirmed"
 
 
 def test_account_usage_includes_other_keys_and_full_1000_is_available(transport):
     reservation = resources.search_reservation("secret", "venue_address",
-        usage=account(plan_usage=999))
+        snapshot=snapshot(account(plan_usage=999)))
     assert reservation.id == RESERVATION
     payload = transport[-1][1]
     assert payload["observed_used"] == 999  # key.usage is deliberately only 1
     assert payload["observed_limit"] == 1000
     assert payload["amount"] == 1
     with pytest.raises(resources.ResourceDeferred, match="resource_exhausted"):
-        resources.search_reservation("secret", "things_to_do", usage=account(plan_usage=1000))
+        resources.search_reservation("secret", "things_to_do", snapshot=snapshot(account(plan_usage=1000)))
     assert len(transport) == 1
 
 
@@ -91,8 +113,8 @@ def test_search_reads_account_reserves_sends_once_and_records_actual(transport, 
     monkeypatch.setattr(venue_research, "bounded_json", send)
     assert venue_research.search_urls("Venue", ["venue.example"], api_key="secret",
                                       deadline_at=30, clock=lambda: 0) == ["https://venue.example/contact"]
-    assert [call[0] for call in transport] == ["get", "reserve", "post", "complete"]
-    reserve, complete = transport[1][1], transport[-1][1]
+    assert [call[0] for call in transport] == ["tavily_preflight", "get", "tavily_observe", "reserve", "post", "complete"]
+    reserve, complete = transport[3][1], transport[-1][1]
     assert reserve["resource"] == "tavily" and reserve["capability"] == "venue_address"
     assert complete["actual_amount"] == 1 and complete["cost_source"] == "provider"
     assert "secret" not in json.dumps([reserve, complete])
@@ -101,6 +123,7 @@ def test_search_reads_account_reserves_sends_once_and_records_actual(transport, 
 @pytest.mark.parametrize("reason,expected", [("busy", "resource_busy"),
     ("budget_exhausted", "resource_exhausted"), ("unknown", "resource_unavailable")])
 def test_denied_shared_reservation_never_sends(reason, expected, transport, monkeypatch):
+    monkeypatch.setattr(resources, "tavily_snapshot", Mock(return_value=snapshot()))
     monkeypatch.setattr(resources, "resource_database", Mock(return_value={"reserved": False, "reason": reason}))
     send = Mock()
     monkeypatch.setattr(venue_research, "bounded_json", send)
@@ -408,11 +431,11 @@ def test_rover_resource_pressure_is_retryable_and_permit_not_reissued(monkeypatc
 def test_crawler_shared_denial_precedes_legacy_task_reservation(monkeypatch):
     database = Mock(return_value={})
     request = Mock(return_value=account())
-    resource_db = Mock(return_value={"reserved": False, "reason": "busy"})
+    resource_db = Mock(return_value={"status": "deferred", "reason": "resource_busy"})
     result = run_search(key="secret", job={"id": "query", "query": "parks"},
                         request=request, database=database, resource_database=resource_db)
     assert result == {"status": "resource_deferred", "reason": "resource_busy"}
-    request.assert_called_once_with("secret", "usage")
+    request.assert_not_called()
     assert [c.args[0] for c in database.call_args_list] == ["record_search_preflight"]
 
 
@@ -422,7 +445,7 @@ def test_crawler_task_gate_refunds_shared_reservation_before_send(transport):
     result = run_search(key="secret", job={"id": "query", "query": "parks"}, request=request, database=database)
     assert result == {"status": "pilot_expired"}
     request.assert_called_once_with("secret", "usage")
-    assert transport[0][1]["capability"] == "things_to_do"
+    assert next(p for action, p in transport if action == "reserve")["capability"] == "things_to_do"
     assert transport[-1][1]["actual_amount"] == 0
     assert transport[-1][1]["outcome"] == "failed"
 

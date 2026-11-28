@@ -105,18 +105,29 @@ def run_search(*, key, job, database, request=None, resource_database=None):
     """
     if not key:
         return {"status": "search_credentials_missing"}
+    # The shared adapter owns production account reads. Keep the injected
+    # transport for fixture tests behind that same durable preflight claim.
+    usage_reader = (lambda: request(key, "usage")) if request is not None else None
     request = request or _request
     query = job.get("query")
     if not isinstance(query, str) or not 1 <= len(query) <= 400:
         return {"status": "invalid_query"}
     allowance = None
     reason = 'usage_request_failed'
+    deferred = None
     try:
-        usage = request(key, "usage")
+        snapshot = feedzilla_resources.tavily_snapshot(
+            key, database=resource_database, read_usage=usage_reader)
+        usage = snapshot.usage
         allowance = free_allowance(usage, reviewed_benchmark=job.get("planner") == "benchmark",
                                    reviewed_until=job.get("billing_review_until"))
         reason = account_fence_reason(usage)
         status = "free_only_verified" if allowance is not None and allowance >= 1 else "account_free_only_blocked"
+    except feedzilla_resources.ResourceDeferred as exc:
+        deferred = exc
+        status = ("account_free_only_blocked" if exc.reason == "resource_account_unconfirmed"
+                  else "account_allowance_unavailable")
+        reason = exc.reason
     except Exception:
         status = "account_allowance_unavailable"
     # Only a non-secret outcome and bounded allowance enter operational receipts.
@@ -124,11 +135,13 @@ def run_search(*, key, job, database, request=None, resource_database=None):
         database('record_search_preflight', {'status': status, 'free_allowance': allowance})
     except Exception:
         return {'status': 'preflight_receipt_unavailable'}
+    if deferred and deferred.reason != "resource_account_unconfirmed":
+        return {"status": "resource_deferred", "reason": deferred.reason}
     if status != 'free_only_verified':
         return {'status': status, 'reason': reason}
     try:
         shared = feedzilla_resources.search_reservation(
-            key, "things_to_do", usage=usage, database=resource_database)
+            key, "things_to_do", snapshot=snapshot, database=resource_database)
     except feedzilla_resources.ResourceDeferred as exc:
         return {"status": "resource_deferred", "reason": exc.reason}
     try:
