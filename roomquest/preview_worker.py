@@ -1523,6 +1523,15 @@ def parse_wordpress_preview(payload: str, source: dict) -> list[dict]:
 SUPPORTED = {"ical", "jsonld", "growthzone", "wordpress", "squarespace"}
 
 
+def _fetch_enrolled_calendar(enrolled_url, url, accept, **options):
+    from roomquest.calendar_subscription import is_calendar_subscription_url
+    if url == enrolled_url and accept == 'text/calendar' and is_calendar_subscription_url(url):
+        options['respect_robots'] = True
+        options.setdefault('allowed_hosts', (urlsplit(url).hostname,))
+        options['calendar_subscription'] = True
+    return fetch_publisher(url, accept, **options)
+
+
 def preview_source(source: dict, *, deadline_at=None) -> dict:
     from roomquest import national_feed_worker
     if national_feed_worker.handles(source):
@@ -1707,7 +1716,8 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                        deadline_at - 8 if deadline_at is not None else float('inf'))
         try:
             records = adapter.collect(
-                source, lambda url, accept: fetch_publisher(
+                source, lambda url, accept: _fetch_enrolled_calendar(
+                    source['feed_url'] if source.get('kind') == 'ical' else None,
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=hosts), deadline_at=deadline)
             if len(records) > 500:
@@ -2190,7 +2200,8 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                        deadline_at - 8 if deadline_at is not None else float('inf'))
         try:
             records = beaufort_library_branches.collect(
-                source, lambda url, accept: fetch_publisher(
+                source, lambda url, accept: _fetch_enrolled_calendar(
+                    beaufort_library_branches.collection_url(source_key),
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=beaufort_library_branches.ALLOWED_HOSTS[source_key]),
                 deadline_at=deadline)
@@ -3567,14 +3578,7 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
         subscription = is_calendar_subscription_url(source['feed_url'])
 
         def fetch_ical(url, accept, **options):
-            # Apply the feed-client policy to the exact enrolled calendar only.
-            # Historical catalog keys and dedicated adapters retain their identity
-            # checks; detail/enrichment requests keep ordinary crawler behavior.
-            if subscription and url == source['feed_url'] and accept == 'text/calendar':
-                options['respect_robots'] = True
-                options.setdefault('allowed_hosts', (urlparse(url).hostname,))
-                options['calendar_subscription'] = True
-            return fetch_publisher(url, accept, **options)
+            return _fetch_enrolled_calendar(source['feed_url'], url, accept, **options)
 
         civicplus_details = (mapsee or direct_ical) and not civic_ics and (
             urlsplit(source['feed_url']).path.casefold() == '/common/modules/icalendar/icalendar.aspx')
