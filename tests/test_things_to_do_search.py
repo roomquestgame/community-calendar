@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from roomquest.things_to_do_search import (benchmark_queries, canonical_url,
                                           free_allowance, run_search)
@@ -12,18 +12,22 @@ def usage(**changes):
     return {"account": account}
 
 
-class SearchTests(unittest.TestCase):
-    def test_fixed_canary_billing_review_expires_without_relaxing_usage(self):
-        from datetime import datetime, timezone, timedelta
-        now = datetime.now(timezone.utc)
-        future = (now + timedelta(hours=48)).isoformat()
-        self.assertEqual(free_allowance(usage(paygo_limit=None), reviewed_until=future), 930)
-        for expiry in [(now-timedelta(seconds=1)).isoformat(), (now+timedelta(hours=73)).isoformat(),
-                       'not-a-date', '2026-11-18', None]:
-            self.assertIsNone(free_allowance(usage(paygo_limit=None), reviewed_until=expiry))
-        self.assertIsNone(free_allowance(usage(paygo_limit=1), reviewed_until=future))
-        self.assertIsNone(free_allowance(usage(paygo_limit=None, paygo_usage=1), reviewed_until=future))
-        self.assertEqual(free_allowance(usage(paygo_limit=None, plan_usage=950), reviewed_until=future), 0)
+class SharedResourcesFixture:
+    def setUp(self):
+        budget = patch("roomquest.feedzilla_resources.resource_database", return_value={
+            "reserved": True, "reservation_id": "398adf59-2255-4351-8972-8f507a10b305", "recorded": True})
+        self.resources = budget.start()
+        self.addCleanup(budget.stop)
+
+
+class SearchTests(SharedResourcesFixture, unittest.TestCase):
+    def test_shared_free_allowance_needs_no_temporary_screenshot_waiver(self):
+        self.assertEqual(free_allowance(usage(paygo_limit=None)), 980)
+        self.assertEqual(free_allowance(usage(paygo_limit=None, plan_usage=950)), 50)
+        self.assertEqual(free_allowance(usage(paygo_limit=None, plan_usage=999)), 1)
+        self.assertEqual(free_allowance(usage(paygo_limit=None, plan_usage=1000)), 0)
+        self.assertIsNone(free_allowance(usage(paygo_limit=1)))
+        self.assertIsNone(free_allowance(usage(paygo_limit=None, paygo_usage=1)))
 
     def test_benchmark_is_exactly_twenty_distinct_queries(self):
         jobs = benchmark_queries()
@@ -34,30 +38,26 @@ class SearchTests(unittest.TestCase):
             'South Hill, Virginia', 'Chase City, Virginia'})
 
     def test_account_fence_fails_closed(self):
-        self.assertEqual(free_allowance(usage()), 930)
-        self.assertEqual(free_allowance(usage(current_plan='Researcher')), 930)
+        self.assertEqual(free_allowance(usage()), 980)
+        self.assertEqual(free_allowance(usage(current_plan='Researcher')), 980)
         for change in ({'paygo_limit': 1}, {'paygo_usage': 1},
                        {'current_plan': 'Bootstrap'}, {'plan_usage': float('nan')},
-                       {'plan_limit': 15000}, {'plan_usage': None}, {'paygo_limit': None}):
+                       {'plan_limit': 15000}, {'plan_usage': None}):
             self.assertIsNone(free_allowance(usage(**change)))
         self.assertIsNone(free_allowance({'key': {'limit': 950}}))
 
-    def test_null_overage_is_not_assumed_to_be_zero(self):
+    def test_null_overage_uses_shared_free_only_reservation(self):
         result, calls = self.run_search(allowance=usage(current_plan='Researcher', paygo_limit=None))
-        self.assertEqual(result['reason'], 'account_limits_unconfirmed')
-        self.assertEqual(calls, ['usage', 'record_search_preflight'])
+        self.assertEqual(result['outcome'], 'success')
+        reserve = self.resources.call_args_list[0]
+        self.assertEqual(reserve.args[0], 'reserve')
+        self.assertEqual(reserve.args[1]['observed_used'], 20)
+        self.assertEqual(reserve.args[1]['observed_limit'], 1000)
 
-    def test_reviewed_benchmark_retains_all_other_limits(self):
-        from unittest.mock import patch
-        from datetime import datetime, timezone
-        with patch('datetime.datetime') as clock:
-            clock.now.return_value = datetime(2026,11,16,9,tzinfo=timezone.utc)
-            clock.side_effect = datetime
-            self.assertEqual(free_allowance(usage(paygo_limit=None), reviewed_benchmark=True),930)
-            self.assertIsNone(free_allowance(usage(paygo_limit=None, paygo_usage=1), reviewed_benchmark=True))
-            self.assertIsNone(free_allowance(usage(paygo_limit=None, plan_usage=None), reviewed_benchmark=True))
-            clock.now.return_value = datetime(2026,11,18,tzinfo=timezone.utc)
-            self.assertIsNone(free_allowance(usage(paygo_limit=None), reviewed_benchmark=True))
+    def test_old_benchmark_flags_cannot_relax_account_plan_or_usage(self):
+        self.assertEqual(free_allowance(usage(paygo_limit=None), reviewed_benchmark=True), 980)
+        self.assertIsNone(free_allowance(usage(paygo_limit=None, paygo_usage=1), reviewed_benchmark=True))
+        self.assertIsNone(free_allowance(usage(paygo_limit=None, plan_usage=None), reviewed_benchmark=True))
 
     def test_urls_are_untrusted_and_fragments_coalesce(self):
         self.assertEqual(canonical_url('https://PARKS.gov/trails#walk'), 'https://parks.gov/trails')
@@ -125,7 +125,7 @@ class SearchTests(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
-class ContentProbeTests(unittest.TestCase):
+class ContentProbeTests(SharedResourcesFixture, unittest.TestCase):
     def test_only_reserved_probe_enables_content_and_preserves_bounded_text(self):
         received = {}
         def database(action, payload):
@@ -146,7 +146,7 @@ class ContentProbeTests(unittest.TestCase):
         self.assertEqual(len(row['raw_content'].encode()),6000)
         self.assertTrue(row['raw_content_truncated'])
 
-class WiderContentTests(unittest.TestCase):
+class WiderContentTests(SharedResourcesFixture, unittest.TestCase):
     def test_protocol_two_retains_full_bodies_and_marks_the_safety_limit(self):
         for size in (8000, 99000, 100002):
             def database(action, payload):

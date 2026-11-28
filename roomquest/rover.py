@@ -17,6 +17,7 @@ from roomquest.preview_worker import PreviewError
 from roomquest.feed_registration import classify, is_event_export
 from roomquest.registration_formats import scoped_endpoint
 from roomquest.venue_calendar_locator import find_calendar, ONE_OFF
+from roomquest import feedzilla_resources
 
 MAX_HTML = 750_000
 MAX_LINKS = 80
@@ -234,7 +235,7 @@ def research_clean_miss(lead, website_url, html, *, ticket, admit, complete,
             except (ValueError, TypeError):
                 pass
             return response
-        except (ValueError, TypeError, OSError) as exc:
+        except (ValueError, TypeError, OSError, feedzilla_resources.ResourceDeferred) as exc:
             model_failure = True
             from roomquest.venue_research import ProviderError
             if isinstance(exc, ProviderError):
@@ -283,4 +284,5 @@ def model_completion(config, permit_id, system, payload, deadline):
     from roomquest.venue_research import gateway_messages
     return gateway_messages(payload, api_key=config["model_key"],
                             model=config["model"], deadline_at=deadline,
-                            system=MODEL_SYSTEM, max_tokens=MAX_OUTPUT_TOKENS)
+                            system=MODEL_SYSTEM, max_tokens=MAX_OUTPUT_TOKENS,
+                            capability="rover")

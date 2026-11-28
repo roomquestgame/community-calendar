@@ -1,0 +1,1988 @@
+{
+  "reviewed_at": "2026-11-28",
+  "purpose": "Reuse exact previously reviewed NYC names through current FacDB UID revalidation and normal venue submit/geocoder handling.",
+  "database_address_preflight": {
+    "checked_at": "2026-11-28",
+    "function": "rq_curator_private.udell_address(text)",
+    "validation": "All 25 addresses return non-null and satisfy the existing NYC normalized-address suffix contract.",
+    "passed": 25,
+    "failed": 0,
+    "operation": "read-only SELECT; no venue state changes"
+  },
+  "counts": {
+    "prior_exact_non_approximate_unresolved_names": 30,
+    "numbered_street_names": 29,
+    "current_facdb_alias_names": 25,
+    "current_facdb_alias_revisions": 25,
+    "occurrences": null
+  },
+  "exclusions": [
+    {
+      "venue_name": "St. Mary's Annual 5K Start",
+      "reason": "Reviewed intersection has no numbered street; not admitted to the numbered address contract."
+    },
+    {
+      "venue_name": "Brooklyn Public Library - Marcy",
+      "reason": "Current direct publisher confirms 617 DeKalb Avenue; no reviewed FacDB UID, so excluded from this UID-only resolver.",
+      "evidence_url": "https://www.bklynlibrary.org/locations/marcy"
+    },
+    {
+      "venue_name": "Fit4Dance NYC",
+      "reason": "Current direct publisher confirms 21 Snyder Avenue; no reviewed FacDB UID, so excluded from this UID-only resolver.",
+      "evidence_url": "https://fit4dancenyc.com/contact"
+    },
+    {
+      "venue_name": "Old Stone House",
+      "reason": "Current direct publisher confirms 336 Third Street; no reviewed FacDB UID, so excluded from this UID-only resolver.",
+      "evidence_url": "https://theoldstonehouse.org/visit/"
+    },
+    {
+      "venue_name": "Central Park Gardens - Community Room",
+      "reason": "Prior public event confirms 50 West 97th Street but is historical. No reviewed FacDB UID; not replayed as current directory proof.",
+      "evidence_url": "https://nycgovparks.org/events/2026/11/03/tone-up-tuesday"
+    }
+  ],
+  "scope_rules": [
+    "Exact NYC provider venue name, raw address, borough, publisher and event identity.",
+    "No normalization aliases beyond the listed exact identities.",
+    "P.S.\\/I.S. 109 live name includes literal backslash before slash; UTF8 hex 502e532e5c2f492e532e20313039.",
+    "Runtime guarded fetch of exact UID with seven selected fields, at most two returned rows.",
+    "Exactly one row must equal all seven expected fields, or the venue remains held.",
+    "Number, street, city, borough and ZIP are validated by existing candidate and SQL address contracts.",
+    "No approximate park meeting points, old coordinates, model output or offline addresses are submitted.",
+    "A scheduled research row remains unadmitted for these deterministic leases and is removed by normal successful submission."
+  ],
+  "special_alias_justification": {
+    "NYC Department of Health and Mental Hygiene- East Harlem Neighborhood Health Action Center": "The 2026-11-14 exact source review maps this center to 158 East 115th Street. The current NYC Health center page independently names that address, and its service directory identifies Fast Break and Concrete Safaris as partners at the center. The selected current FacDB FAST BREAK 115 UID establishes the same building address; its full row is pinned, and the alias applies only to the exact already-reviewed provider identity."
+  },
+  "manifest_sha256": "bcba16c30ba06657e5e939370acec00af3682739a62ce0b9a6dff80c147ff331",
+  "aliases": [
+    {
+      "venue_name": "Bartow Community Center - Room 31",
+      "raw_address": "Bartow Community Center - Room 31",
+      "borough": "Bx",
+      "directory_record": {
+        "uid": "b0ba53267fbb3db24317709e8da3d3f9",
+        "facname": "CO-OP CITY NORC PROGRAM",
+        "addressnum": "2049",
+        "streetname": "BARTOW AVENUE",
+        "boro": "BRONX",
+        "city": "BRONX",
+        "zipcode": "10475"
+      },
+      "venue_keys": [
+        "bf75a3a9359b307ca5bf55e34d09d297"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 60,
+      "prior_review_address": "2049 Bartow Avenue, Bronx, NY 10475",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=b0ba53267fbb3db24317709e8da3d3f9",
+      "supporting_urls": [
+        "https://a125-egovt.nyc.gov/AgingService/ProgramService/searchResult?programType=SRCTR"
+      ],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 46,
+          "facname": "THE JEWISH ASSOCIATION FOR SERVICES FOR THE AGED",
+          "address": "2049 BARTOW AVENUE",
+          "city": "BRONX",
+          "zipcode": "10475",
+          "latitude": "40.8702860682",
+          "longitude": "-73.8286119331",
+          "datasource": "dfta_contracts",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 46,
+          "facname": "THE JEWISH ASSOCIATION FOR SERVICES FOR THE AGED",
+          "address": "2049 BARTOW AVENUE",
+          "city": "BRONX",
+          "zipcode": "10475",
+          "latitude": "40.8702860682",
+          "longitude": "-73.8286119331",
+          "datasource": "dfta_contracts",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 46,
+          "facname": "CO-OP CITY NORC PROGRAM",
+          "address": "2049 BARTOW AVENUE",
+          "city": "BRONX",
+          "zipcode": "10475",
+          "latitude": "40.8702860682",
+          "longitude": "-73.8286119331",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46,
+          "facname": "THE JEWISH ASSOCIATION FOR SERVICES FOR THE AGED",
+          "address": "2049 BARTOW AVENUE",
+          "city": "BRONX",
+          "zipcode": "10475",
+          "latitude": "40.8702860682",
+          "longitude": "-73.8286119331",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 46,
+          "facname": "BAYCHESTER LIBRARY",
+          "address": "2049 ASCH LOOP NORTH",
+          "city": "BRONX",
+          "zipcode": "10475",
+          "latitude": "40.8702860682",
+          "longitude": "-73.8286119331",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        }
+      ]
+    },
+    {
+      "venue_name": "BPL- Macon Library",
+      "raw_address": "BPL- Macon Library",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "f69667f4f7ce1078500258bbc8df6ba3",
+        "facname": "BROOKLYN PUBLIC LIBRARY MACON",
+        "addressnum": "361",
+        "streetname": "LEWIS AVENUE",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11233"
+      },
+      "venue_keys": [
+        "5d5238e2277e408ed10c2fc3f3f69359"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 161,
+      "prior_review_address": "361 Lewis Avenue, Brooklyn, NY 11233",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=f69667f4f7ce1078500258bbc8df6ba3",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 0,
+          "facname": "MACON LIBRARY",
+          "city": "BROOKLYN",
+          "zipcode": "11233",
+          "latitude": "40.6830369",
+          "longitude": "-73.9348376",
+          "datasource": "bpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 3.3,
+          "facname": "BROOKLYN PUBLIC LIBRARY MACON",
+          "address": "361 LEWIS AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11233",
+          "latitude": "40.6830158331",
+          "longitude": "-73.9348103499",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 71.9,
+          "facname": "HALSEY GARDEN",
+          "address": "462 HALSEY STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11233",
+          "latitude": "40.6832046991",
+          "longitude": "-73.9356619166",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        }
+      ]
+    },
+    {
+      "venue_name": "BronxWorks - Betances Community Center",
+      "raw_address": "BronxWorks - Betances Community Center",
+      "borough": "Bx",
+      "directory_record": {
+        "uid": "6cfa951052cf9c1c09dcf33ffbee4942",
+        "facname": "BRONXWORKS",
+        "addressnum": "547",
+        "streetname": "EAST 146 STREET",
+        "boro": "BRONX",
+        "city": "BRONX",
+        "zipcode": "10455"
+      },
+      "venue_keys": [
+        "96594e5ff51db622b1925a740d233298"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 174,
+      "prior_review_address": "547 East 146th Street, Bronx, NY 10455",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=6cfa951052cf9c1c09dcf33ffbee4942",
+      "supporting_urls": [
+        "https://bronxworks.org/about/our-offices/",
+        "https://bronxworks.org/2026/06/11/bronxworks-summer-day-camp-hiring-day/"
+      ],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 9.7,
+          "facname": "BRONXWORKS INC",
+          "address": "547 EAST 146 STREET",
+          "city": "BRONX",
+          "zipcode": "10455",
+          "latitude": "40.8127033776",
+          "longitude": "-73.9147302226",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "ADULT SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 9.7,
+          "facname": "BRONXWORKS",
+          "address": "547 EAST 146 STREET",
+          "city": "BRONX",
+          "zipcode": "10455",
+          "latitude": "40.8127033776",
+          "longitude": "-73.9147302226",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 30.4,
+          "facname": "BETANCES VI COMMUNITY CENTER",
+          "address": "465 ST ANNS AVENUE",
+          "city": "BRONX",
+          "zipcode": "10455",
+          "latitude": "40.8126040015",
+          "longitude": "-73.914275457",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 30.4,
+          "facname": "NYCHA-BETANCES VI COMMUNITY CENTER",
+          "address": "465 ST ANN'S AVENUE",
+          "city": "BRONX",
+          "zipcode": "10455",
+          "latitude": "40.8126040015",
+          "longitude": "-73.914275457",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 30.4,
+          "facname": "BETANCES VI COMMUNITY CENTER",
+          "address": "465 ST ANNS AVENUE",
+          "city": "BRONX",
+          "zipcode": "10455",
+          "latitude": "40.8126040015",
+          "longitude": "-73.914275457",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Brooklyn Public Library - Bay Ridge",
+      "raw_address": "Brooklyn Public Library - Bay Ridge",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "9485dd7e8834f69f332f73a580ee7aae",
+        "facname": "BROOKLYN PUBLIC LIBRARY-BAY RIDGE",
+        "addressnum": "7223",
+        "streetname": "RIDGE BOULEVARD",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11209"
+      },
+      "venue_keys": [
+        "ab5fedec0506bf5b7999fb04fa8bffc3"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 178,
+      "prior_review_address": "7223 Ridge Boulevard, Brooklyn, NY 11209",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=9485dd7e8834f69f332f73a580ee7aae",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 0,
+          "facname": "BAY RIDGE LIBRARY",
+          "city": "BROOKLYN",
+          "zipcode": "11209",
+          "latitude": "40.6336068",
+          "longitude": "-74.0295073",
+          "datasource": "bpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 3.9,
+          "facname": "BROOKLYN PUBLIC LIBRARY-BAY RIDGE",
+          "address": "7223 RIDGE BOULEVARD",
+          "city": "BROOKLYN",
+          "zipcode": "11209",
+          "latitude": "40.6336327717",
+          "longitude": "-74.029538303",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 56.2,
+          "facname": "PUPPETRY ARTS THEATRE, INC.",
+          "address": "191 73 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11209",
+          "latitude": "40.6337311356",
+          "longitude": "-74.0301541784",
+          "datasource": "dcla_culturalinstitutions",
+          "facgroup": "CULTURAL INSTITUTIONS",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 93,
+          "facname": "P.S. 102 THE BAYVIEW",
+          "address": "211 72 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11209",
+          "latitude": "40.6343265875",
+          "longitude": "-74.0289471849",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 93,
+          "facname": "ST VINCENT'S SERVICES INC",
+          "address": "211 72 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11209",
+          "latitude": "40.6343265875",
+          "longitude": "-74.0289471849",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Brooklyn Public Library - Park Slope",
+      "raw_address": "Brooklyn Public Library - Park Slope",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "64a4d7a6a341b1e5c406013a37d82bb5",
+        "facname": "PARK SLOPE LIBRARY",
+        "addressnum": "431",
+        "streetname": "6 AVENUE",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11215"
+      },
+      "venue_keys": [
+        "03330186efdd1ecf077cd8ba43e6e708"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 105,
+      "prior_review_address": "431 Sixth Avenue, Brooklyn, NY 11215",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=64a4d7a6a341b1e5c406013a37d82bb5",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 1,
+          "facname": "PARK SLOPE LIBRARY",
+          "address": "431 6 AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11215",
+          "latitude": "40.6682222211",
+          "longitude": "-73.9834260381",
+          "datasource": "bpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 64.3,
+          "facname": "P.S. 039 HENRY BRISTOW",
+          "address": "417 6 AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11215",
+          "latitude": "40.6686672607",
+          "longitude": "-73.9829378914",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 64.5,
+          "facname": "PUBLIC SCHOOL 39",
+          "city": "BROOKLYN",
+          "zipcode": "11215",
+          "latitude": "40.6686535576",
+          "longitude": "-73.9829123982",
+          "datasource": "nysparks_historicplaces",
+          "facgroup": "HISTORICAL SITES",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        },
+        {
+          "distance_m": 79.1,
+          "facname": "BEANSPROUTS",
+          "address": "410 6 AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11215",
+          "latitude": "40.6689122717",
+          "longitude": "-73.9836125755",
+          "datasource": "dohmh_daycare",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 79.1,
+          "facname": "BEANSPROUTS DAY CAMP",
+          "address": "410 6 AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11215",
+          "latitude": "40.6689122717",
+          "longitude": "-73.9836125755",
+          "datasource": "dohmh_daycare",
+          "facgroup": "CAMPS",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Brooklyn Public Library- Gerritsen Beach",
+      "raw_address": "Brooklyn Public Library- Gerritsen Beach",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "a1dcb669020b66e36c8fb3fad14fd958",
+        "facname": "GERRITSEN BEACH LIBRARY",
+        "addressnum": "2808",
+        "streetname": "GERRITSEN AVENUE",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11229"
+      },
+      "venue_keys": [
+        "cf94b85f29f91b6a11097d97513afc28"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 49,
+      "prior_review_address": "2808 Gerritsen Avenue, Brooklyn, NY 11229",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=a1dcb669020b66e36c8fb3fad14fd958",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 5.3,
+          "facname": "BROOKLYN PUBLIC LIBRARY GERRITSEN BE",
+          "address": "2808 GERRITSEN AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11229",
+          "latitude": "40.5913763189",
+          "longitude": "-73.9239623621",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 5.3,
+          "facname": "GERRITSEN BEACH LIBRARY",
+          "address": "2808 GERRITSEN AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11229",
+          "latitude": "40.5913763189",
+          "longitude": "-73.9239623621",
+          "datasource": "bpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 77.6,
+          "facname": "GERRITSEN BEACH CARES INC",
+          "address": "2776 GERRITSEN AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11229",
+          "latitude": "40.5918782229",
+          "longitude": "-73.9245931739",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Brownsville Neighborhood Health Action Center",
+      "raw_address": "Brownsville Neighborhood Health Action Center",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "5af1dea46a3d5dd997e48f2b71682784",
+        "facname": "BROWNSVILLE CHILD HEALTH CLINIC",
+        "addressnum": "259",
+        "streetname": "BRISTOL STREET",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11212"
+      },
+      "venue_keys": [
+        "e3f38189d38a964c12ea3ba11a390438"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 55,
+      "prior_review_address": "259 Bristol Street, Brooklyn, NY 11212",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=5af1dea46a3d5dd997e48f2b71682784",
+      "supporting_urls": [
+        "https://www.nyc.gov/site/doh/health/neighborhood-health/action-center-brownsville.page"
+      ],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 3.3,
+          "facname": "BROWNSVILLE CHILD HEALTH CLINIC",
+          "address": "259 BRISTOL STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11212",
+          "latitude": "40.6646900437",
+          "longitude": "-73.911147109",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 3.3,
+          "facname": "BMS ISIS AT BRISTOL",
+          "address": "259 BRISTOL STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11212",
+          "latitude": "40.6646900437",
+          "longitude": "-73.911147109",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 3.3,
+          "facname": "BROWNSVILLE CHILD HEALTH CLINIC",
+          "address": "259 BRISTOL STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11212",
+          "latitude": "40.6646900437",
+          "longitude": "-73.911147109",
+          "datasource": "hhc_hospitals",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 51,
+          "facname": "MHBA LIVING LABORATORY",
+          "city": "BROOKLYN",
+          "zipcode": "11212",
+          "latitude": "40.6642203803",
+          "longitude": "-73.9109727318",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        },
+        {
+          "distance_m": 126.3,
+          "facname": "BROWNSVILLE MULTI-SERVICE FAMILY HEALTH CENTER",
+          "address": "592 ROCKAWAY AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11212",
+          "latitude": "40.6653543133",
+          "longitude": "-73.909947243",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "New York Public Library - Morningside Heights Branch",
+      "raw_address": "New York Public Library - Morningside Heights Branch",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "4dff6715bba742f6d2cd9780c8c8df6a",
+        "facname": "MORNINGSIDE HEIGHTS LIBRARY",
+        "addressnum": "2900",
+        "streetname": "BROADWAY",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10025"
+      },
+      "venue_keys": [
+        "6f376d0e8b42503ab6e8e2ef6341ad83"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 43,
+      "prior_review_address": "2900 Broadway, New York, NY 10025",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=4dff6715bba742f6d2cd9780c8c8df6a",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 13.3,
+          "facname": "MORNINGSIDE HEIGHTS LIBRARY",
+          "address": "2900 BROADWAY",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.8061335178",
+          "longitude": "-73.9646714553",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 54.4,
+          "facname": "THE FAMILY ANNEX INC.",
+          "address": "560 WEST 113 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.8056587486",
+          "longitude": "-73.9647602791",
+          "datasource": "dohmh_daycare",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 108.6,
+          "facname": "BROADWAY PRESBYTERIAN CHURCH",
+          "address": "601 WEST 114 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.8070854661",
+          "longitude": "-73.9651715989",
+          "datasource": "dohmh_daycare",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 108.6,
+          "facname": "BROADWAY COMMUNITY INC",
+          "address": "601 WEST 114 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.8070854661",
+          "longitude": "-73.9651715989",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 108.6,
+          "facname": "BROADWAY COMMUNITY INC. : BROADWAY COMMUNITY INC.",
+          "address": "601 WEST 114 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.8070854661",
+          "longitude": "-73.9651715989",
+          "datasource": "foodbankny_foodbanks",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYC Department of Health and Mental Hygiene- Bedford-Stuyvesant Center",
+      "raw_address": "NYC Department of Health and Mental Hygiene- Bedford-Stuyvesant Center",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "6d2c2f576a88165301c2580ca03d54d3",
+        "facname": "BEDFORD HEALTH CLINIC",
+        "addressnum": "485",
+        "streetname": "THROOP AVENUE",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11221"
+      },
+      "venue_keys": [
+        "10536fc641e8114d73d7489826802a51"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 80,
+      "prior_review_address": "485 Throop Avenue, Brooklyn, NY 11221",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=6d2c2f576a88165301c2580ca03d54d3",
+      "supporting_urls": [
+        "https://www.nyc.gov/site/doh/health/neighborhood-health/neighborhood-health-action-centers.page"
+      ],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 3.9,
+          "facname": "BEDFORD HEALTH CLINIC",
+          "address": "485 THROOP AVENUE",
+          "city": "BROOKLYN",
+          "zipcode": "11221",
+          "latitude": "40.6855275613",
+          "longitude": "-73.941143478",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 78.9,
+          "facname": "P.S. 044 MARCUS GARVEY",
+          "address": "432 MONROE STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11221",
+          "latitude": "40.6862422983",
+          "longitude": "-73.9409408724",
+          "datasource": "doe_universalprek",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 78.9,
+          "facname": "UNITY PREPARATORY CHARTER SCHOOL OF BROOKLYN",
+          "address": "432 MONROE STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11221",
+          "latitude": "40.6862422983",
+          "longitude": "-73.9409408724",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 78.9,
+          "facname": "ST. NICKS ALLIANCE CORP.",
+          "address": "432 MONROE STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11221",
+          "latitude": "40.6862422983",
+          "longitude": "-73.9409408724",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 78.9,
+          "facname": "P.S. 044 MARCUS GARVEY",
+          "address": "432 MONROE STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11221",
+          "latitude": "40.6862422983",
+          "longitude": "-73.9409408724",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYC Department of Health and Mental Hygiene- East Harlem Neighborhood Health Action Center",
+      "raw_address": "NYC Department of Health and Mental Hygiene- East Harlem Neighborhood Health Action Center",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "2939320fd411c2ebd517cb1dc9b01b9f",
+        "facname": "FAST BREAK 115",
+        "addressnum": "158",
+        "streetname": "EAST 115 STREET",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10029"
+      },
+      "venue_keys": [
+        "157ce979337baf518785de56e51c9ad5"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 96,
+      "prior_review_address": "158 East 115th Street, New York, NY 10029",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=2939320fd411c2ebd517cb1dc9b01b9f",
+      "supporting_urls": [
+        "https://www.nyc.gov/site/doh/health/neighborhood-health/action-center-east-harlem.page",
+        "https://www.nyc.gov/assets/doh/downloads/pdf/dpho/harlem-action-center-services.pdf"
+      ],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 1,
+          "facname": "FAST BREAK 115",
+          "address": "158 EAST 115 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10029",
+          "latitude": "40.7976205329",
+          "longitude": "-73.9418968465",
+          "datasource": "nysomh_mentalhealth",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 1,
+          "facname": "CONCRETE SAFARIS INC",
+          "address": "158 EAST 115 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10029",
+          "latitude": "40.7976205329",
+          "longitude": "-73.9418968465",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 39.9,
+          "facname": "CITY YEAR INC",
+          "address": "176 EAST 115 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10029",
+          "latitude": "40.7974011397",
+          "longitude": "-73.9415259556",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 39.9,
+          "facname": "JAMES WELDON JOHNSON PLAYGROUND",
+          "address": "176 EAST 115 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10029",
+          "latitude": "40.7974011397",
+          "longitude": "-73.9415259556",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        },
+        {
+          "distance_m": 39.9,
+          "facname": "PS 57",
+          "address": "176 EAST 115 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10029",
+          "latitude": "40.7974011397",
+          "longitude": "-73.9415259556",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYPL - Eastchester Library",
+      "raw_address": "NYPL - Eastchester Library",
+      "borough": "Bx",
+      "directory_record": {
+        "uid": "11227fa7d859b1c64029c0a3c92b4911",
+        "facname": "EASTCHESTER LIBRARY",
+        "addressnum": "1385",
+        "streetname": "EAST GUN HILL ROAD",
+        "boro": "BRONX",
+        "city": "BRONX",
+        "zipcode": "10469"
+      },
+      "venue_keys": [
+        "1571e29008cccc7f475078f062450650"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 166,
+      "prior_review_address": "1385 East Gun Hill Road, Bronx, NY 10469",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=11227fa7d859b1c64029c0a3c92b4911",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 25.7,
+          "facname": "EASTCHESTER LIBRARY",
+          "address": "1385 EAST GUN HILL ROAD",
+          "city": "BRONX",
+          "zipcode": "10469",
+          "latitude": "40.8701459976",
+          "longitude": "-73.8450655401",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYPL - George Bruce",
+      "raw_address": "NYPL - George Bruce",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "1e61ab24f52d4baa3dbda1d3e19426a2",
+        "facname": "GEORGE BRUCE LIBRARY",
+        "addressnum": "518",
+        "streetname": "WEST 125 STREET",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10027"
+      },
+      "venue_keys": [
+        "d44a5688e4dfb9304d4df9794548c476"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 95,
+      "prior_review_address": "518 West 125th Street, New York, NY 10027",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=1e61ab24f52d4baa3dbda1d3e19426a2",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 16,
+          "facname": "GEORGE BRUCE LIBRARY",
+          "address": "518 WEST 125 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10027",
+          "latitude": "40.8137809586",
+          "longitude": "-73.957055147",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 62.3,
+          "facname": "COMMUNITY FILM WORKSHOP COUNCIL",
+          "address": "525 WEST 125 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10027",
+          "latitude": "40.8143965459",
+          "longitude": "-73.9567484351",
+          "datasource": "dcla_culturalinstitutions",
+          "facgroup": "CULTURAL INSTITUTIONS",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 85.2,
+          "facname": "ST. NICHOLAS PLAYGROUND",
+          "address": "ADAM CLAYTON POWELL, WEST 127-129",
+          "city": "NEW YORK",
+          "zipcode": "10027",
+          "latitude": "40.813295092",
+          "longitude": "-73.956185076",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 86.4,
+          "facname": "ST MARYS CENTER INC",
+          "address": "516 WEST 126 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10027",
+          "latitude": "40.8145352795",
+          "longitude": "-73.9564128549",
+          "datasource": "nysdoh_nursinghomes",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 86.4,
+          "facname": "ST MARYS CENTER INC",
+          "address": "516 WEST 126 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10027",
+          "latitude": "40.8145352795",
+          "longitude": "-73.9564128549",
+          "datasource": "nysdoh_nursinghomes",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYPL - Tompkins Square Library",
+      "raw_address": "NYPL - Tompkins Square Library",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "043a663af03b0d70d0a3f7831ef1aefd",
+        "facname": "TOMPKINS SQUARE LIBRARY",
+        "addressnum": "331",
+        "streetname": "EAST 10 STREET",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10009"
+      },
+      "venue_keys": [
+        "05f6ea6be571ee51caebc186db4ebb2e"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 164,
+      "prior_review_address": "331 East 10th Street, New York, NY 10009",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=043a663af03b0d70d0a3f7831ef1aefd",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 2.4,
+          "facname": "TOMPKINS SQUARE LIBRARY",
+          "address": "331 EAST 10 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10009",
+          "latitude": "40.7273097844",
+          "longitude": "-73.9804114104",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 74,
+          "facname": "COMMUNITY ACCESS INC",
+          "address": "535 EAST 11 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10009",
+          "latitude": "40.7279569079",
+          "longitude": "-73.980153866",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 77.4,
+          "facname": "FATHER'S HEART MINISTRIES : FATHER'S HEART MINISTRIES",
+          "address": "543 EAST 11 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10009",
+          "latitude": "40.7278921222",
+          "longitude": "-73.9798694292",
+          "datasource": "foodbankny_foodbanks",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 77.4,
+          "facname": "THE FATHERS HEART MINISTRIES",
+          "address": "543 EAST 11 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10009",
+          "latitude": "40.7278921222",
+          "longitude": "-73.9798694292",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 77.4,
+          "facname": "FATHER'S HEART MINISTRIES : FATHER'S HEART MINISTRIES",
+          "address": "543 EAST 11 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10009",
+          "latitude": "40.7278921222",
+          "longitude": "-73.9798694292",
+          "datasource": "foodbankny_foodbanks",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "NYPL- Bloomingdale Library",
+      "raw_address": "NYPL- Bloomingdale Library",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "7f852afc1b23b84ef4dcc56926d4a762",
+        "facname": "BLOOMINGDALE LIBRARY",
+        "addressnum": "150",
+        "streetname": "WEST 100 STREET",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10025"
+      },
+      "venue_keys": [
+        "6e90c71cfcf75becbc1bc7e06012456c"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 78,
+      "prior_review_address": "150 West 100th Street, New York, NY 10025",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=7f852afc1b23b84ef4dcc56926d4a762",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 2.2,
+          "facname": "BLOOMINGDALE LIBRARY",
+          "address": "150 WEST 100 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.7959276435",
+          "longitude": "-73.9678504972",
+          "datasource": "nypl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 2.2,
+          "facname": "RIVERSIDE HEALTH CENTER",
+          "address": "160 WEST 100 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.7959276435",
+          "longitude": "-73.9678504972",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 36.1,
+          "facname": "TRINITY EVANGELICAL LUTHERAN CHURCH OF MANHATTAN",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.7962129",
+          "longitude": "-73.968105523",
+          "datasource": "nysparks_historicplaces",
+          "facgroup": "HISTORICAL SITES",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        },
+        {
+          "distance_m": 57.1,
+          "facname": "RYAN HEALTH EMOTIONAL WELLNESS CENTER",
+          "address": "801 AMSTERDAM AVENUE",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.7960908236",
+          "longitude": "-73.9685152532",
+          "datasource": "nysomh_mentalhealth",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 57.1,
+          "facname": "WILLIAM F RYAN COMMUNITY HEALTH CENTER INC",
+          "address": "801 AMSTERDAM AVENUE",
+          "city": "NEW YORK",
+          "zipcode": "10025",
+          "latitude": "40.7960908236",
+          "longitude": "-73.9685152532",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        }
+      ]
+    },
+    {
+      "venue_name": "P.S. 361 Beacon - Woodside on the Move",
+      "raw_address": "P.S. 361 Beacon - Woodside on the Move",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "6c82af8fdb0decd86515324f1dc15048",
+        "facname": "THE WOODSIDE COMMUNITY SCHOOL (30Q361)",
+        "addressnum": "39-07",
+        "streetname": "57 STREET",
+        "boro": "QUEENS",
+        "city": "WOODSIDE",
+        "zipcode": "11377"
+      },
+      "venue_keys": [
+        "6e61b051c80dc1317a186d19c1e22a5c"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 81,
+      "prior_review_address": "39-07 57th Street, Queens, NY 11377",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=6c82af8fdb0decd86515324f1dc15048",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 2.9,
+          "facname": "THE WOODSIDE COMMUNITY SCHOOL",
+          "address": "39-07 57 STREET",
+          "city": "WOODSIDE",
+          "zipcode": "11377",
+          "latitude": "40.7476441008",
+          "longitude": "-73.9057279811",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 2.9,
+          "facname": "THE WOODSIDE COMMUNITY SCHOOL (30Q361)",
+          "address": "39-07 57 STREET",
+          "city": "WOODSIDE",
+          "zipcode": "11377",
+          "latitude": "40.7476441008",
+          "longitude": "-73.9057279811",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 2.9,
+          "facname": "WOODSIDE ON THE MOVE, INC.",
+          "address": "39-07 57 STREET",
+          "city": "WOODSIDE",
+          "zipcode": "11377",
+          "latitude": "40.7476441008",
+          "longitude": "-73.9057279811",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 2.9,
+          "facname": "THE WOODSIDE COMMUNITY SCHOOL",
+          "address": "39-07 57 STREET",
+          "city": "WOODSIDE",
+          "zipcode": "11377",
+          "latitude": "40.7476441008",
+          "longitude": "-73.9057279811",
+          "datasource": "doe_universalprek",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 115.4,
+          "facname": "WOODSIDE ON THE MOVE, INC.",
+          "address": "39-42 59 STREET",
+          "city": "WOODSIDE",
+          "zipcode": "11377",
+          "latitude": "40.7466517378",
+          "longitude": "-73.9052964023",
+          "datasource": "dcla_culturalinstitutions",
+          "facgroup": "CULTURAL INSTITUTIONS",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        }
+      ]
+    },
+    {
+      "venue_name": "P.S.\\/I.S. 109",
+      "raw_address": "P.S.\\/I.S. 109",
+      "borough": "Bk",
+      "directory_record": {
+        "uid": "0b068acad7b7e9cf2a75b947e014952d",
+        "facname": "P.S. 109",
+        "addressnum": "1001",
+        "streetname": "EAST 45 STREET",
+        "boro": "BROOKLYN",
+        "city": "BROOKLYN",
+        "zipcode": "11203"
+      },
+      "venue_keys": [
+        "20611f058c6087ccb5f668e6b749c37c"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 110,
+      "prior_review_address": "1001 East 45th Street, Brooklyn, NY 11203",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=0b068acad7b7e9cf2a75b947e014952d",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 12,
+          "facname": "DISTRICT 75K004 AT P395",
+          "address": "1001 E 45TH ST",
+          "city": "BROOKLYN",
+          "zipcode": "11203",
+          "latitude": "40.6363028974",
+          "longitude": "-73.9333934032",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46.5,
+          "facname": "P.S. 109",
+          "address": "1001 EAST 45 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11203",
+          "latitude": "40.636012464",
+          "longitude": "-73.9330972124",
+          "datasource": "doe_universalprek",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46.5,
+          "facname": "NEW YORK EDGE INC",
+          "address": "1001 EAST 45 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11203",
+          "latitude": "40.636012464",
+          "longitude": "-73.9330972124",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46.5,
+          "facname": "GLOBAL KIDS INC",
+          "address": "1001 EAST 45 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11203",
+          "latitude": "40.636012464",
+          "longitude": "-73.9330972124",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46.5,
+          "facname": "P.S. 109",
+          "address": "1001 EAST 45 STREET",
+          "city": "BROOKLYN",
+          "zipcode": "11203",
+          "latitude": "40.636012464",
+          "longitude": "-73.9330972124",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Community House Beacon @ PS 149",
+      "raw_address": "Queens Community House Beacon @ PS 149",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "272b2b8ce2ce45ab84f61d116cf00713",
+        "facname": "P.S. 149 CHRISTA MCAULIFFE",
+        "addressnum": "93-11",
+        "streetname": "34 AVENUE",
+        "boro": "QUEENS",
+        "city": "JACKSON HEIGHTS",
+        "zipcode": "11372"
+      },
+      "venue_keys": [
+        "f49d77d27ebdd8c5b62c9598bb087b65"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 151,
+      "prior_review_address": "93-11 34th Avenue, Queens, NY 11372",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=272b2b8ce2ce45ab84f61d116cf00713",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 20.2,
+          "facname": "P.S. 149 CHRISTA MCAULIFFE",
+          "address": "93-11 34 AVENUE",
+          "city": "JACKSON HEIGHTS",
+          "zipcode": "11372",
+          "latitude": "40.7552912437",
+          "longitude": "-73.8744277186",
+          "datasource": "doe_universalprek",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 20.2,
+          "facname": "PS 149 CHRISTA MCAULIFFE",
+          "address": "93-11 34 AVENUE",
+          "city": "JACKSON HEIGHTS",
+          "zipcode": "11372",
+          "latitude": "40.7552912437",
+          "longitude": "-73.8744277186",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 20.2,
+          "facname": "P.S. 149 CHRISTA MCAULIFFE",
+          "address": "93-11 34 AVENUE",
+          "city": "JACKSON HEIGHTS",
+          "zipcode": "11372",
+          "latitude": "40.7552912437",
+          "longitude": "-73.8744277186",
+          "datasource": "doe_lcgms",
+          "facgroup": "SCHOOLS (K-12)",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 20.2,
+          "facname": "NORTHERN PLAYGROUND",
+          "address": "93-11 34 AVENUE",
+          "city": "JACKSON HEIGHTS",
+          "zipcode": "11372",
+          "latitude": "40.7552912437",
+          "longitude": "-73.8744277186",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        },
+        {
+          "distance_m": 20.2,
+          "facname": "CITY YEAR AFTER SCHOOL",
+          "address": "93-11 34 AVENUE",
+          "city": "JACKSON HEIGHTS",
+          "zipcode": "11372",
+          "latitude": "40.7552912437",
+          "longitude": "-73.8744277186",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - Bayside",
+      "raw_address": "Queens Public Library - Bayside",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "fe8fd0de3909a50bc2219d1213e45f55",
+        "facname": "QUEENS LIBRARY-BAYSIDE",
+        "addressnum": "214-20",
+        "streetname": "NORTHERN BOULEVARD",
+        "boro": "QUEENS",
+        "city": "BAYSIDE",
+        "zipcode": "11361"
+      },
+      "venue_keys": [
+        "652ab23cbde349985bb74cf379967b21"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 50,
+      "prior_review_address": "214-20 Northern Boulevard, Queens, NY 11361",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=fe8fd0de3909a50bc2219d1213e45f55",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 3.5,
+          "facname": "BAYSIDE",
+          "address": "214-20 NORTHERN BOULEVARD",
+          "city": "BAYSIDE",
+          "zipcode": "11361",
+          "latitude": "40.7601339324",
+          "longitude": "-73.768362149",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 3.5,
+          "facname": "QUEENS LIBRARY-BAYSIDE",
+          "address": "214-20 NORTHERN BOULEVARD",
+          "city": "BAYSIDE",
+          "zipcode": "11361",
+          "latitude": "40.7601339324",
+          "longitude": "-73.768362149",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 44.9,
+          "facname": "NYPD 111TH PRECINCT STATION HOUSE",
+          "address": "45-06 215 STREET",
+          "city": "BAYSIDE",
+          "zipcode": "11361",
+          "latitude": "40.760175",
+          "longitude": "-73.767848",
+          "datasource": "dcp_colp",
+          "facgroup": "PUBLIC SAFETY",
+          "facdomain": "PUBLIC SAFETY, EMERGENCY SERVICES, AND ADMINISTRATION OF JUSTICE"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - Broadway",
+      "raw_address": "Queens Public Library - Broadway",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "f346d2b98f088a894fa66b9939de51fc",
+        "facname": "QUEENS LIBRARY-BROADWAY",
+        "addressnum": "40-20",
+        "streetname": "BROADWAY",
+        "boro": "QUEENS",
+        "city": "ASTORIA",
+        "zipcode": "11103"
+      },
+      "venue_keys": [
+        "2f588b65b7cd01db602d60f63e68ac25"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 116,
+      "prior_review_address": "40-20 Broadway, Queens, NY 11103",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=f346d2b98f088a894fa66b9939de51fc",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 14.3,
+          "facname": "BROADWAY",
+          "address": "40-20 BROADWAY",
+          "city": "ASTORIA",
+          "zipcode": "11103",
+          "latitude": "40.7585341544",
+          "longitude": "-73.9186254787",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 14.3,
+          "facname": "QUEENS LIBRARY-BROADWAY",
+          "address": "40-20 BROADWAY",
+          "city": "ASTORIA",
+          "zipcode": "11103",
+          "latitude": "40.7585341544",
+          "longitude": "-73.9186254787",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 34.1,
+          "facname": "BETTY OWEN SECRETARIAL SYSTEMS",
+          "address": "32-03 STEINWAY STREET",
+          "city": "ASTORIA",
+          "zipcode": "11103",
+          "latitude": "40.7586726232",
+          "longitude": "-73.9189631998",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "VOCATIONAL AND PROPRIETARY SCHOOLS",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 84.4,
+          "facname": "STEINWAY COMMUNITY SERVICES",
+          "address": "38-11 BROADWAY",
+          "city": "ASTORIA",
+          "zipcode": "11103",
+          "latitude": "40.7592999105",
+          "longitude": "-73.9190815392",
+          "datasource": "nysomh_mentalhealth",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 84.4,
+          "facname": "EMPIRE BEAUTY SCHOOL",
+          "address": "38-15 BROADWAY",
+          "city": "ASTORIA",
+          "zipcode": "11103",
+          "latitude": "40.7592999105",
+          "longitude": "-73.9190815392",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "VOCATIONAL AND PROPRIETARY SCHOOLS",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - Corona",
+      "raw_address": "Queens Public Library - Corona",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "d20ee61dba66bf9f2e5fc31742d5ca6b",
+        "facname": "QUEENS LIBRARY-CORONA",
+        "addressnum": "38-23",
+        "streetname": "104 STREET",
+        "boro": "QUEENS",
+        "city": "CORONA",
+        "zipcode": "11368"
+      },
+      "venue_keys": [
+        "807aceb34f2c4a8ee8b3e7f6380caa48"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 75,
+      "prior_review_address": "38-23 104th Street, Queens, NY 11368",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=d20ee61dba66bf9f2e5fc31742d5ca6b",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 12.7,
+          "facname": "CORONA",
+          "address": "38-23 104 STREET",
+          "city": "CORONA",
+          "zipcode": "11368",
+          "latitude": "40.7508986537",
+          "longitude": "-73.8619816466",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 12.7,
+          "facname": "QUEENS LIBRARY-CORONA",
+          "address": "38-23 104 STREET",
+          "city": "CORONA",
+          "zipcode": "11368",
+          "latitude": "40.7508986537",
+          "longitude": "-73.8619816466",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 39.1,
+          "facname": "MAPLE TREE DAYCARE CORP",
+          "address": "104-19 39 AVENUE",
+          "city": "CORONA",
+          "zipcode": "11368",
+          "latitude": "40.7510855861",
+          "longitude": "-73.861473816",
+          "datasource": "dohmh_daycare",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 39.1,
+          "facname": "MAPLE TREE DAYCARE",
+          "address": "104-19 39 AVENUE",
+          "city": "CORONA",
+          "zipcode": "11368",
+          "latitude": "40.7510855861",
+          "longitude": "-73.861473816",
+          "datasource": "doe_universalprek",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 46.1,
+          "facname": "MAPLE TREE DAYCARE CORP",
+          "address": "104-21 39 AVENUE",
+          "city": "CORONA",
+          "zipcode": "11368",
+          "latitude": "40.7511083146",
+          "longitude": "-73.8613947473",
+          "datasource": "dohmh_daycare",
+          "facgroup": "DAY CARE AND PRE-KINDERGARTEN",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - East Elmhurst",
+      "raw_address": "Queens Public Library - East Elmhurst",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "d6becdf6486bae3e3a7a100e0738abde",
+        "facname": "QUEENS LIBRARY-EAST ELMHURST",
+        "addressnum": "95-06",
+        "streetname": "ASTORIA BOULEVARD",
+        "boro": "QUEENS",
+        "city": "EAST ELMHURST",
+        "zipcode": "11369"
+      },
+      "venue_keys": [
+        "9c106697f704eeb1f5ff69a5b501c4f2"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 117,
+      "prior_review_address": "95-06 Astoria Boulevard, Queens, NY 11369",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=d6becdf6486bae3e3a7a100e0738abde",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 13.5,
+          "facname": "EAST ELMHURST",
+          "address": "95-06 ASTORIA BOULEVARD",
+          "city": "EAST ELMHURST",
+          "zipcode": "11369",
+          "latitude": "40.762426376",
+          "longitude": "-73.8738728564",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 13.5,
+          "facname": "QUEENS LIBRARY-EAST ELMHURST",
+          "address": "95-06 ASTORIA BOULEVARD",
+          "city": "EAST ELMHURST",
+          "zipcode": "11369",
+          "latitude": "40.762426376",
+          "longitude": "-73.8738728564",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 124.5,
+          "facname": "TROLLEY CAR TRIANGLE",
+          "city": "EAST ELMHURST",
+          "zipcode": "11369",
+          "latitude": "40.762293437",
+          "longitude": "-73.8724295145",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - Seaside",
+      "raw_address": "Queens Public Library - Seaside",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "ca74c83dd4ff4853d231eed5d192712f",
+        "facname": "QUEENS LIBRARY SEASIDE",
+        "addressnum": "116-15",
+        "streetname": "ROCKAWAY BEACH BOULEVARD",
+        "boro": "QUEENS",
+        "city": "FAR ROCKAWAY",
+        "zipcode": "11694"
+      },
+      "venue_keys": [
+        "a0c9ed59bf5f9105d10240ae94cc93e1"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 76,
+      "prior_review_address": "116-15 Rockaway Beach Boulevard, Queens, NY 11694",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=ca74c83dd4ff4853d231eed5d192712f",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 4.9,
+          "facname": "SEASIDE",
+          "address": "116-15 ROCKAWAY BEACH BOULEVARD",
+          "city": "FAR ROCKAWAY",
+          "zipcode": "11694",
+          "latitude": "40.5793964366",
+          "longitude": "-73.8377353189",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 4.9,
+          "facname": "QUEENS LIBRARY SEASIDE",
+          "address": "116-15 ROCKAWAY BEACH BOULEVARD",
+          "city": "FAR ROCKAWAY",
+          "zipcode": "11694",
+          "latitude": "40.5793964366",
+          "longitude": "-73.8377353189",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    },
+    {
+      "venue_name": "Queens Public Library - Sunnyside",
+      "raw_address": "Queens Public Library - Sunnyside",
+      "borough": "Qn",
+      "directory_record": {
+        "uid": "8a7d5687764f418b90f573efbb95bf5f",
+        "facname": "QUEENS LIBRARY-SUNNYSIDE",
+        "addressnum": "43-06",
+        "streetname": "GREENPOINT AVENUE",
+        "boro": "QUEENS",
+        "city": "SUNNYSIDE",
+        "zipcode": "11104"
+      },
+      "venue_keys": [
+        "8fa7529c5f6ff69264bdce03bc521ebc"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 115,
+      "prior_review_address": "43-06 Greenpoint Avenue, Queens, NY 11104",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=8a7d5687764f418b90f573efbb95bf5f",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 7.3,
+          "facname": "QUEENS LIBRARY-SUNNYSIDE",
+          "address": "43-06 GREENPOINT AVENUE",
+          "city": "SUNNYSIDE",
+          "zipcode": "11104",
+          "latitude": "40.7408121251",
+          "longitude": "-73.9216709311",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 7.3,
+          "facname": "SUNNYSIDE",
+          "address": "43-06 GREENPOINT AVENUE",
+          "city": "SUNNYSIDE",
+          "zipcode": "11104",
+          "latitude": "40.7408121251",
+          "longitude": "-73.9216709311",
+          "datasource": "qpl_libraries",
+          "facgroup": "LIBRARIES",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 61.6,
+          "facname": "L/CPL THOMAS P. NOONAN JR. PLAYGROUND",
+          "address": "42-01 GREENPOINT AVENUE",
+          "city": "SUNNYSIDE",
+          "zipcode": "11104",
+          "latitude": "40.7410766941",
+          "longitude": "-73.922384705",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        }
+      ]
+    },
+    {
+      "venue_name": "Ryan Health- Chelsea Clinton Community Health Center",
+      "raw_address": "Ryan Health- Chelsea Clinton Community Health Center",
+      "borough": "Mn",
+      "directory_record": {
+        "uid": "230bfe29faad604e1c757825a439e0b0",
+        "facname": "RYAN/CHELSEA-CLINTON COMMUNITY HEALTH CENTER",
+        "addressnum": "645",
+        "streetname": "TENTH AVENUE",
+        "boro": "MANHATTAN",
+        "city": "NEW YORK",
+        "zipcode": "10036"
+      },
+      "venue_keys": [
+        "c5c942e951e0f0a1e140de674d4e431f"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 58,
+      "prior_review_address": "645 Tenth Avenue, New York, NY 10036",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=230bfe29faad604e1c757825a439e0b0",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 24.7,
+          "facname": "RYAN/CHELSEA-CLINTON COMMUNITY HEALTH CENTER",
+          "address": "645 TENTH AVENUE",
+          "city": "NEW YORK",
+          "zipcode": "10036",
+          "latitude": "40.7621161452",
+          "longitude": "-73.9942063891",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 24.7,
+          "facname": "VILLAGECARE AT 46 AND TEN",
+          "address": "510 WEST 46 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10036",
+          "latitude": "40.7621161452",
+          "longitude": "-73.9942063891",
+          "datasource": "nysdoh_healthfacilities",
+          "facgroup": "HEALTH CARE",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 90.9,
+          "facname": "THAILINKS",
+          "address": "628 TENTH AVENUE",
+          "city": "NEW YORK",
+          "zipcode": "10036",
+          "latitude": "40.7612287374",
+          "longitude": "-73.9939754804",
+          "datasource": "dcla_culturalinstitutions",
+          "facgroup": "CULTURAL INSTITUTIONS",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 107,
+          "facname": "ROSIE'S THEATER KIDS",
+          "address": "445 WEST 45 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10036",
+          "latitude": "40.7613677834",
+          "longitude": "-73.9930262293",
+          "datasource": "dcla_culturalinstitutions",
+          "facgroup": "CULTURAL INSTITUTIONS",
+          "facdomain": "LIBRARIES AND CULTURAL PROGRAMS"
+        },
+        {
+          "distance_m": 124,
+          "facname": "MATHEWS-PALMER PLAYGROUND",
+          "address": "437 WEST 45 STREET",
+          "city": "NEW YORK",
+          "zipcode": "10036",
+          "latitude": "40.7612159969",
+          "longitude": "-73.9929448435",
+          "datasource": "dpr_parksproperties",
+          "facgroup": "PARKS AND PLAZAS",
+          "facdomain": "PARKS, GARDENS, AND HISTORICAL SITES"
+        }
+      ]
+    },
+    {
+      "venue_name": "Sonia Sotomayor Community Center",
+      "raw_address": "Sonia Sotomayor Community Center",
+      "borough": "Bx",
+      "directory_record": {
+        "uid": "246fed96cb971161ba70d04bfeabe72a",
+        "facname": "SOTOMAYOR COMMUNITY CENTER",
+        "addressnum": "1000",
+        "streetname": "ROSEDALE AVENUE",
+        "boro": "BRONX",
+        "city": "BRONX",
+        "zipcode": "10472"
+      },
+      "venue_keys": [
+        "e7841b3dab13820dc882f82620c49457"
+      ],
+      "prior_review_file": "docs/evidence/new-york-outdoors-final-venue-review-2026-11-14.json",
+      "prior_review_location_id": 71,
+      "prior_review_address": "1000 Rosedale Avenue, Bronx, NY 10472",
+      "prior_review_approximate": false,
+      "current_record_url": "https://data.cityofnewyork.us/resource/ji82-xba5.json?uid=246fed96cb971161ba70d04bfeabe72a",
+      "supporting_urls": [],
+      "reviewed_facility_candidates": [
+        {
+          "distance_m": 15.3,
+          "facname": "PHIPPS NEIGHBORHOODS INC",
+          "address": "1000 ROSEDALE AVENUE",
+          "city": "BRONX",
+          "zipcode": "10472",
+          "latitude": "40.8255736923",
+          "longitude": "-73.8671838204",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 15.3,
+          "facname": "SOTOMAYOR COMMUNITY CENTER",
+          "address": "1000 ROSEDALE AVENUE",
+          "city": "BRONX",
+          "zipcode": "10472",
+          "latitude": "40.8255736923",
+          "longitude": "-73.8671838204",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 15.3,
+          "facname": "PHIPPS NEIGHBORHOODS INC",
+          "address": "1000 ROSEDALE AVENUE",
+          "city": "BRONX",
+          "zipcode": "10472",
+          "latitude": "40.8255736923",
+          "longitude": "-73.8671838204",
+          "datasource": "moeo_socialservicesitelocations",
+          "facgroup": "HUMAN SERVICES",
+          "facdomain": "HEALTH AND HUMAN SERVICES"
+        },
+        {
+          "distance_m": 15.3,
+          "facname": "SOTOMAYOR COMMUNITY CENTER",
+          "address": "1000 ROSEDALE AVENUE",
+          "city": "BRONX",
+          "zipcode": "10472",
+          "latitude": "40.8255736923",
+          "longitude": "-73.8671838204",
+          "datasource": "dycd_service_sites",
+          "facgroup": "YOUTH SERVICES",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        },
+        {
+          "distance_m": 15.3,
+          "facname": "DYCD-SOTOMAYOR COMMUNITY CENTER",
+          "address": "1000 ROSEDALE AVENUE",
+          "city": "BRONX",
+          "zipcode": "10472",
+          "latitude": "40.8255736923",
+          "longitude": "-73.8671838204",
+          "datasource": "nysed_activeinstitutions",
+          "facgroup": "CHILD SERVICES AND WELFARE",
+          "facdomain": "EDUCATION, CHILD WELFARE, AND YOUTH"
+        }
+      ]
+    }
+  ]
+}

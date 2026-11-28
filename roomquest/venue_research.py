@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup
 
 from roomquest.venue_evidence_selection import public_https
 from roomquest.venue_research_address import valid_region, gb_candidates, uk_address, us_region_evidenced
+from roomquest import feedzilla_resources
 
 MAX_LEADS = 2
 MAX_PASSAGES = 4
@@ -26,6 +27,10 @@ MAX_PASSAGE = 1200
 MAX_RESPONSE = 16 * 1024
 MAX_MODEL_INPUT_BYTES = 16 * 1024
 RESEARCH_WORK_SECONDS = 28
+UNUSABLE_PAGE_REASONS = frozenset({
+    "publisher_http_404", "publisher_http_410", "invalid_source_encoding",
+    "venue_page_oversized", "source_unavailable_or_oversized", "source_too_large",
+})
 STREET = re.compile(r"\b\d{1,6}[A-Za-z]?(?:-\d{1,6})?\s+[A-Za-z0-9.'’ -]{1,90}?\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|court|ct|way|parkway|pkwy|place|pl|circle|cir|highway|hwy|terrace|ter|oval|plaza|broadway|square|hill|gardens|close)\.?(?:\s+(?:north|south|east|west|ne|nw|se|sw))?\b", re.I)
 SYSTEM = (
     'Extract a physical street address only from the supplied official-page passages. '
@@ -187,7 +192,7 @@ def proposal(scope, passages, *, complete, model):
 
 
 def research(claim, *, admit, search, fetch, complete, model, deadline, clock=monotonic):
-    """admit must reserve one search and model allowance against the active lease.
+    """admit proves the task scope; provider adapters reserve shared capacity.
 
     fetch must be the existing bounded robots/DNS/redirect-aware transport.
     No provider calls on missing scope/budget or insufficient time. No retries.
@@ -208,11 +213,22 @@ def research(claim, *, admit, search, fetch, complete, model, deadline, clock=mo
     leads = list(dict.fromkeys(u for u in urls if allowed_url(u, scope["hosts"])))
     passages = []
     for url in leads:
+        # The HTML evidence parser cannot preserve PDF paragraph/table scope.
+        # Do not download a PDF as UTF-8 HTML or manufacture page semantics.
+        if urlsplit(url).path.lower().endswith(".pdf"):
+            continue
         if clock() + 7 >= deadline:
             return {"status": "held", "reason": "deadline"}
-        # Let publisher-denial/transport errors reach the existing worker's
-        # normal failure path. Do not try another host to evade a denial.
-        html = fetch(url, deadline_at=deadline - 6)
+        from roomquest.preview_worker import PreviewError
+        try:
+            html = fetch(url, deadline_at=deadline - 6)
+        except PreviewError as exc:
+            # Another already-admitted lead may have readable evidence. Only
+            # definitive absence or an unusable document may be skipped.
+            # Denial, 429, pacing, network errors, 5xx and deadlines propagate.
+            if str(exc) not in UNUSABLE_PAGE_REASONS:
+                raise
+            continue
         passages.extend(passages_from_page(html, url, scope))
     if clock() + 6 >= deadline:
         return {"status": "held", "reason": "deadline"}
@@ -291,14 +307,26 @@ def bounded_json(endpoint, headers, payload, *, deadline_at, max_body, timeout, 
     return json.loads(body)
 
 
-def search_urls(query, hosts, *, api_key, deadline_at, clock=monotonic):
+def search_urls(query, hosts, *, api_key, deadline_at, clock=monotonic,
+                resource_database=None):
     """Optional dedicated search authorization; never falls back to crawler key."""
     if not api_key:
         raise ValueError("search_not_configured")
-    data = bounded_json("https://api.tavily.com/search", {"Authorization": "Bearer " + api_key},
-                        {"query": query, "search_depth": "basic", "max_results": MAX_LEADS,
-                         "include_domains": list(hosts), "include_answer": False, "include_raw_content": False},
-                        deadline_at=deadline_at, max_body=65536, timeout=4, clock=clock)
+    reservation = feedzilla_resources.search_reservation(
+        api_key, "venue_address", database=resource_database, deadline_at=deadline_at, clock=clock)
+    if clock() + 1 >= deadline_at:
+        reservation.complete(0, outcome="failed", cost_source="not_sent")
+        raise feedzilla_resources.ResourceDeferred()
+    try:
+        data = bounded_json("https://api.tavily.com/search", {"Authorization": "Bearer " + api_key},
+                            {"query": query, "search_depth": "basic", "max_results": MAX_LEADS,
+                             "auto_parameters": False, "include_usage": True,
+                             "include_domains": list(hosts), "include_answer": False, "include_raw_content": False},
+                            deadline_at=deadline_at, max_body=65536, timeout=4, clock=clock)
+    except Exception:
+        reservation.complete()
+        raise
+    feedzilla_resources.finish_search(reservation, data)
     if not isinstance(data, dict) or not isinstance(data.get("results"), list) or len(data["results"]) > MAX_LEADS:
         raise ValueError("search_contract")
     return [r.get("url") for r in data["results"] if isinstance(r, dict) and allowed_url(r.get("url"), hosts)]
@@ -324,36 +352,56 @@ def _messages_text(data):
 
 
 def gateway_messages(payload, *, api_key, model, system, max_tokens,
-                     deadline_at, clock=monotonic):
+                     deadline_at, clock=monotonic, capability="venue_address",
+                     resource_database=None):
     """Bounded Messages transport; callers own exact model and task admission."""
     if (not api_key or not isinstance(model, str) or "/" not in model
             or len(model) > 100):
         raise ValueError("model_not_configured")
     body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
     body["thinking"] = {"type": "disabled"}
-    data = bounded_json("https://ai-gateway.vercel.sh/v1/messages",
-                        {"anthropic-version": "2023-06-01",
-                         "Authorization": "Bearer " + api_key}, body,
-                        deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
+    # Include the Messages envelope in the byte/token reservation bound.
+    if len(json.dumps(body).encode()) > MAX_MODEL_INPUT_BYTES:
+        raise ValueError("model_input_bound")
+    if clock() + 1 >= deadline_at:
+        raise ValueError("deadline")
+    reservation, pricing = feedzilla_resources.model_reservation(
+        api_key, model, capability, max_input_tokens=MAX_MODEL_INPUT_BYTES,
+        max_output_tokens=max_tokens, database=resource_database,
+        deadline_at=deadline_at, clock=clock)
+    if clock() + 1 >= deadline_at:
+        reservation.complete(0, outcome="failed", cost_source="not_sent")
+        raise feedzilla_resources.ResourceDeferred()
+    try:
+        data = bounded_json("https://ai-gateway.vercel.sh/v1/messages",
+                            {"anthropic-version": "2023-06-01",
+                             "Authorization": "Bearer " + api_key}, body,
+                            deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
+    except Exception:
+        reservation.complete()
+        raise
+    # Usage is billed even when the text/JSON contract below is invalid.
+    feedzilla_resources.finish_model(reservation, data, pricing, api_key=api_key,
+                                    model=model, deadline_at=deadline_at, clock=clock)
     return _messages_text(data)
 
 
 def anthropic_extract(payload, *, api_key, model, deadline_at, clock=monotonic,
-                      provider="anthropic", system=SYSTEM, max_tokens=512):
+                      provider="anthropic", system=SYSTEM, max_tokens=512,
+                      resource_database=None):
     if not api_key or not model:
         raise ValueError("model_not_configured")
-    body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
-    headers = {"anthropic-version": "2023-06-01"}
-    if provider == "vercel_gateway" and model.startswith("anthropic/"):
-        endpoint = "https://ai-gateway.vercel.sh/v1/messages"
-        headers["Authorization"] = "Bearer " + api_key
+    if provider == "vercel_gateway" and (model.startswith("anthropic/") or model == "google/gemini-2.5-flash-lite"):
+        return gateway_messages(payload, api_key=api_key, model=model, system=system,
+                                max_tokens=max_tokens, deadline_at=deadline_at, clock=clock,
+                                capability="venue_address", resource_database=resource_database)
     elif provider == "anthropic" and "/" not in model:
+        body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
+        headers = {"anthropic-version": "2023-06-01"}
         endpoint = "https://api.anthropic.com/v1/messages"
         headers["x-api-key"] = api_key
     else:
         raise ValueError("model_provider_mismatch")
-    if provider == "vercel_gateway":
-        body["thinking"] = {"type": "disabled"}
     data = bounded_json(endpoint, headers, body,
                         deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
     return _messages_text(data)
@@ -371,7 +419,7 @@ def configured(env=None, *, oidc_token=None):
     if not search_key and env.get("VENUE_RESEARCH_USE_EXISTING_TAVILY_KEY") == "true":
         search_key = env.get("TAVILY_API_KEY", "").strip()
     if provider == "vercel_gateway":
-        if not model.startswith("anthropic/"):
+        if not (model.startswith("anthropic/") or model == "google/gemini-2.5-flash-lite"):
             return None
         # Vercel functions receive the short-lived token on the request, not
         # in the build environment. The authenticated entry point passes it
@@ -411,14 +459,21 @@ def handle_claim(database, claim, identity, config, *, fetch, deadline, clock):
     # A server-issued, valid permit, not an adapter label, authorizes research.
     detail = "budget_or_scope_not_admitted"
     if config and scope_for(claim, claim.get("research_permit")) is not None:
-        answer = research(claim, admit=lambda _: claim["research_permit"],
-                          search=lambda query, hosts, *, deadline_at: search_urls(
-                              query, hosts, api_key=config["search_key"], deadline_at=deadline_at, clock=clock),
-                          fetch=fetch, complete=lambda payload: anthropic_extract(
-                              payload, api_key=config["model_key"], model=config["model"],
-                              deadline_at=deadline-0.5, clock=clock,
-                              provider=config.get("provider", "anthropic")),
-                          model=config["model"], deadline=deadline, clock=clock)
+        try:
+            answer = research(claim, admit=lambda _: claim["research_permit"],
+                              search=lambda query, hosts, *, deadline_at: search_urls(
+                                  query, hosts, api_key=config["search_key"], deadline_at=deadline_at, clock=clock),
+                              fetch=fetch, complete=lambda payload: anthropic_extract(
+                                  payload, api_key=config["model_key"], model=config["model"],
+                                  deadline_at=deadline-0.5, clock=clock,
+                                  provider=config.get("provider", "anthropic")),
+                              model=config["model"], deadline=deadline, clock=clock)
+        except feedzilla_resources.ResourceDeferred as exc:
+            receipt = database("research_retry", {**identity,
+                "permit_id": claim["research_permit"]["permit_id"], "detail": exc.reason})
+            if not isinstance(receipt, dict) or receipt.get("deferred") is not True:
+                raise ValueError("research_retry_not_recorded")
+            return "deferred"
         detail = answer.get("reason") or "proposal_rejected"
         if answer.get("status") == "proposed":
             receipt = database("research_propose", {**identity, "proposal": answer})

@@ -44,6 +44,12 @@ def messages(text):
 
 
 class RoverOutcomeTests(unittest.TestCase):
+    def setUp(self):
+        budget = patch.object(venue_research.feedzilla_resources, "model_reservation",
+                              return_value=(Mock(), {"input": "0.0000001", "output": "0.0000004"}))
+        budget.start()
+        self.addCleanup(budget.stop)
+
     def outcome(self, output):
         lines = output.splitlines()
         records = [json.loads(line.split(" ", 1)[1]) for line in lines

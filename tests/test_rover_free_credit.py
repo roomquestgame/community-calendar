@@ -37,6 +37,14 @@ def answer(text='{"candidate_id":null}'):
 
 
 class RoverFreeCreditTests(unittest.TestCase):
+    def setUp(self):
+        # These tests exercise the Messages/Rover contract. Shared account
+        # admission and real receipts are covered in test_feedzilla_resources.
+        budget = patch.object(venue_research.feedzilla_resources, "model_reservation",
+                              return_value=(Mock(), {"input": "0.0000001", "output": "0.0000004"}))
+        budget.start()
+        self.addCleanup(budget.stop)
+
     def complete(self, payload=None, **overrides):
         args = {"config": CONFIG, "permit_id": PERMIT, "system": rover.MODEL_SYSTEM,
                 "payload": {"venue": "Venue", "links": []} if payload is None else payload,
@@ -84,8 +92,8 @@ class RoverFreeCreditTests(unittest.TestCase):
                "VENUE_RESEARCH_MODEL_PROVIDER": "vercel_gateway",
                "VENUE_RESEARCH_TAVILY_API_KEY": "fixture-search"}
         self.assertIsNone(venue_research.configured(env, oidc_token="fixture"))
-        self.assertIsNone(venue_research.configured(
-            {**env, "VENUE_RESEARCH_MODEL": MODEL}, oidc_token="fixture"))
+        self.assertEqual(venue_research.configured(
+            {**env, "VENUE_RESEARCH_MODEL": MODEL}, oidc_token="fixture")["model"], MODEL)
         self.assertEqual(venue_research.configured(
             {**env, "VENUE_RESEARCH_MODEL": "anthropic/address-fixture"}, oidc_token="fixture"),
             {"model": "anthropic/address-fixture", "model_key": "fixture",
@@ -252,7 +260,7 @@ class RoverFreeCreditTests(unittest.TestCase):
                 self.assertEqual(result, {"status": "review", "reason": "rover_no_verified_selection"})
                 fetch.assert_not_called()
 
-    def test_address_transport_defaults_and_anthropic_gate_are_unchanged(self):
+    def test_address_transport_defaults_and_explicit_model_gate(self):
         for provider, model, endpoint, auth in (
             ("anthropic", "address-fixture", "https://api.anthropic.com/v1/messages", {"x-api-key": "fixture"}),
             ("vercel_gateway", "anthropic/address-fixture", "https://ai-gateway.vercel.sh/v1/messages",
@@ -276,6 +284,6 @@ class RoverFreeCreditTests(unittest.TestCase):
                     self.assertEqual(body["thinking"], {"type": "disabled"})
         with patch.object(venue_research.requests, "post") as post:
             with self.assertRaisesRegex(ValueError, "^model_provider_mismatch$"):
-                venue_research.anthropic_extract({}, api_key="fixture", model=MODEL,
+                venue_research.anthropic_extract({}, api_key="fixture", model="google/unapproved",
                     provider="vercel_gateway", deadline_at=10, clock=lambda: 0)
             post.assert_not_called()

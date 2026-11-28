@@ -1,5 +1,29 @@
 # Rover calendar discovery — EVE-185
 
+## November 28 shared resource accounting
+
+Rover now uses the same **$5 monthly AI Gateway team allowance** as venue
+street-address research. The common
+[Feedzilla resource adapter](feedzilla-resources.md) checks the current team
+credit balance, reserves bounded model cost before inference, and records
+usage even when the response is invalid. This is one shared allowance, not
+an extra $5 for each parser. Rover still makes no Tavily calls; the separate
+1,000-credit Tavily account allowance is shared by venue search and evergreen
+discovery. Supabase owns admission/receipts; Vercel and Tavily meter credits.
+
+Resource admission is additional to the exact current-ticket Rover pilot
+permit. Existing pilot membership, expiry, one immutable permit per lead,
+128-token response bound, independent link validation, and publisher-denial
+handling remain. A resource rejection is retryable but never reissues a spent
+canary permit. No paid top-up, new schedule, or wider pilot enrollment occurs.
+
+The shared-resource, venue, Rover, provider-diagnostic, and search test group
+passed with mocked provider calls and scoped database fixtures. No live
+credits were spent on these tests; NYC recovery and Rover pilot acceptance
+must be reported from their separate live receipts. The sections below are
+historical rollout records and retain the budget/configuration values that
+were observed at those times.
+
 November 28: database migration 20261207078100 deployed and read back; private pilot table empty with RLS and no client read access. This collector release is disabled until the exact pilot is armed and ROVER_CALENDAR_ENABLED is true, with existing explicitly configured Vercel gateway model and request OIDC. No address-research permits are reused. Each paid call requires a newly spent exact current-ticket Rover permit and a freshly verified deterministic clean miss. Same-host publisher links, selector scope, one-off export rejection, normal robots-aware probe and existing independent Feedzilla receipt path remain. This is the FindLocal pilot path only; cross-host Spektrix recovery is not enabled.
 
 The isolated no-network routing and mocked model contract harness ran 38 checks, zero failed. It uses exact checked-out Rover, locator, worker and shared model request code; classifier, HTTP, RPC, and pacing were fixture substitutes. Existing three calendar-scope regression cases passed in the isolated harness; no full dependency-integrated pytest suite or real model call has been run. Shared venue-address model retains default address prompt/512-token cap; Rover uses 128-token cap and explicit candidate prompt. No new cron or worker slots.

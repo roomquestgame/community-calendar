@@ -116,6 +116,41 @@ def test_search_without_separate_key_never_calls_network(monkeypatch):
     post.assert_not_called()
 
 
+@pytest.mark.parametrize("reason", ["publisher_http_404", "publisher_http_410",
+                                  "invalid_source_encoding", "source_too_large"])
+def test_unusable_first_lead_does_not_hide_second_official_page(reason):
+    from roomquest.preview_worker import PreviewError
+    fetch = Mock(side_effect=[PreviewError(reason), HTML])
+    result, deps = fixture(search=Mock(return_value=[URL + "/old", URL]), fetch=fetch)
+    assert result["status"] == "proposed"
+    assert result["candidate"]["evidence_url"] == URL
+    assert fetch.call_count == 2
+    deps["complete"].assert_called_once()
+
+
+@pytest.mark.parametrize("reason", ["robots_denied", "publisher_http_401", "publisher_http_403",
+    "publisher_http_429", "publisher_pacing_deferred", "publisher_rate_limited",
+    "source_fetch_deadline", "source_network_error", "publisher_http_503"])
+def test_fail_soft_leads_never_bypass_denial_or_transient_pressure(reason):
+    from roomquest.preview_worker import PreviewError
+    fetch = Mock(side_effect=PreviewError(reason))
+    with pytest.raises(PreviewError, match=reason):
+        fixture(search=Mock(return_value=[URL, URL + "/other"]), fetch=fetch)
+    fetch.assert_called_once()
+
+
+def test_pdf_lead_is_not_fetched_as_html_or_used_as_invented_evidence():
+    fetch = Mock(return_value=HTML)
+    result, deps = fixture(search=Mock(return_value=[URL + ".pdf", URL]), fetch=fetch)
+    assert result["status"] == "proposed"
+    fetch.assert_called_once_with(URL, deadline_at=24)
+    deps["complete"].assert_called_once()
+    result, deps = fixture(search=Mock(return_value=[URL + ".pdf"]))
+    assert result["reason"] == "no_scoped_passage"
+    deps["fetch"].assert_not_called()
+    deps["complete"].assert_not_called()
+
+
 def test_model_input_byte_cap(monkeypatch):
     from roomquest.venue_research import anthropic_extract
     post = Mock()
@@ -196,6 +231,8 @@ def test_no_submit_on_held_or_rejected_proposal(monkeypatch, answer, receipt):
 
 
 def test_gateway_oidc_explicit_model_and_search_opt_in(monkeypatch):
+    monkeypatch.setattr("roomquest.feedzilla_resources.model_reservation",
+                        Mock(return_value=(Mock(), {"input": "0.0000001", "output": "0.0000005"})))
     env = {"VENUE_RESEARCH_ENABLED":"true", "VENUE_RESEARCH_MODEL_PROVIDER":"vercel_gateway",
            "VENUE_RESEARCH_MODEL":"anthropic/claude-haiku-5.5", "VERCEL_OIDC_TOKEN":"fake-oidc",
            "TAVILY_API_KEY":"fake-existing-search"}
