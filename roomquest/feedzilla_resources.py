@@ -21,6 +21,24 @@ TAVILY_MONTHLY_CREDITS = 1000
 GATEWAY_MONTHLY_USD = Decimal("5")
 REASONS = frozenset({"resource_busy", "resource_exhausted",
                      "resource_unavailable", "resource_account_unconfirmed"})
+READ_ENDPOINTS = {"https://api.tavily.com/usage": "tavily_usage",
+                  "https://ai-gateway.vercel.sh/v1/credits": "gateway_credits",
+                  "https://ai-gateway.vercel.sh/v1/models": "gateway_catalog"}
+DIAGNOSTIC_STAGES = frozenset({*READ_ENDPOINTS.values(), "gateway_generation",
+                             "tavily_reserve", "gateway_reserve", "resource_complete", "unknown"})
+DIAGNOSTIC_CODES = frozenset({"http_error", "timeout", "network_error", "invalid_json",
+    "invalid_schema", "response_bound", "deadline", "unsupported_endpoint", "rpc_error",
+    "rpc_invalid_receipt", "pricing_unavailable", "balance_unavailable", *REASONS})
+
+
+def _diagnostic(stage, code, status=0):
+    # Fixed enums and an HTTP status only: never include URLs, credentials,
+    # request/permit IDs, provider bodies, prompts, or exception strings.
+    print("feedzilla_resource_diagnostic", json.dumps({
+        "stage": stage if stage in DIAGNOSTIC_STAGES else "unknown",
+        "code": code if code in DIAGNOSTIC_CODES else "invalid_schema",
+        "http_status": status if type(status) is int and 100 <= status <= 599 else 0,
+    }, sort_keys=True, separators=(",", ":")))
 
 
 class ResourceDeferred(Exception):
@@ -68,6 +86,7 @@ def tavily_free_allowance(usage, **_legacy_review):
 
 def tavily_observation(usage):
     if tavily_free_allowance(usage) is None:
+        _diagnostic("tavily_usage", "resource_account_unconfirmed")
         raise ResourceDeferred("resource_account_unconfirmed")
     account = usage["account"]
     return {"observed_used": account["plan_usage"],
@@ -79,6 +98,7 @@ def gateway_observation(credits):
         balance = _decimal(credits["balance"])
         _decimal(credits["total_used"])
     except (ValueError, TypeError, KeyError):
+        _diagnostic("gateway_credits", "invalid_schema")
         raise ResourceDeferred("resource_account_unconfirmed") from None
     # /credits is a balance, not a calendar-month spend report. The shared
     # monthly ledger and the team's $5 Gateway budget apply independently.
@@ -100,28 +120,46 @@ def resource_database(action, payload):
 
 def read_json(url, *, api_key="", deadline_at=None, max_body=65536, clock=monotonic):
     """Read only fixed provider endpoints, with no redirects or response logs."""
-    if not (url in ("https://api.tavily.com/usage", "https://ai-gateway.vercel.sh/v1/credits",
-                    "https://ai-gateway.vercel.sh/v1/models")
-            or re.fullmatch(r"https://ai-gateway\.vercel\.sh/v1/generation\?id=gen_[A-Za-z0-9_-]{1,100}", url)):
+    generation = bool(re.fullmatch(r"https://ai-gateway\.vercel\.sh/v1/generation\?id=gen_[A-Za-z0-9_-]{1,100}", url))
+    stage = "gateway_generation" if generation else READ_ENDPOINTS.get(url, "unknown")
+    if url not in READ_ENDPOINTS and not generation:
+        _diagnostic(stage, "unsupported_endpoint")
         raise ResourceDeferred()
     if deadline_at is not None and clock() + 1 >= deadline_at:
+        _diagnostic(stage, "deadline")
         raise ResourceDeferred()
     timeout = 3 if deadline_at is None else min(3, max(.1, deadline_at - clock()))
     try:
         with requests.get(url, headers={"Authorization": "Bearer " + api_key} if api_key else {},
                           timeout=timeout, allow_redirects=False, stream=True) as response:
             if response.status_code != 200:
+                _diagnostic(stage, "http_error", response.status_code)
                 raise ResourceDeferred()
             raw = bytearray()
             for chunk in response.iter_content(16384):
                 raw.extend(chunk)
-                if len(raw) > max_body or (deadline_at is not None and clock() >= deadline_at):
+                if len(raw) > max_body:
+                    _diagnostic(stage, "response_bound")
+                    raise ResourceDeferred()
+                if deadline_at is not None and clock() >= deadline_at:
+                    _diagnostic(stage, "deadline")
                     raise ResourceDeferred()
         result = json.loads(raw)
         if not isinstance(result, dict):
+            _diagnostic(stage, "invalid_schema")
             raise ResourceDeferred()
         return result
-    except (ValueError, TypeError, requests.RequestException):
+    except requests.Timeout:
+        _diagnostic(stage, "timeout")
+        raise ResourceDeferred() from None
+    except requests.RequestException:
+        _diagnostic(stage, "network_error")
+        raise ResourceDeferred() from None
+    except ValueError:
+        _diagnostic(stage, "invalid_json")
+        raise ResourceDeferred() from None
+    except TypeError:
+        _diagnostic(stage, "invalid_schema")
         raise ResourceDeferred() from None
 
 
@@ -142,14 +180,17 @@ class Reservation:
         try:
             receipt = self.database("complete", payload)
             self.settled = isinstance(receipt, dict) and receipt.get("recorded") is True
+            if not self.settled:
+                _diagnostic("resource_complete", "rpc_invalid_receipt")
         except Exception:
             # A failed receipt leaves the durable reservation in place. The
             # next admission cannot reuse this capacity or retry the request.
-            pass
+            _diagnostic("resource_complete", "rpc_error")
 
 
 def reserve(resource, capability, operation, amount, observation, *, database=None):
     database = database or resource_database
+    stage = {"tavily": "tavily_reserve", "ai_gateway": "gateway_reserve"}.get(resource, "unknown")
     try:
         amount = _decimal(amount)
         if amount <= 0:
@@ -158,17 +199,22 @@ def reserve(resource, capability, operation, amount, observation, *, database=No
             "operation": operation, "request_key": str(uuid4()), "amount": float(amount),
             **observation})
     except Exception:
+        _diagnostic(stage, "rpc_error")
         raise ResourceDeferred() from None
     if not isinstance(receipt, dict) or receipt.get("reserved") is not True:
         reason = receipt.get("reason") if isinstance(receipt, dict) else None
         if reason in {"busy", "resource_busy"}:
+            _diagnostic(stage, "resource_busy")
             raise ResourceDeferred("resource_busy")
         if reason in {"budget_exhausted", "exhausted", "resource_exhausted", "insufficient_allowance"}:
+            _diagnostic(stage, "resource_exhausted")
             raise ResourceDeferred("resource_exhausted")
+        _diagnostic(stage, "resource_unavailable")
         raise ResourceDeferred()
     try:
         reservation_id = str(UUID(receipt["reservation_id"]))
     except (ValueError, TypeError, KeyError):
+        _diagnostic(stage, "rpc_invalid_receipt")
         raise ResourceDeferred() from None
     return Reservation(reservation_id, amount, database)
 
@@ -209,6 +255,7 @@ def _model_pricing(catalog, model):
         _decimal(pricing["output"])
         return pricing
     except (ValueError, TypeError, KeyError):
+        _diagnostic("gateway_catalog", "pricing_unavailable")
         raise ResourceDeferred() from None
 
 
@@ -243,6 +290,7 @@ def model_reservation(api_key, model, capability, *, max_input_tokens, max_outpu
         amount = (_maximum_rate(pricing, "input") * max_input_tokens
                   + _maximum_rate(pricing, "output") * max_output_tokens)
     except (ValueError, TypeError, KeyError):
+        _diagnostic("gateway_catalog", "pricing_unavailable")
         raise ResourceDeferred() from None
     credits = read_json("https://ai-gateway.vercel.sh/v1/credits", api_key=api_key,
                         deadline_at=deadline_at, clock=clock)
@@ -250,6 +298,7 @@ def model_reservation(api_key, model, capability, *, max_input_tokens, max_outpu
     if _decimal(credits["balance"]) < amount:
         # Free-credit replenishment may not coincide with UTC month start.
         # Only the shared monthly ledger can defer until the next month.
+        _diagnostic("gateway_credits", "balance_unavailable")
         raise ResourceDeferred("resource_unavailable")
     reservation = reserve("ai_gateway", capability, "model", amount, observation, database=database)
     return reservation, pricing
