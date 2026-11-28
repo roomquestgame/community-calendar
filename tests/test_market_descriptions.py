@@ -16,7 +16,7 @@ def test_narrative_excludes_scripts_and_neighbor_navigation():
                        '<script>bad()</script><p>Bring scissors.</p>') == 'Cut fabric & prepare kits.\nBring scissors.'
     assert description(None) == ''
     assert description('<p></p>') == ''
-    assert len(description('x' * 2100)) == 2000
+    assert len(description('x' * 12100)) == 12000
     with pytest.raises(ValueError):
         description({'unexpected': 'body'})
 
