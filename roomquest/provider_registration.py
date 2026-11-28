@@ -103,6 +103,9 @@ def collect(url, adapter, fetch, *, deadline, profile=None, body=None, registrat
                   'platform_adapter': adapter, 'kind': 'json'}
         if adapter == 'event_discovery' and isinstance(profile, dict):
             source['publisher_event_timezone'] = profile.get('publisher_event_timezone')
+        if adapter == 'tickera' and isinstance(profile, dict):
+            source.update(publisher_default_venue=profile.get('publisher_default_venue'),
+                          publisher_default_evidence=profile.get('publisher_default_evidence'))
         module = ticketweb_event_discovery if adapter == 'event_discovery' else tickera_provider
         return module.collect(source, fetch, body=body, deadline_at=deadline,
                               retain_original=retain_original)
