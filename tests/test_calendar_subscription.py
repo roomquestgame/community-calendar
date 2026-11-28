@@ -541,3 +541,129 @@ def test_larger_finite_source_requires_exact_trusted_claim_capability(
         assert result["p_future_count"] == len(result["p_events"]) == 501
         assert len({event["id"] for event in result["p_events"]}) == 501
     assert origin.session.get.call_count == 1
+
+
+@pytest.mark.parametrize("historical_key", ["municipal_mapsee_fixture", "municipal_udell_fixture"])
+def test_historical_ics_source_uses_guarded_subscription_transport(
+        origin, monkeypatch, historical_key):
+    from roomquest import ics_adapter, mapsee_adapter
+    monkeypatch.setattr(mapsee_adapter, "profiles", lambda: {
+        historical_key: {"type": "ics", "url": URL},
+    })
+    parse = Mock(wraps=ics_adapter.parse)
+    monkeypatch.setattr(ics_adapter, "parse", parse)
+    source = {"source_key": historical_key, "feed_url": URL,
+              "kind": "ical", "platform_adapter": "ical",
+              "calendar_subscription_version": 1}
+
+    result = worker.preview_source(source, deadline_at=150)
+
+    assert result["p_future_count"] == len(result["p_events"]) == 1
+    assert result["p_events"][0]["title"] == "Community reading"
+    assert [kind for kind, *_ in origin.requests] == ["robots", "calendar"]
+    assert origin.requests[1][2] - origin.requests[0][2] >= 2
+    assert origin.session.get.call_args.kwargs["headers"]["Accept"] == "text/calendar"
+    # Transport eligibility cannot manufacture the separate registered-source capacity proof.
+    assert "calendar_subscription_version" not in parse.call_args.args[1]
+
+
+@pytest.mark.parametrize("historical_key", ["municipal_mapsee_fixture", "municipal_udell_fixture"])
+def test_historical_ics_source_retains_500_event_limit(
+        origin, monkeypatch, calendar_body, historical_key):
+    from roomquest import mapsee_adapter
+    monkeypatch.setattr(mapsee_adapter, "profiles", lambda: {
+        historical_key: {"type": "ics", "url": URL},
+    })
+    header, remainder = calendar_body.split("BEGIN:VEVENT", 1)
+    component, footer = remainder.split("END:VEVENT", 1)
+    payload = header + "".join(
+        "BEGIN:VEVENT" + component.replace("subscription-fixture@publisher.example",
+                                           str(index) + "@publisher.example") + "END:VEVENT\r\n"
+        for index in range(501)
+    ) + footer.lstrip("\r\n")
+    origin.responses = [response(payload)]
+    source = {"source_key": historical_key, "feed_url": URL,
+              "kind": "ical", "platform_adapter": "ical",
+              "calendar_subscription_version": 1}
+
+    with pytest.raises(worker.PreviewError, match="^source_record_limit$"):
+        worker.preview_source(source, deadline_at=150)
+    assert [kind for kind, *_ in origin.requests] == ["robots", "calendar"]
+
+
+@pytest.mark.parametrize("profile", [
+    {"type": "ics", "url": "https://publisher.example/another.ics"},
+    {"type": "jsonld", "url": URL},
+])
+def test_historical_mapsee_profile_still_requires_exact_registered_ics_identity(
+        origin, monkeypatch, profile):
+    from roomquest import mapsee_adapter
+    monkeypatch.setattr(mapsee_adapter, "profiles", lambda: {"municipal_mapsee_fixture": profile})
+    with pytest.raises(worker.PreviewError, match="^unregistered_mapsee_source$"):
+        worker.preview_source({"source_key": "municipal_mapsee_fixture", "feed_url": URL,
+                               "kind": "ical", "platform_adapter": "ical"}, deadline_at=150)
+    assert origin.requests == []
+
+
+@pytest.mark.parametrize("url", [
+    "https://publisher.example/api/private/calendar.ics",
+    "https://publisher.example/api/calendar.ics?token=synthetic-secret",
+    "https://publisher.example/api/events",
+])
+def test_historical_ics_does_not_bypass_private_or_non_subscription_paths(
+        origin, monkeypatch, url):
+    from roomquest import mapsee_adapter
+    monkeypatch.setattr(mapsee_adapter, "profiles", lambda: {
+        "municipal_mapsee_fixture": {"type": "ics", "url": url},
+    })
+    with pytest.raises(worker.PreviewError, match="^robots_denied$"):
+        worker.preview_source({"source_key": "municipal_mapsee_fixture", "feed_url": url,
+                               "kind": "ical", "platform_adapter": "ical"}, deadline_at=150)
+    assert [kind for kind, *_ in origin.requests] == ["robots"]
+    origin.session.get.assert_not_called()
+
+
+@pytest.mark.parametrize("request_url,accept,success", [
+    (URL, "text/calendar", True),
+    ("https://publisher.example/api/other.ics", "text/calendar", False),
+    (URL, "text/html", False),
+])
+def test_named_ics_collector_subscription_is_limited_to_its_enrolled_calendar_request(
+        origin, monkeypatch, calendar_body, request_url, accept, success):
+    from roomquest import omaha_lincoln
+    key = "named_ics_fixture"
+    monkeypatch.setattr(omaha_lincoln, "new_ical_feeds", lambda: {key: URL})
+
+    def collect(source, fetch):
+        assert fetch(request_url, accept) == calendar_body
+        return []
+
+    monkeypatch.setattr(omaha_lincoln, "collect", collect)
+    source = {"source_key": key, "feed_url": URL, "kind": "ical", "platform_adapter": "ical"}
+    if success:
+        result = worker.preview_source(source, deadline_at=150)
+        assert result["p_future_count"] == 0
+        assert [kind for kind, *_ in origin.requests] == ["robots", "calendar"]
+    else:
+        with pytest.raises(worker.PreviewError, match="^robots_denied$"):
+            worker.preview_source(source, deadline_at=150)
+        origin.session.get.assert_not_called()
+
+
+def test_historical_subscription_still_stops_at_actual_publisher_access_denial(origin, monkeypatch):
+    from roomquest import mapsee_adapter
+    monkeypatch.setattr(mapsee_adapter, "profiles", lambda: {
+        "municipal_mapsee_fixture": {"type": "ics", "url": URL},
+    })
+    origin.responses = [response("Denied", status=403)]
+    with pytest.raises(worker.PreviewError, match="^publisher_http_403$"):
+        worker.preview_source({"source_key": "municipal_mapsee_fixture", "feed_url": URL,
+                               "kind": "ical", "platform_adapter": "ical"}, deadline_at=150)
+    assert origin.session.get.call_count == 1
+
+
+def test_ics_shaped_url_does_not_admit_an_unregistered_html_source(origin):
+    with pytest.raises(worker.PreviewError, match="^unregistered_html_source$"):
+        worker.preview_source({"source_key": "historical_html_fixture", "feed_url": URL,
+                               "kind": "html", "platform_adapter": "html"}, deadline_at=150)
+    assert origin.requests == []
