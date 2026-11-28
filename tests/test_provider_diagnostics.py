@@ -154,7 +154,9 @@ class ProviderDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result, {"status": "retry", "reason": "rover_model_unavailable"})
         self.assertEqual(calls, ["admit", "model"])
         self.assertEqual(log.getvalue(), 'rover_model_failure '
-                         '{"code":"customer_verification_required","status":403}\n')
+                         '{"code":"customer_verification_required","status":403}\n'
+                         'rover_calendar_outcome {"candidate_count":1,"reason":"rover_model_unavailable",'
+                         '"selection":"not_attempted","stage":"model","status":"retry"}\n')
 
     def test_ordinary_failure_does_not_log_freeform_exception(self):
         def complete(*args):
@@ -169,4 +171,6 @@ class ProviderDiagnosticsTests(unittest.TestCase):
                 fetch=lambda *args, **kwargs: self.fail("no fetch"),
                 deadline=monotonic() + 10)
         self.assertEqual(result, {"status": "retry", "reason": "rover_model_unavailable"})
-        self.assertEqual(log.getvalue(), "")
+        self.assertEqual(log.getvalue(), 'rover_calendar_outcome '
+                         '{"candidate_count":1,"reason":"rover_model_unavailable",'
+                         '"selection":"not_attempted","stage":"model","status":"retry"}\n')
