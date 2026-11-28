@@ -177,14 +177,24 @@ def race_events(payload, identity, listing_url, now):
     nodes = soup.select('script[type="application/ld+json"]')
     if not nodes:
         raise ValueError("runsignup_event_data_missing")
-    rows = {}
+    events = []
+    product_descriptions = {}
     for node in nodes:
         try:
             event = json.loads(node.string or "")
         except json.JSONDecodeError:
             continue
-        if not isinstance(event, dict) or event.get("@type") != "SportsEvent" or event.get("additionalType"):
+        if not isinstance(event, dict) or event.get("@type") != "SportsEvent":
             continue
+        if not event.get("additionalType"):
+            events.append(event)
+        elif (event.get("additionalType") == "Product" and event.get("url") == listing_url
+              and isinstance(event.get("description"), str) and event["description"] and event.get("name") and event.get("startDate")):
+            key = (plain(event["name"]), event["startDate"],
+                   json.dumps(event.get("location"), sort_keys=True))
+            product_descriptions.setdefault(key, set()).add(event["description"])
+    rows = {}
+    for event in events:
         label = plain(event.get("name"))
         if not label or NON_EVENT.search(label) or re.search(r"\b(?:virtual|volunteer|expo)\b", label, re.I):
             continue
@@ -211,7 +221,13 @@ def race_events(payload, identity, listing_url, now):
         row = record(label, start.isoformat(), None, venue, f"{street}, {city}, VA {zip_code}",
                      city, listing_url, f"{identity}:{label}", "running")
         if row:
-            row['description'] = _narrative(event.get('description'))
+            narrative = event.get('description')
+            if not narrative:
+                key = (label, starts, json.dumps(location, sort_keys=True))
+                alternatives = product_descriptions.get(key, set())
+                if len(alternatives) == 1:
+                    narrative = next(iter(alternatives))
+            row['description'] = _narrative(narrative)
             _attach_original_content(
                 row, description=row['description'],
                 raw_venue=plain(location.get('name')) or venue,

@@ -86,3 +86,23 @@ def test_normal_path_keeps_richmond_facts_and_admin_sample_strips(monkeypatch):
     samples = calls['community_collector_record_preview_v2']['p_samples']
     assert staged[0]['collector_event_content_v1']['event_id'] == staged[0]['id']
     assert 'collector_event_content_v1' not in samples[0]
+
+
+def test_runsignup_product_narrative_only_for_the_exact_timed_race():
+    url = 'https://runsignup.com/Race/VA/Midlothian/NewYear'
+    now = datetime.now(ZoneInfo(calendars.ZONE))
+    race = {'@type': 'SportsEvent', 'name': 'New Year 5K',
+            'startDate': (now + timedelta(days=2)).isoformat(),
+            'location': {'@type': 'Place', 'address': {'streetAddress': '12 Main Street',
+                         'addressLocality': 'Midlothian', 'addressRegion': 'VA', 'postalCode': '23113'}}}
+    copy = dict(race, additionalType='Product', url=url, description='Join us for the New Year race.')
+    items = [race, dict(race, name='Kids run'), copy, dict(copy, startDate=now.isoformat(),
+             description='Another start time.'), dict(copy, url=url+'Other', description='Another race.')]
+    def read(items):
+        html = ''.join('<script type="application/ld+json">'+json.dumps(i)+'</script>' for i in items)
+        return {r['title']: r for r in calendars.race_events(html, '95', url, now)}
+    rows = read(items)
+    assert set(rows) == {'Kids run', 'New Year 5K'}
+    assert rows['Kids run']['description'] == ''
+    assert rows['New Year 5K']['collector_event_content_v1']['facts']['description'] == copy['description']
+    assert read(items+[dict(copy, description='Conflicting account.')])['New Year 5K']['description'] == ''
