@@ -304,15 +304,45 @@ def search_urls(query, hosts, *, api_key, deadline_at, clock=monotonic):
     return [r.get("url") for r in data["results"] if isinstance(r, dict) and allowed_url(r.get("url"), hosts)]
 
 
-def anthropic_extract(payload, *, api_key, model, deadline_at, clock=monotonic,
-                      provider="anthropic", system=SYSTEM, max_tokens=512):
-    if not api_key or not model:
-        raise ValueError("model_not_configured")
+def _messages_body(payload, *, model, system, max_tokens):
     serialized = json.dumps(payload)
     if (not isinstance(system, str) or type(max_tokens) is not int
             or not 1 <= max_tokens <= 512
             or len(system.encode()) + len(serialized.encode()) > MAX_MODEL_INPUT_BYTES):
         raise ValueError("model_input_bound")
+    return {"model": model, "max_tokens": max_tokens, "system": system,
+            "messages": [{"role": "user", "content": serialized}]}
+
+
+def _messages_text(data):
+    if not isinstance(data, dict) or data.get("stop_reason") != "end_turn":
+        raise ValueError("incomplete_response")
+    blocks = data.get("content")
+    if not isinstance(blocks, list) or len(blocks) != 1 or not isinstance(blocks[0], dict) or blocks[0].get("type") != "text" or not isinstance(blocks[0].get("text"), str):
+        raise ValueError("response_contract")
+    return blocks[0]["text"]
+
+
+def gateway_messages(payload, *, api_key, model, system, max_tokens,
+                     deadline_at, clock=monotonic):
+    """Bounded Messages transport; callers own exact model and task admission."""
+    if (not api_key or not isinstance(model, str) or "/" not in model
+            or len(model) > 100):
+        raise ValueError("model_not_configured")
+    body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
+    body["thinking"] = {"type": "disabled"}
+    data = bounded_json("https://ai-gateway.vercel.sh/v1/messages",
+                        {"anthropic-version": "2023-06-01",
+                         "Authorization": "Bearer " + api_key}, body,
+                        deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
+    return _messages_text(data)
+
+
+def anthropic_extract(payload, *, api_key, model, deadline_at, clock=monotonic,
+                      provider="anthropic", system=SYSTEM, max_tokens=512):
+    if not api_key or not model:
+        raise ValueError("model_not_configured")
+    body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
     headers = {"anthropic-version": "2023-06-01"}
     if provider == "vercel_gateway" and model.startswith("anthropic/"):
         endpoint = "https://ai-gateway.vercel.sh/v1/messages"
@@ -322,18 +352,11 @@ def anthropic_extract(payload, *, api_key, model, deadline_at, clock=monotonic,
         headers["x-api-key"] = api_key
     else:
         raise ValueError("model_provider_mismatch")
-    body = {"model": model, "max_tokens": max_tokens, "system": system,
-            "messages": [{"role": "user", "content": serialized}]}
     if provider == "vercel_gateway":
         body["thinking"] = {"type": "disabled"}
     data = bounded_json(endpoint, headers, body,
                         deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
-    if not isinstance(data, dict) or data.get("stop_reason") != "end_turn":
-        raise ValueError("incomplete_response")
-    blocks = data.get("content")
-    if not isinstance(blocks, list) or len(blocks) != 1 or not isinstance(blocks[0], dict) or blocks[0].get("type") != "text" or not isinstance(blocks[0].get("text"), str):
-        raise ValueError("response_contract")
-    return blocks[0]["text"]
+    return _messages_text(data)
 
 
 def configured(env=None, *, oidc_token=None):

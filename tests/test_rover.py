@@ -130,15 +130,14 @@ def test_rover_excludes_single_event_exports_and_scope_loss():
 
 
 def test_rover_gateway_requires_explicit_enable_and_request_identity():
-    from roomquest.rover import configured
-    env = {"VENUE_RESEARCH_MODEL_PROVIDER": "vercel_gateway",
-           "VENUE_RESEARCH_MODEL": "anthropic/fixture"}
+    from roomquest.rover import APPROVED_MODEL, configured
+    env = {"ROVER_CALENDAR_MODEL": APPROVED_MODEL}
     assert configured(env, oidc_token="fixture") is None
     env["ROVER_CALENDAR_ENABLED"] = "true"
     assert configured(env, oidc_token="") is None
     assert configured(env, oidc_token="fixture") == {
-        "model": "anthropic/fixture", "model_key": "fixture"}
-    env["VENUE_RESEARCH_MODEL_PROVIDER"] = "anthropic"
+        "model": APPROVED_MODEL, "model_key": "fixture"}
+    env["ROVER_CALENDAR_MODEL"] = "anthropic/claude-haiku-5.5"
     assert configured(env, oidc_token="fixture") is None
 
 
