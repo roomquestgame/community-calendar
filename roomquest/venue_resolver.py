@@ -333,7 +333,8 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                                                    fetch=fetch_page, deadline=research_deadline, clock=clock)
                        if trigger_claims is not None else None)
             if outcome is not None:
-                stats[outcome] += 1
+                counter = "research_deferred" if outcome == "deferred" else outcome
+                stats[counter] = stats.get(counter, 0) + 1
                 continue
             official = (claim.get("research_scope") or {}).get("scope_version") == nyc_official_venue.VERSION
             if official:
@@ -355,14 +356,20 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                         stats["review"] += 1
                         print("venue_resolution_outcome", "directory_access_denied")
                         continue
-                    # No original event-page retry or proxy. An unavailable
-                    # directory may use separately published city evidence.
+                    # A failed directory fetch is not negative venue evidence.
+                    # Keep the existing retry state, without paid fallback.
                     print("venue_resolution_outcome", "directory_unavailable")
-                    answer = None
+                    database("fail", {**identity, "reason": "page_unavailable",
+                                      "detail": "directory_unavailable"})
+                    stats["errors"] += 1
+                    continue
                 except (ValueError, requests.RequestException, OSError) as exc:
                     log_resolution_failure(exc, "directory")
                     print("venue_resolution_outcome", "directory_unavailable")
-                    answer = None
+                    database("fail", {**identity, "reason": "page_unavailable",
+                                      "detail": "directory_unavailable"})
+                    stats["errors"] += 1
+                    continue
             else:
                 answer = resolver(claim, deadline=ordinary_deadline)
             if answer:

@@ -268,6 +268,130 @@ def test_resource_pressure_requeues_venue_instead_of_needs_review(monkeypatch):
     database.assert_called_once_with("research_retry", {**identity, "permit_id": RESERVATION, "detail": "resource_busy"})
 
 
+@pytest.mark.parametrize("reason", sorted(resources.REASONS))
+def test_ticket_worker_returns_200_and_finishes_on_resource_pressure(reason, monkeypatch):
+    """Exercise the real HTTP route, ticket runner, batch, and research handler."""
+    from types import SimpleNamespace
+    from api import geocode
+    from roomquest import venue_resolver
+    ticket = "57f7ca57-46a6-4ada-93e2-87c757924c02"
+    completion = "8fcfd992-3f7d-47aa-a5b1-a0a54ed4114f"
+    scope = {"permit_id": RESERVATION, "venue": "Wave Hill", "locality": "Bronx",
+             "region": "NY", "country": "US", "hosts": ["www.nyc.gov"]}
+    identity = {"venue_key": "fixture", "lease_id": "lease"}
+    claim = {**identity, "venue_name": "Wave Hill", "research_permit": scope}
+    for key, value in {"FORWARD_GEOCODER_ENABLED": "true", "VERCEL_ENV": "production",
+                       "VENUE_RESEARCH_ENABLED": "true", "VENUE_RESEARCH_MODEL_PROVIDER": "vercel_gateway",
+                       "VENUE_RESEARCH_MODEL": MODEL, "VENUE_RESEARCH_TAVILY_API_KEY": "fixture-search"}.items():
+        monkeypatch.setenv(key, value)
+    calls = []
+    def database(action, payload):
+        calls.append((action, payload))
+        if action == "trigger_claim":
+            return {"claims": [claim], "completion_id": completion}
+        if action == "research_retry":
+            return {"deferred": True}
+        if action == "trigger_finish":
+            return {"recorded": True}
+        raise AssertionError("resource pressure must not fail or submit venue evidence")
+    monkeypatch.setattr(venue_resolver, "rpc", database)
+    admission = Mock(side_effect=resources.ResourceDeferred(reason))
+    monkeypatch.setattr(resources, "search_reservation", admission)
+    provider = Mock()
+    fetch = Mock()
+    monkeypatch.setattr(venue_research, "bounded_json", provider)
+    monkeypatch.setattr(venue_resolver, "fetch_page", fetch)
+    raw = json.dumps({"ticket": ticket}).encode()
+    request = SimpleNamespace(headers={"Content-Length": str(len(raw)),
+                                       "x-vercel-oidc-token": "fixture-request-token"},
+                              rfile=io.BytesIO(raw), reply=Mock())
+    geocode.handler.invoke_venue_research(request)
+    request.reply.assert_called_once_with(200, {"claimed": 1, "resolved": 0,
+        "review": 0, "errors": 0, "research_deferred": 1})
+    assert calls == [
+        ("trigger_claim", {"ticket": ticket, "research_model": MODEL}),
+        ("research_retry", {**identity, "permit_id": RESERVATION, "detail": reason}),
+        ("trigger_finish", {"ticket": ticket, "completion_id": completion}),
+    ]
+    admission.assert_called_once()
+    provider.assert_not_called()
+    fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [
+    resources.requests.ConnectionError("secret transport detail"),
+    OSError("secret socket detail"), ValueError("secret invalid response"),
+])
+def test_directory_failure_is_transient_without_paid_fallback(error, monkeypatch):
+    from roomquest import venue_resolver, nyc_official_venue
+    from roomquest.preview_worker import PreviewError
+    # Include the real transport's fixed PreviewError as well as the fallback
+    # exception classes; none are evidence that a venue address is absent.
+    for failure in (error, PreviewError("source_network_error")):
+        monkeypatch.setenv("FORWARD_GEOCODER_ENABLED", "true")
+        monkeypatch.setenv("VERCEL_ENV", "production")
+        monkeypatch.setattr(venue_research, "configured", lambda **_: {"model": MODEL})
+        monkeypatch.setattr(nyc_official_venue, "resolve_official", Mock(side_effect=failure))
+        defer = Mock(side_effect=AssertionError("directory failure must not initiate paid research"))
+        monkeypatch.setattr(venue_research, "defer_miss", defer)
+        database = Mock(return_value={"recorded": True})
+        identity = {"venue_key": "fixture", "lease_id": "lease"}
+        claim = {**identity, "venue_name": "Venue", "research_eligible": True,
+                 "research_scope": {"scope_version": nyc_official_venue.VERSION}}
+        result = venue_resolver.run_batch(database=database, clock=lambda: 0,
+                                          deadline_seconds=28, trigger_claims=[claim])
+        assert result == {"claimed": 1, "resolved": 0, "review": 0, "errors": 1}
+        database.assert_called_once_with("fail", {**identity, "reason": "page_unavailable",
+                                                  "detail": "directory_unavailable"})
+        defer.assert_not_called()
+
+
+@pytest.mark.parametrize("endpoint,stage,status,body,expected", [
+    ("https://api.tavily.com/usage", "tavily_usage", 429, b"SECRET", "http_error"),
+    ("https://ai-gateway.vercel.sh/v1/credits", "gateway_credits", 401, b"SECRET", "http_error"),
+    ("https://ai-gateway.vercel.sh/v1/models", "gateway_catalog", 200, b"SECRET not JSON", "invalid_json"),
+    ("https://api.tavily.com/usage", "tavily_usage", 200, b"[]", "invalid_schema"),
+])
+def test_preflight_diagnostics_expose_only_endpoint_kind_code_and_status(endpoint, stage, status, body,
+                                                                        expected, monkeypatch, capsys):
+    class Response:
+        status_code = status
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def iter_content(self, size): yield body
+    monkeypatch.setattr(resources.requests, "get", Mock(return_value=Response()))
+    with pytest.raises(resources.ResourceDeferred):
+        resources.read_json(endpoint, api_key="SECRET credential")
+    output = capsys.readouterr().out
+    assert output == "feedzilla_resource_diagnostic " + json.dumps({
+        "stage": stage, "code": expected, "http_status": status if expected == "http_error" else 0,
+    }, sort_keys=True, separators=(",", ":")) + "\n"
+    assert "SECRET" not in output and "https://" not in output
+
+
+@pytest.mark.parametrize("error,expected", [
+    (resources.requests.Timeout("SECRET URL credential"), "timeout"),
+    (resources.requests.ConnectionError("SECRET URL credential"), "network_error"),
+])
+def test_preflight_network_diagnostics_never_log_exception_text(error, expected, monkeypatch, capsys):
+    monkeypatch.setattr(resources.requests, "get", Mock(side_effect=error))
+    with pytest.raises(resources.ResourceDeferred):
+        resources.read_json("https://api.tavily.com/usage", api_key="SECRET")
+    output = capsys.readouterr().out
+    assert json.loads(output.split(" ", 1)[1]) == {"stage": "tavily_usage", "code": expected, "http_status": 0}
+    assert "SECRET" not in output
+
+
+def test_preflight_rpc_diagnostic_is_distinct_from_provider_http_failure(capsys):
+    database = Mock(side_effect=OSError("SECRET credentials"))
+    with pytest.raises(resources.ResourceDeferred):
+        resources.reserve("tavily", "venue_address", "search_basic", 1,
+                          resources.tavily_observation(account()), database=database)
+    output = capsys.readouterr().out
+    assert json.loads(output.split(" ", 1)[1]) == {"stage": "tavily_reserve", "code": "rpc_error", "http_status": 0}
+    assert "SECRET" not in output
+
+
 def test_rover_resource_pressure_is_retryable_and_permit_not_reissued(monkeypatch):
     complete = Mock(side_effect=resources.ResourceDeferred("resource_busy"))
     admit = Mock(return_value={"permit_id": RESERVATION})
