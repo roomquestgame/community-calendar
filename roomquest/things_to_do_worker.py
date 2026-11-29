@@ -172,7 +172,8 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
         if retained.get('status') == 'ready':
             from roomquest.things_to_do_content import extract_retained
             metadata = retained['metadata']
-            activities = extract_retained(metadata, claim['page_url'], claim['source_key'])
+            activities = extract_retained(metadata, claim['page_url'], claim['source_key'],
+                                          context=claim['scope'])
             if clock() >= deadline:
                 return _finish(database, claim, 'paused', error_code='collection_deadline')
             return _finish(database, claim, 'success' if activities else 'held',

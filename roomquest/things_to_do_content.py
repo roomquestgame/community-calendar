@@ -20,7 +20,14 @@ def plain(value):
     return value.replace('**', '').replace('\u00a0', ' ')
 
 
-def extract_retained(metadata, url, source_key):
+def extract_retained(metadata, url, source_key, context=None):
+    if context is not None and context.get('source_key') == source_key:
+        from roomquest import things_to_do_fairfax as fairfax
+        if fairfax.applies(url, context):
+            # Reviewed layout first; otherwise the generic rules below still apply.
+            records = fairfax.extract_retained(metadata, url, context)
+            if records:
+                return records
     if metadata.get('raw_content_truncated') is True:
         return []  # Partial pages can hide a second facility or conflicting address.
     raw = metadata.get('raw_content')

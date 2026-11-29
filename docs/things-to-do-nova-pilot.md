@@ -176,3 +176,35 @@ receipt. One exact robots redirect is reviewed:
 `https://www.southhillva.org/robots.txt` → `https://www.southhillva.gov/robots.txt`
 (301 GET; both hosts are in the reviewed inventory; the destination currently
 returns 404, meaning no rules). Every other robots redirect stays blocked.
+
+## 2026-11-29 reviewed Fairfax County parks reader
+
+Owner-approved (Ben): `roomquest/things_to_do_fairfax.py` reads Fairfax County
+Park Authority facility pages for the general (`web:`) parser. It applies only to
+`https://www.fairfaxcounty.gov/parks/` URLs whose verified scope is
+`Fairfax County, VA`; every other source keeps the generic rules.
+
+- Identity: the single page hero `<h1>` (live HTML) or the first `#` heading
+  (retained Tavily markdown). Department pages (`page-node-type-page`) and the
+  `Park Authority` hero never produce a record.
+- Location: only the facility's own Location block (`article.location`, or the
+  retained `### [<Name> Location](/parks/...-location)` section), whose name
+  must equal the facility or the park that contains it. The page-wide contact
+  card and headquarters address are never used.
+- Checks: `VA` or `Virginia`, a reviewed Fairfax County postal locality
+  (Springfield, Annandale, McLean, Fairfax Station and others) and a Northern
+  Virginia ZIP. The publisher address is the location claim; the target
+  locality is only a check.
+- Links: only the page's content column; Location nodes, assets, dated event
+  pages and rules/hours/contact pages are skipped. The database still validates
+  each link against the source scope and caps a seed page at 8 detail pages.
+- Retained content: the worker now passes the claim scope to
+  `extract_retained`. The reviewed reader runs first and the generic retained
+  rules remain the fallback.
+
+Observed 2026-11-29 on the live layout: Hidden Pond Nature Center (8511 Greeley
+Blvd., Springfield, VA 22152), Hidden Oaks Nature Center (retained) and
+Clemyjontri Park (McLean) each yield one record; the visitor-center sub-pages
+and the `/parks/dogs` department page yield none. City of Fairfax pages
+(`www.fairfaxva.gov`) are not covered: that host refuses robots.txt with HTTP
+403, so its three leads end `robots_denied` / `access_http_403`.
