@@ -40,3 +40,14 @@ schedule. Restoring the previous entry is a configuration change requiring a new
 production deployment; do not enable it automatically while policy is inactive.
 
 Reference: [Vercel cron maintenance](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs).
+
+## 2026-11-29 resumption for the evergreen-v2 window
+
+Ben approved the worker wake-up timer and the 72-hour evergreen-v2 run on
+2026-11-29. The `/api/things-to-do-pilot` entry with schedule `*/5 * * * *` is
+restored exactly as removed by #443. The v2 window itself is opened by a
+committed RoomQuestGame migration; the timer only wakes the worker, and claims
+return `disabled`/`expired` outside an enabled, unexpired policy.
+
+After the window's `ends_at`, remove this entry again (same single-entry change
+as #443) unless Ben decides on a different recovery schedule.
