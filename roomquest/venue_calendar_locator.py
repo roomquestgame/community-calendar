@@ -155,6 +155,12 @@ class CalendarSignals(HTMLParser):
 
     def is_dated_listing(self, html):
         text = html[:MAX_SOURCE_BYTES]
+        # A publisher's event-search cards can use root-level permalinks and
+        # a declared Show All append contract rather than /event/ URLs. Reuse
+        # that exact collection proof; adding a phrase alone is insufficient.
+        from roomquest.registered_event_search import supports_listing
+        if supports_listing(self.base, text):
+            return True
         # Structured multi-event listing or distinct published dated links.
         structured = len(re.findall(r'"@type"\s*:\s*"Event"', text, re.I))
         years = len(set(DATE.findall(text)))

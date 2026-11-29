@@ -290,6 +290,9 @@ def supports_listing(url, body):
     from roomquest import forestry_england
     if forestry_england.owns_url(url):
         return forestry_england.supports_listing(url, body)
+    from roomquest import registered_event_search
+    if registered_event_search.supports_listing(url, body):
+        return True
     try:
         if _public_url(url, url) != url:
             return False
@@ -985,6 +988,11 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     # do not expose a uniquely labelled Contact/Visit link. Binding still uses
     # the same strict single-address and exact venue-identity checks below.
     publisher_listing_payload = payload
+    from roomquest import registered_event_search
+    if registered_event_search.supports_listing(url, payload):
+        return (yield from registered_event_search.stream(
+            source, url, payload, deadline_at=deadline_at,
+            detail_limit=detail_limit, total_limit=total_limit))
     # A custom Wix CMS list is often only the first "Load more" prefix.  The
     # specialist traversal requires the publisher's complete dynamic sitemap
     # and typed collection records, while remaining inside this same durable

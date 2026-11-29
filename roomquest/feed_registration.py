@@ -664,11 +664,22 @@ def register(ticket):
                         'html_adapter_needed', 'no_reusable_calendar',
                         'collection_scope_unverified',
                     }):
-                continuation = (lambda target, listing: _checkpoint_registration(
-                    candidate, ticket, pacing, deadline, listing=listing)
-                    ) if durable and url == candidate['url'] else None
-                verified_html = verify_html_calendar(url, body, deadline,
-                                                     continuation=continuation)
+                from roomquest import registered_event_search
+                if (durable and url != candidate['url']
+                        and scoped_endpoint(candidate['url'], url)
+                        and registered_event_search.supports_listing(url, body)):
+                    # The original homepage receipt cannot own a different
+                    # calendar's fetch checkpoint. Hand the evidenced endpoint
+                    # to the existing child receipt; its ordinary claim still
+                    # verifies every page/detail before creating any source.
+                    verified_html = {'p_outcome': 'discovered', 'p_endpoint': url,
+                                     'p_type': 'html'}
+                else:
+                    continuation = (lambda target, listing: _checkpoint_registration(
+                        candidate, ticket, pacing, deadline, listing=listing)
+                        ) if durable and url == candidate['url'] else None
+                    verified_html = verify_html_calendar(url, body, deadline,
+                                                         continuation=continuation)
                 if verified_html:
                     result = verified_html
                     if url != candidate['url'] and result['p_outcome'] == 'verified':

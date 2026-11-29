@@ -1,5 +1,41 @@
 # Rover calendar discovery — EVE-185
 
+## November 29 event-search collection recovery
+
+The saved Harris Center lead exposed a shared HTML gap after Rover correctly
+selected `/events`: root-level event links and a publisher-declared Show All
+append response were not recognized as a complete collection. The new shared
+event-search contract verifies the form, continuation script, exact inventory,
+detail identities and visible/structured performance clocks. It retains normal
+native content, local-clock fingerprints and address resolution. A hosted
+calendar statement, agreeing named venue/address and detail backlink are all
+required before using a venue default; explicit conflicting location evidence
+remains held. Cancelled/postponed performances and proven season bundles are
+excluded. The publisher's explicit empty-result state supports later refreshes.
+
+The original homepage registration hands the evidenced calendar to its normal
+child receipt. Only that child's complete durable capture may verify a source;
+neither the homepage nor a partial capture approves or publishes anything.
+Existing synchronous request limits, URL/robots checks, pacing and admission
+controls remain in force.
+
+On November 29, all 57 advertised detail pages were captured with the listing
+and its one continuation (59 responses). Independent replay through the real
+checkpoint codec completed in eight slices (seven of eight requests, then
+three), returning 48 individual occurrences from 24 detail pages within the
+existing collection window. All five aggregate/season pages were excluded.
+The checkpoint envelope was 189,210 bytes and the captured HTML totaled
+1,763,850 bytes. The first seven slices returned no events; terminal replay
+made no requests and reproduced the complete records. Reduced synthetic
+fixtures, not publisher page copies, are committed. All 47 new tests and 203
+existing HTML/checkpoint compatibility tests passed across targeted runs.
+
+This is parser and checkpoint evidence, not a production ingestion receipt.
+Production acceptance must recheck original registration 831, follow its child
+to the actual source, and count staged and attributed public events separately.
+The original FindLocal/Rover expiry and spent model permit are not reset, and
+no additional model request is needed for this deterministic repair.
+
 ## November 28 shared resource accounting
 
 Rover now uses the same **$5 monthly AI Gateway team allowance** as venue
