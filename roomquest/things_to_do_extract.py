@@ -6,6 +6,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from roomquest import things_to_do_fairfax as fairfax
 from roomquest.things_to_do_search import canonical_url
 
 TYPES = {"Park", "Playground", "Museum", "TouristAttraction", "PublicSwimmingPool"}
@@ -43,6 +44,8 @@ def _nodes(value, depth=0):
 
 
 def parse_page(raw, url, context):
+    if in_scope(url, context) and fairfax.applies(url, context):
+        return fairfax.parse_page(raw, url, context)  # reviewed publisher layout
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
     soup = BeautifulSoup(raw, "html.parser")
@@ -119,6 +122,8 @@ def parse_page(raw, url, context):
 
 
 def discover_links(raw, url, context):
+    if in_scope(url, context) and fairfax.applies(url, context):
+        return fairfax.discover_links(raw, url, context)
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
     soup = BeautifulSoup(raw, "html.parser")
