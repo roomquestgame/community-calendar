@@ -24,8 +24,9 @@ and its one continuation (59 responses). Independent replay through the real
 checkpoint codec completed in eight slices (seven of eight requests, then
 three), returning 48 individual occurrences from 24 detail pages within the
 existing collection window. All five aggregate/season pages were excluded.
-The checkpoint envelope was 189,210 bytes and the captured HTML totaled
-1,763,850 bytes. The first seven slices returned no events; terminal replay
+The checkpoint envelope was 207,326 bytes and the captured HTML totaled
+1,795,857 bytes, preserving exact decoded response bytes and line endings.
+The first seven slices returned no events; terminal replay
 made no requests and reproduced the complete records. Reduced synthetic
 fixtures, not publisher page copies, are committed. All 47 new tests and 203
 existing HTML/checkpoint compatibility tests passed across targeted runs.

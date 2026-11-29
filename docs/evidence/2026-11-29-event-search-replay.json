@@ -1,5 +1,5 @@
 {
-  "review": "Independent read-only replay of captured publisher responses through frozen shared durable HTML collector. No production access or mutation. Fetch callback reads local captured bodies only.",
+  "review": "Independent read-only replay of exact UTF-8 decoded captured publisher responses (CRLF preserved) through frozen shared durable HTML collector. No production access or mutation. Fetch callback reads local captured bytes only.",
   "git_base": "dd4cba4a70ea83ca5dfb986a0c17135d8e4f402c",
   "code_sha256": {
     "roomquest/registered_event_search.py": "78c950856d59f39ff7cf92adb90406b27fd937b9b58344616ad07adbb1a662c6",
@@ -29,11 +29,11 @@
       "fls-2026-27",
       "edmt-season-tickets"
     ],
-    "raw_replay_body_bytes": 1763850,
-    "largest_replay_body_bytes": 51933,
-    "expanded_checkpoint_bytes": 1871963,
-    "compressed_checkpoint_bytes": 141582,
-    "checkpoint_envelope_json_bytes": 189210,
+    "raw_replay_body_bytes": 1795857,
+    "largest_replay_body_bytes": 52913,
+    "expanded_checkpoint_bytes": 1935977,
+    "compressed_checkpoint_bytes": 155169,
+    "checkpoint_envelope_json_bytes": 207326,
     "terminal_phase": "stage",
     "terminal_replay_requests": 0,
     "terminal_replay_identical": true,
@@ -45,7 +45,9 @@
       "max_single_html_bytes": 3000000,
       "max_tasks": 500,
       "max_chunk_requests": 8
-    }
+    },
+    "exact_capture_replay_hashes_match": true,
+    "normalized_records_unchanged_from_line_normalized_replay": true
   },
   "slices": [
     {
@@ -110,414 +112,414 @@
       "url": "https://www.harriscenter.net/events",
       "capture_file_bytes": 52913,
       "capture_file_sha256": "c68559e62102e24e0f0a377975200ed8a450b1e4d08136eb93dc253e0f43d3da",
-      "replay_body_bytes": 51933,
-      "replay_body_sha256": "c57c7b39c9f5372768e639e616141a690d46520b9563fb3c0bad814b1be3afe7"
+      "replay_body_bytes": 52913,
+      "replay_body_sha256": "c68559e62102e24e0f0a377975200ed8a450b1e4d08136eb93dc253e0f43d3da"
     },
     {
       "url": "https://www.harriscenter.net/events?pageSize=12&page=2&showAll=1&range=all",
       "capture_file_bytes": 45108,
       "capture_file_sha256": "3a414b88adef088929c2a52e29e21ef1f1b315995d256f8211da1f93e648cd0f",
-      "replay_body_bytes": 44285,
-      "replay_body_sha256": "9040e8c76574c5a2cc1220c2b0affb74152b7f5ae08d1cc1ce089bd6e9aa2831"
+      "replay_body_bytes": 45108,
+      "replay_body_sha256": "3a414b88adef088929c2a52e29e21ef1f1b315995d256f8211da1f93e648cd0f"
     },
     {
       "url": "https://www.harriscenter.net/tower-of-power",
       "capture_file_bytes": 29805,
       "capture_file_sha256": "1c40baa2a8754facbf96043d0490ea10660c3214af1a646d3c5f10c877ecbb80",
-      "replay_body_bytes": 29277,
-      "replay_body_sha256": "79ffd4e40bb693e3489c5dd3b2c085ad47796a6e69c2648e999017b8b816fff7"
+      "replay_body_bytes": 29805,
+      "replay_body_sha256": "1c40baa2a8754facbf96043d0490ea10660c3214af1a646d3c5f10c877ecbb80"
     },
     {
       "url": "https://www.harriscenter.net/a-night-before-christmas",
       "capture_file_bytes": 27517,
       "capture_file_sha256": "11eb6fd17c44e923d14b0932cf82d7cd115a84b12e31f76c752c8c026cd46b43",
-      "replay_body_bytes": 27004,
-      "replay_body_sha256": "9743bbbb054f63967407a446a9ae9806c3f1435d6d6f17d8dc5adee264e26641"
+      "replay_body_bytes": 27517,
+      "replay_body_sha256": "11eb6fd17c44e923d14b0932cf82d7cd115a84b12e31f76c752c8c026cd46b43"
     },
     {
       "url": "https://www.harriscenter.net/jane-austen-emma",
       "capture_file_bytes": 28988,
       "capture_file_sha256": "9a765a83716fe976f8e5727867616d4510e043b2572ec71184e24c2f05130295",
-      "replay_body_bytes": 28463,
-      "replay_body_sha256": "46e8eec3e7bcae956cbe095d8674a024769bcc5a267e48e35cd1b44581afd994"
+      "replay_body_bytes": 28988,
+      "replay_body_sha256": "9a765a83716fe976f8e5727867616d4510e043b2572ec71184e24c2f05130295"
     },
     {
       "url": "https://www.harriscenter.net/pride-and-prejudice",
       "capture_file_bytes": 28818,
       "capture_file_sha256": "aa6b5483eba33d8a17a43714556e7c31d9bdb8168c5504e70cf7c28f5df8c7be",
-      "replay_body_bytes": 28293,
-      "replay_body_sha256": "fb9563c8ab3adaede81eeac497e0250d59fb64103c3b26ce982e1bfcf57a00d2"
+      "replay_body_bytes": 28818,
+      "replay_body_sha256": "aa6b5483eba33d8a17a43714556e7c31d9bdb8168c5504e70cf7c28f5df8c7be"
     },
     {
       "url": "https://www.harriscenter.net/the-carpenters-songbook",
       "capture_file_bytes": 28512,
       "capture_file_sha256": "6a645dd61c568b15b082bce38543cee592d313ad20fb547850cefc2a55b6e90f",
-      "replay_body_bytes": 27996,
-      "replay_body_sha256": "9fb4053674196cdc7d2b3eaeacdbe926db92f3adf50c18bc36421314d7e4cbe2"
+      "replay_body_bytes": 28512,
+      "replay_body_sha256": "6a645dd61c568b15b082bce38543cee592d313ad20fb547850cefc2a55b6e90f"
     },
     {
       "url": "https://www.harriscenter.net/pops-2026-2027",
       "capture_file_bytes": 33634,
       "capture_file_sha256": "089a63088a43e7bf4acec6e2d15a6d94cf95485ffc1af6030fedb3d5d23404bb",
-      "replay_body_bytes": 33061,
-      "replay_body_sha256": "50afcc97dbc136f819e991663dacc0aee01418877530baf2aed4076a81aaa081"
+      "replay_body_bytes": 33634,
+      "replay_body_sha256": "089a63088a43e7bf4acec6e2d15a6d94cf95485ffc1af6030fedb3d5d23404bb"
     },
     {
       "url": "https://www.harriscenter.net/toyland",
       "capture_file_bytes": 28610,
       "capture_file_sha256": "514a91552f9605995195952d18bc6d1c3260cc44dcf9553b4b333f41e8972d5e",
-      "replay_body_bytes": 28084,
-      "replay_body_sha256": "ae2f01a25171ef822a80ea0214ee9a49df4e6dc7955c7f5de04b31306df6e35e"
+      "replay_body_bytes": 28610,
+      "replay_body_sha256": "514a91552f9605995195952d18bc6d1c3260cc44dcf9553b4b333f41e8972d5e"
     },
     {
       "url": "https://www.harriscenter.net/christmas-nostalgia",
       "capture_file_bytes": 30038,
       "capture_file_sha256": "f562a3f97a6887c19a829487fc4dd4dbffb882e99f27e21f9576d1b9f22094bf",
-      "replay_body_bytes": 29515,
-      "replay_body_sha256": "ad2f0badbb52d3ecd69ccadc38302a3668301475ff39fdace489f8eb92d1a18a"
+      "replay_body_bytes": 30038,
+      "replay_body_sha256": "f562a3f97a6887c19a829487fc4dd4dbffb882e99f27e21f9576d1b9f22094bf"
     },
     {
       "url": "https://www.harriscenter.net/united-states-air-force-band",
       "capture_file_bytes": 27991,
       "capture_file_sha256": "996fd8e845843915caf83c9b3b4cfae01a38cc0192e980481fec585d16542840",
-      "replay_body_bytes": 27476,
-      "replay_body_sha256": "0ab4bca807000e005dc47c2bcf74914e57fa20d042c8ef9ffde1d7f7a07322e6"
+      "replay_body_bytes": 27991,
+      "replay_body_sha256": "996fd8e845843915caf83c9b3b4cfae01a38cc0192e980481fec585d16542840"
     },
     {
       "url": "https://www.harriscenter.net/cirque-musica",
       "capture_file_bytes": 28935,
       "capture_file_sha256": "0d1a00b4cd40c840f59ac244ce77df924bc0082928952470dde8d9d5512eefb6",
-      "replay_body_bytes": 28411,
-      "replay_body_sha256": "3466ed09577a9c5827938aaf2603bb81b6a95c5d0c3f65cf0f1bf2390d49688a"
+      "replay_body_bytes": 28935,
+      "replay_body_sha256": "0d1a00b4cd40c840f59ac244ce77df924bc0082928952470dde8d9d5512eefb6"
     },
     {
       "url": "https://www.harriscenter.net/flc-winter-jazz-concert",
       "capture_file_bytes": 27656,
       "capture_file_sha256": "c8bf624086080b5d33527e30e80ea91cd83fe42e3d5c178523aa45730db6426c",
-      "replay_body_bytes": 27140,
-      "replay_body_sha256": "aadd2aadfe4b88e3acb843e10d289b878ed8c16bd7b1faa0928afd46bead380e"
+      "replay_body_bytes": 27656,
+      "replay_body_sha256": "c8bf624086080b5d33527e30e80ea91cd83fe42e3d5c178523aa45730db6426c"
     },
     {
       "url": "https://www.harriscenter.net/flc-voice-recital-x121715",
       "capture_file_bytes": 27653,
       "capture_file_sha256": "033e7f9b03ea48f52153b3ceab6c0fb37d77f27443d83c72ca0c6d1f96502a5a",
-      "replay_body_bytes": 27138,
-      "replay_body_sha256": "97a5f0cc1cf53d38a0a0cb28861dd604704a8c756ead498e8d79af11d9077c32"
+      "replay_body_bytes": 27653,
+      "replay_body_sha256": "033e7f9b03ea48f52153b3ceab6c0fb37d77f27443d83c72ca0c6d1f96502a5a"
     },
     {
       "url": "https://www.harriscenter.net/andy-grammer",
       "capture_file_bytes": 30851,
       "capture_file_sha256": "468aa908e7c9d86a9993c9489691c7b55d5fa8850dacdd2bc5ed4718a2f17c1b",
-      "replay_body_bytes": 30334,
-      "replay_body_sha256": "afd89d5e354b6264fae4ceaba33330f95f3aee87f1bb5266cc2101d6fa2af5b9"
+      "replay_body_bytes": 30851,
+      "replay_body_sha256": "468aa908e7c9d86a9993c9489691c7b55d5fa8850dacdd2bc5ed4718a2f17c1b"
     },
     {
       "url": "https://www.harriscenter.net/fls-2026-27",
       "capture_file_bytes": 34854,
       "capture_file_sha256": "bc309bb27d2df0540c3c2beb9cb14e97214e67fda3b71959a811fc35a798e5d0",
-      "replay_body_bytes": 34272,
-      "replay_body_sha256": "831594b84c719c87c17d8d36e2a5c1eb5d89ff3c049516456737c366c6998a68"
+      "replay_body_bytes": 34854,
+      "replay_body_sha256": "bc309bb27d2df0540c3c2beb9cb14e97214e67fda3b71959a811fc35a798e5d0"
     },
     {
       "url": "https://www.harriscenter.net/fls-sounds-of-the-season",
       "capture_file_bytes": 29165,
       "capture_file_sha256": "02c36b8f89eee6d1d9664bc3f096a2ce3c489035b1e2236eeaa4b440af693539",
-      "replay_body_bytes": 28639,
-      "replay_body_sha256": "10a2750092ae2d112ce7bfcdba27bfce2b6f41d7364eb93f29a73e467cc6281c"
+      "replay_body_bytes": 29165,
+      "replay_body_sha256": "02c36b8f89eee6d1d9664bc3f096a2ce3c489035b1e2236eeaa4b440af693539"
     },
     {
       "url": "https://www.harriscenter.net/sora-music-society",
       "capture_file_bytes": 27493,
       "capture_file_sha256": "05b932d9b0bfb24fbd4e478c73f48c9fddfad79a4ec6ce7ef8ed4d441502f403",
-      "replay_body_bytes": 26980,
-      "replay_body_sha256": "48afa999497b843996aab1fb38e32966bd5490e86d78257d94fdcc752d816d21"
+      "replay_body_bytes": 27493,
+      "replay_body_sha256": "05b932d9b0bfb24fbd4e478c73f48c9fddfad79a4ec6ce7ef8ed4d441502f403"
     },
     {
       "url": "https://www.harriscenter.net/garrison-keillor",
       "capture_file_bytes": 28068,
       "capture_file_sha256": "181c5b9d7af0eaa7acfebb4dd9a0abd164a63974e36c5e2875b89cc7f6ff69a4",
-      "replay_body_bytes": 27553,
-      "replay_body_sha256": "dbe83e376c32df9c66c2cebb2e820d01b670119e2e3ce8baa02c6e600254a43d"
+      "replay_body_bytes": 28068,
+      "replay_body_sha256": "181c5b9d7af0eaa7acfebb4dd9a0abd164a63974e36c5e2875b89cc7f6ff69a4"
     },
     {
       "url": "https://www.harriscenter.net/nutcracker",
       "capture_file_bytes": 32896,
       "capture_file_sha256": "c657f9649b65d328a3deec1b14a31b03b4e2dd091e81f252e095e8ee2aae647f",
-      "replay_body_bytes": 32337,
-      "replay_body_sha256": "79e205f5b58e20d235804c121d0dfedeef9e202f6d5404fd2d9efc5a01b8a87d"
+      "replay_body_bytes": 32896,
+      "replay_body_sha256": "c657f9649b65d328a3deec1b14a31b03b4e2dd091e81f252e095e8ee2aae647f"
     },
     {
       "url": "https://www.harriscenter.net/hv-holiday-celebration",
       "capture_file_bytes": 27945,
       "capture_file_sha256": "edb1a4b702bf42e174c5e4c0ff117ee5574a135d5c95896f231faafa59732f67",
-      "replay_body_bytes": 27432,
-      "replay_body_sha256": "26715920696ff399edebc88bef87222b93653dc17e1e1b43a7720cf2379511be"
+      "replay_body_bytes": 27945,
+      "replay_body_sha256": "edb1a4b702bf42e174c5e4c0ff117ee5574a135d5c95896f231faafa59732f67"
     },
     {
       "url": "https://www.harriscenter.net/a-master-singers-christmas",
       "capture_file_bytes": 27247,
       "capture_file_sha256": "bbce22a7eec400ffeada31b4b641fb42cbc04c346e8452b6417aa0bf8a2259a5",
-      "replay_body_bytes": 26736,
-      "replay_body_sha256": "ef70592233c70d1d09e9169e9b055f6d3156a58c5f90efb876d2f2ed9f00c90a"
+      "replay_body_bytes": 27247,
+      "replay_body_sha256": "bbce22a7eec400ffeada31b4b641fb42cbc04c346e8452b6417aa0bf8a2259a5"
     },
     {
       "url": "https://www.harriscenter.net/vita-rising-stars",
       "capture_file_bytes": 27440,
       "capture_file_sha256": "cadb9fe1d668868fac82723037e14292e83cee020efdad4e09b7a869b1766b64",
-      "replay_body_bytes": 26927,
-      "replay_body_sha256": "4727624248930f98123ab308be51e24dda59be197b6e61706574a20cb217b7ad"
+      "replay_body_bytes": 27440,
+      "replay_body_sha256": "cadb9fe1d668868fac82723037e14292e83cee020efdad4e09b7a869b1766b64"
     },
     {
       "url": "https://www.harriscenter.net/vita-2627",
       "capture_file_bytes": 29922,
       "capture_file_sha256": "8e2e5fbc35af6e96c7f8d3cca36ccd2a490d1f2f8030fba2b76e7a44244740a4",
-      "replay_body_bytes": 29385,
-      "replay_body_sha256": "b73fbeb8282e8c58d098370983f408807250bb5710e7fbf783cb316f7a2b0def"
+      "replay_body_bytes": 29922,
+      "replay_body_sha256": "8e2e5fbc35af6e96c7f8d3cca36ccd2a490d1f2f8030fba2b76e7a44244740a4"
     },
     {
       "url": "https://www.harriscenter.net/abra-cadabra",
       "capture_file_bytes": 30168,
       "capture_file_sha256": "e6d7f04ae31f4f74baaeacbc31863a99a1a9844c6b4e2b5cf029b16cacf53b43",
-      "replay_body_bytes": 29642,
-      "replay_body_sha256": "c54fc76084aa150e1e97e753b5ed9dbd7e04dc90b891e3835866804f8b79f2db"
+      "replay_body_bytes": 30168,
+      "replay_body_sha256": "e6d7f04ae31f4f74baaeacbc31863a99a1a9844c6b4e2b5cf029b16cacf53b43"
     },
     {
       "url": "https://www.harriscenter.net/fca-2627",
       "capture_file_bytes": 33431,
       "capture_file_sha256": "2253753a422eb53d16041d491bf0afd7db56b91bf579e840061500d34467e2e3",
-      "replay_body_bytes": 32882,
-      "replay_body_sha256": "899b022ec51f3028fc1d308b782bf143b10c716cfa3b19d7512c535231604a0c"
+      "replay_body_bytes": 33431,
+      "replay_body_sha256": "2253753a422eb53d16041d491bf0afd7db56b91bf579e840061500d34467e2e3"
     },
     {
       "url": "https://www.harriscenter.net/fca-lizzy-triggermen",
       "capture_file_bytes": 28511,
       "capture_file_sha256": "24155efda63e24f80bb3ae0906134e33a989d16b03a0756a7b89c2b00d77b9f1",
-      "replay_body_bytes": 27995,
-      "replay_body_sha256": "988cf17da37b28994f29f3cb12b8ef26574033a5ec928e7d7c806cb9cfa9d19b"
+      "replay_body_bytes": 28511,
+      "replay_body_sha256": "24155efda63e24f80bb3ae0906134e33a989d16b03a0756a7b89c2b00d77b9f1"
     },
     {
       "url": "https://www.harriscenter.net/beetlejuice",
       "capture_file_bytes": 35947,
       "capture_file_sha256": "ee7161935ae2c77ee3d2988ee0b1c4a709e9d225efafb07a516ff4dbfe1f9138",
-      "replay_body_bytes": 35360,
-      "replay_body_sha256": "dcf70a39206eaa97183d9eea545cdf0ecc144ffc8b5fd1b54602ddfd78ab4008"
+      "replay_body_bytes": 35947,
+      "replay_body_sha256": "ee7161935ae2c77ee3d2988ee0b1c4a709e9d225efafb07a516ff4dbfe1f9138"
     },
     {
       "url": "https://www.harriscenter.net/jersey-boys",
       "capture_file_bytes": 36474,
       "capture_file_sha256": "01d0cc0c9ee4a61296991bfe329de5078553dc9deae72103f9f9be50b924df46",
-      "replay_body_bytes": 35885,
-      "replay_body_sha256": "6b87e12a93975eac6d4bc65872c7baf9aaf552202bb7b134093b2b96bb76211d"
+      "replay_body_bytes": 36474,
+      "replay_body_sha256": "01d0cc0c9ee4a61296991bfe329de5078553dc9deae72103f9f9be50b924df46"
     },
     {
       "url": "https://www.harriscenter.net/jazz-at-lincoln-center",
       "capture_file_bytes": 28350,
       "capture_file_sha256": "f31227ca76cec10954ce1f07fdce5b0e8bf74db6f0be655513fe08f0fcd7d3ae",
-      "replay_body_bytes": 27833,
-      "replay_body_sha256": "3d3d770c6340dbfcd581ff023c76eacb0a8495006ef1ba8eeb31664d2cd6bda7"
+      "replay_body_bytes": 28350,
+      "replay_body_sha256": "f31227ca76cec10954ce1f07fdce5b0e8bf74db6f0be655513fe08f0fcd7d3ae"
     },
     {
       "url": "https://www.harriscenter.net/rob-schneider",
       "capture_file_bytes": 30133,
       "capture_file_sha256": "dab800a653d0f05c8db6532bc815c3e89c13eff105fa3f98b1d1a7e9e1d05a6c",
-      "replay_body_bytes": 29612,
-      "replay_body_sha256": "2eb853abf91abc12276d80101cd0f34d92e1d41f4fe1fd60cfc15cf10e92586e"
+      "replay_body_bytes": 30133,
+      "replay_body_sha256": "dab800a653d0f05c8db6532bc815c3e89c13eff105fa3f98b1d1a7e9e1d05a6c"
     },
     {
       "url": "https://www.harriscenter.net/forejour",
       "capture_file_bytes": 28152,
       "capture_file_sha256": "32733aefda8c0ba41067236013bbebb2b78d6c5ea5bb451be566a9a266e4e4f1",
-      "replay_body_bytes": 27632,
-      "replay_body_sha256": "e388a996d4593021af9a89e993537cad1b3ff5526aa55e9f3983e8f5693444e2"
+      "replay_body_bytes": 28152,
+      "replay_body_sha256": "32733aefda8c0ba41067236013bbebb2b78d6c5ea5bb451be566a9a266e4e4f1"
     },
     {
       "url": "https://www.harriscenter.net/fls-young-artists-recital",
       "capture_file_bytes": 27154,
       "capture_file_sha256": "77f543952a2b2e6e2ee389f37536980fec00a693bfe840a652d24f40b7c92104",
-      "replay_body_bytes": 26641,
-      "replay_body_sha256": "0ca59a2e99ce626509195d2a86bcf540aebe8b18fa0b8a1a1a0cadb442773b3c"
+      "replay_body_bytes": 27154,
+      "replay_body_sha256": "77f543952a2b2e6e2ee389f37536980fec00a693bfe840a652d24f40b7c92104"
     },
     {
       "url": "https://www.harriscenter.net/hyprov",
       "capture_file_bytes": 32300,
       "capture_file_sha256": "44dd92e958c02c83bb4f340befa0ded1ee51a46d2a1ab3f5f47f1130cb604c46",
-      "replay_body_bytes": 31769,
-      "replay_body_sha256": "b8bdd749ba421f916c6ceb910ba11103994e244d053fe66e17e4e0d44464a086"
+      "replay_body_bytes": 32300,
+      "replay_body_sha256": "44dd92e958c02c83bb4f340befa0ded1ee51a46d2a1ab3f5f47f1130cb604c46"
     },
     {
       "url": "https://www.harriscenter.net/the-sleeping-beauty",
       "capture_file_bytes": 28031,
       "capture_file_sha256": "10337883f575a455400192a36bffaf9da4135a42944de1e110486b8a29822a11",
-      "replay_body_bytes": 27515,
-      "replay_body_sha256": "3f373ad4d0cf40a3f0d26a219eb0ff75e71b5d8d24d5df06132f1f3c589e8d7c"
+      "replay_body_bytes": 28031,
+      "replay_body_sha256": "10337883f575a455400192a36bffaf9da4135a42944de1e110486b8a29822a11"
     },
     {
       "url": "https://www.harriscenter.net/stomp",
       "capture_file_bytes": 32365,
       "capture_file_sha256": "876199300619d6dc2b52a15930e5ce82e2c4ecff1d85d84508046d09355c8e7d",
-      "replay_body_bytes": 31806,
-      "replay_body_sha256": "1cb23c27716f9e476ac234b380ca448eef917a9da6dfa563958a1f8f78c6031c"
+      "replay_body_bytes": 32365,
+      "replay_body_sha256": "876199300619d6dc2b52a15930e5ce82e2c4ecff1d85d84508046d09355c8e7d"
     },
     {
       "url": "https://www.harriscenter.net/sinatra-live",
       "capture_file_bytes": 28952,
       "capture_file_sha256": "a29d09ed9d030f41bb23093ff8094a3d655d9bf9e0d5a21a22b5c5d49137fdba",
-      "replay_body_bytes": 28429,
-      "replay_body_sha256": "7bfc97e40c2c65b98ed402b0dd867b9a8e4e75dbc716bad5991214de9e77391b"
+      "replay_body_bytes": 28952,
+      "replay_body_sha256": "a29d09ed9d030f41bb23093ff8094a3d655d9bf9e0d5a21a22b5c5d49137fdba"
     },
     {
       "url": "https://www.harriscenter.net/fls-music-from-the-heart",
       "capture_file_bytes": 28114,
       "capture_file_sha256": "c5fe5a63ac0ad8a6a6d1f3b1b927bac57d199d1e4e44e1344c9137fd0a1fcab4",
-      "replay_body_bytes": 27599,
-      "replay_body_sha256": "bca8aa0ef881a5c8c72017957f1267d73f27306cfdaee1c14993a97af0b5a34d"
+      "replay_body_bytes": 28114,
+      "replay_body_sha256": "c5fe5a63ac0ad8a6a6d1f3b1b927bac57d199d1e4e44e1344c9137fd0a1fcab4"
     },
     {
       "url": "https://www.harriscenter.net/vita-beauty-of-baroque",
       "capture_file_bytes": 27416,
       "capture_file_sha256": "04773745e8028f2d434469ae40850605f7a4a13a6cfeb245077ac069966ce168",
-      "replay_body_bytes": 26903,
-      "replay_body_sha256": "ac952bbcaf5eea85bbae6ea623b10aafe1bfcc40554da200ecd6459bb7f60a56"
+      "replay_body_bytes": 27416,
+      "replay_body_sha256": "04773745e8028f2d434469ae40850605f7a4a13a6cfeb245077ac069966ce168"
     },
     {
       "url": "https://www.harriscenter.net/fca-sounds-of-georgia",
       "capture_file_bytes": 28535,
       "capture_file_sha256": "98b947cea974997752e864f8bcd271af04304552ca4fd30bb7d9c59ff5d3a2ef",
-      "replay_body_bytes": 28019,
-      "replay_body_sha256": "0ceee892e77e71ecbf8a397c98c9291f9d4612b87f78c99e445d9971e6c9ba40"
+      "replay_body_bytes": 28535,
+      "replay_body_sha256": "98b947cea974997752e864f8bcd271af04304552ca4fd30bb7d9c59ff5d3a2ef"
     },
     {
       "url": "https://www.harriscenter.net/edmt-season-tickets",
       "capture_file_bytes": 25392,
       "capture_file_sha256": "2321fee51698d16a108bbf91f8be0b42040fc1c868d2d7a1ff4b19258119e119",
-      "replay_body_bytes": 24911,
-      "replay_body_sha256": "e049fff3e39d31231207d9bd566879b7913f96f97b8ec94d3d6c30426aa05247"
+      "replay_body_bytes": 25392,
+      "replay_body_sha256": "2321fee51698d16a108bbf91f8be0b42040fc1c868d2d7a1ff4b19258119e119"
     },
     {
       "url": "https://www.harriscenter.net/peter-pan",
       "capture_file_bytes": 37575,
       "capture_file_sha256": "6041df77968c12c54ce0b401093286b619bc6d9b93728f026484c77a41d52d5d",
-      "replay_body_bytes": 36974,
-      "replay_body_sha256": "6a010b001d79b5bbff62db4c646bd0957f5fb17f4b5fa89103f3729803157c8c"
+      "replay_body_bytes": 37575,
+      "replay_body_sha256": "6041df77968c12c54ce0b401093286b619bc6d9b93728f026484c77a41d52d5d"
     },
     {
       "url": "https://www.harriscenter.net/electric-elton",
       "capture_file_bytes": 29595,
       "capture_file_sha256": "56035d6d28b105047d5c554aa35a1fc8a3b4f636d15e2138063e9847d6dd9751",
-      "replay_body_bytes": 29068,
-      "replay_body_sha256": "ac9d520e4687b3b4bf19ef077b6d2210b816606f3cf91fb5041fdfa70ec88836"
+      "replay_body_bytes": 29595,
+      "replay_body_sha256": "56035d6d28b105047d5c554aa35a1fc8a3b4f636d15e2138063e9847d6dd9751"
     },
     {
       "url": "https://www.harriscenter.net/wizard-of-oz-on-ice",
       "capture_file_bytes": 29290,
       "capture_file_sha256": "df8f1a90ec18e88f428126899189f34ef77c74e0d6ae48c8a11ace813d653def",
-      "replay_body_bytes": 28763,
-      "replay_body_sha256": "3b01ca80cfc7a052b097949a1b254b393d5eaace663d27a8f7ac34a33e48393f"
+      "replay_body_bytes": 29290,
+      "replay_body_sha256": "df8f1a90ec18e88f428126899189f34ef77c74e0d6ae48c8a11ace813d653def"
     },
     {
       "url": "https://www.harriscenter.net/jazz-tapestry",
       "capture_file_bytes": 28630,
       "capture_file_sha256": "4d0f4881c1875db21e40fbcb19c1b56f6f92d43921d336d830c069cc59541a4b",
-      "replay_body_bytes": 28105,
-      "replay_body_sha256": "052cbccc8082d6064a65b639b140fd9dc0ff34eb3c7d37a85c634d5ac88ff0e6"
+      "replay_body_bytes": 28630,
+      "replay_body_sha256": "4d0f4881c1875db21e40fbcb19c1b56f6f92d43921d336d830c069cc59541a4b"
     },
     {
       "url": "https://www.harriscenter.net/the-spinners",
       "capture_file_bytes": 28593,
       "capture_file_sha256": "385b991921888046b83858d9e3fb8fdbcceb007e3e3dece6356948fb670a1aed",
-      "replay_body_bytes": 28077,
-      "replay_body_sha256": "8b801067ec68eb3a1ec84c4e2ca1356ed3abd4daabdfa54152418eb936adaca8"
+      "replay_body_bytes": 28593,
+      "replay_body_sha256": "385b991921888046b83858d9e3fb8fdbcceb007e3e3dece6356948fb670a1aed"
     },
     {
       "url": "https://www.harriscenter.net/fls-dancin-in-your-seat",
       "capture_file_bytes": 27315,
       "capture_file_sha256": "79462ba7f2f30651e36e6d8d1c33dfd3cdce66704a01b55602c8c7e2751a1b3b",
-      "replay_body_bytes": 26802,
-      "replay_body_sha256": "95313fa901750fa307fd952c62b3325e53992740b27dbf1c37d0a7741ce83d97"
+      "replay_body_bytes": 27315,
+      "replay_body_sha256": "79462ba7f2f30651e36e6d8d1c33dfd3cdce66704a01b55602c8c7e2751a1b3b"
     },
     {
       "url": "https://www.harriscenter.net/burn-the-floor",
       "capture_file_bytes": 28939,
       "capture_file_sha256": "664485e2d117c8379e829c342aea467d264829064680fdaa218593db58bb90b3",
-      "replay_body_bytes": 28413,
-      "replay_body_sha256": "7f7b3724d5d0e673f538111607cc5b9394bdc842a4c30431fe9b09a312b29f6c"
+      "replay_body_bytes": 28939,
+      "replay_body_sha256": "664485e2d117c8379e829c342aea467d264829064680fdaa218593db58bb90b3"
     },
     {
       "url": "https://www.harriscenter.net/riverdance",
       "capture_file_bytes": 34284,
       "capture_file_sha256": "455053d795bca8e25e1b881dda1d519c84a7eeb47a4327e7a405da6941200402",
-      "replay_body_bytes": 33714,
-      "replay_body_sha256": "eff2f0a788a6a94f03dc78787153d9622c66f3a61605d5384da93ffe87688f87"
+      "replay_body_bytes": 34284,
+      "replay_body_sha256": "455053d795bca8e25e1b881dda1d519c84a7eeb47a4327e7a405da6941200402"
     },
     {
       "url": "https://www.harriscenter.net/classic-albums-live",
       "capture_file_bytes": 28002,
       "capture_file_sha256": "7ccd4d09d651dfb002f518b471e53f2afe6285de30e37992ea5a733bb45a8ae7",
-      "replay_body_bytes": 27488,
-      "replay_body_sha256": "c571fa115492cab4779b836233123f155f5c79f155395e8aa9f76b68b840e793"
+      "replay_body_bytes": 28002,
+      "replay_body_sha256": "7ccd4d09d651dfb002f518b471e53f2afe6285de30e37992ea5a733bb45a8ae7"
     },
     {
       "url": "https://www.harriscenter.net/fls-symphonic-masterworks",
       "capture_file_bytes": 28162,
       "capture_file_sha256": "4b5c9aa74f39581f1236eb2e5f6c0a96650966d18017c2f60964f2f721bcf0d7",
-      "replay_body_bytes": 27647,
-      "replay_body_sha256": "0a922c0c0f28fa5ed12a2cd2aa878d0957a097c159f967f741febf00be6b59cb"
+      "replay_body_bytes": 28162,
+      "replay_body_sha256": "4b5c9aa74f39581f1236eb2e5f6c0a96650966d18017c2f60964f2f721bcf0d7"
     },
     {
       "url": "https://www.harriscenter.net/fca-diva-of-soul",
       "capture_file_bytes": 28374,
       "capture_file_sha256": "ba14139035157c671a95a2d4178ee4883252a4b4a227f09bbb1edcbed6b4c2be",
-      "replay_body_bytes": 27858,
-      "replay_body_sha256": "be8293b14f8bbefb9b3ad43a153385f07c3d7b6e2f35b54b9793554a3c7314c5"
+      "replay_body_bytes": 28374,
+      "replay_body_sha256": "ba14139035157c671a95a2d4178ee4883252a4b4a227f09bbb1edcbed6b4c2be"
     },
     {
       "url": "https://www.harriscenter.net/vita-stories-from-the-past",
       "capture_file_bytes": 27388,
       "capture_file_sha256": "f3cf95579497c11313eee339c5d3e7e5aa1f7617871f403f016034e7a8b3e81a",
-      "replay_body_bytes": 26875,
-      "replay_body_sha256": "81e20ee9c6b8593ee2a6e98b8b1ab330bee14868b81412619371972b35b8517c"
+      "replay_body_bytes": 27388,
+      "replay_body_sha256": "f3cf95579497c11313eee339c5d3e7e5aa1f7617871f403f016034e7a8b3e81a"
     },
     {
       "url": "https://www.harriscenter.net/broadway-bound",
       "capture_file_bytes": 28619,
       "capture_file_sha256": "9ed7c7c16a9f5698072900c74b7f30b374c9e1a3d7d3cae1994030c49d8e3df4",
-      "replay_body_bytes": 28094,
-      "replay_body_sha256": "ee45f5e085f6e5b7749ca36347c4f98793bf505acfc9df1c2f33bafcde5cd4ac"
+      "replay_body_bytes": 28619,
+      "replay_body_sha256": "9ed7c7c16a9f5698072900c74b7f30b374c9e1a3d7d3cae1994030c49d8e3df4"
     },
     {
       "url": "https://www.harriscenter.net/momix",
       "capture_file_bytes": 27242,
       "capture_file_sha256": "897513e876d417f38f889f89bb4f813fdcca9cd8d57ecbead87a26dee2b106f9",
-      "replay_body_bytes": 26730,
-      "replay_body_sha256": "91e38c6553ec5f385943341dca24a4718c724d781e169ecdbe453567b23074ff"
+      "replay_body_bytes": 27242,
+      "replay_body_sha256": "897513e876d417f38f889f89bb4f813fdcca9cd8d57ecbead87a26dee2b106f9"
     },
     {
       "url": "https://www.harriscenter.net/waitress",
       "capture_file_bytes": 35890,
       "capture_file_sha256": "dfeab46e70fdfc75a6f9d74bbfa0bb7f681df3cd1d23fd719a1feb6846b5439e",
-      "replay_body_bytes": 35303,
-      "replay_body_sha256": "1bd4e7e0890abf0235c1cc54a46c82edf22005c5bb7d707a1ff5e4bf89972054"
+      "replay_body_bytes": 35890,
+      "replay_body_sha256": "dfeab46e70fdfc75a6f9d74bbfa0bb7f681df3cd1d23fd719a1feb6846b5439e"
     },
     {
       "url": "https://www.harriscenter.net/high-voltage-best-of-broadway",
       "capture_file_bytes": 27889,
       "capture_file_sha256": "70399e9e9617b03de935b7f7e93da1b7c0fae36506cb8b2d770304e5676d29ca",
-      "replay_body_bytes": 27376,
-      "replay_body_sha256": "7e8ded638731dbd46ffda9d0eb5b1c6cfcf5bbf5dbc4aa08c567fbee8c922d19"
+      "replay_body_bytes": 27889,
+      "replay_body_sha256": "70399e9e9617b03de935b7f7e93da1b7c0fae36506cb8b2d770304e5676d29ca"
     },
     {
       "url": "https://www.harriscenter.net/fls-ode-to-joy",
       "capture_file_bytes": 31040,
       "capture_file_sha256": "58c8074ce625034effebd31e8c52a071d20eab19dfe06cfa7e86888a86ae6e38",
-      "replay_body_bytes": 30507,
-      "replay_body_sha256": "db32ee8b122bf8aa27f4042d046c64cccf49c5a90c92b75361e4df0c5c5b8ac1"
+      "replay_body_bytes": 31040,
+      "replay_body_sha256": "58c8074ce625034effebd31e8c52a071d20eab19dfe06cfa7e86888a86ae6e38"
     },
     {
       "url": "https://www.harriscenter.net/how-to-train-your-dragon-the-musical-jr",
       "capture_file_bytes": 37546,
       "capture_file_sha256": "c01293ffa79f6435d2a2d8e8766fff910d1e2a2bab6905bf3e4869f5fc104f51",
-      "replay_body_bytes": 36952,
-      "replay_body_sha256": "f4aac0e4852fed9015ead69c5c2bc8ed4ff787630438960d145019357534c5b3"
+      "replay_body_bytes": 37546,
+      "replay_body_sha256": "c01293ffa79f6435d2a2d8e8766fff910d1e2a2bab6905bf3e4869f5fc104f51"
     }
   ],
   "verification": {
