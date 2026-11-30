@@ -102,6 +102,12 @@ def _source(source):
     return key
 
 
+def checkpoint_anchor(key, started):
+    from roomquest.collection_window import calendar_anchor
+
+    return calendar_anchor(started) if key == RLT else started
+
+
 def _window(start):
     day = start if type(start) is date else start.astimezone(ZoneInfo(ZONE)).date()
     return day, day + timedelta(days=DAYS - 1)
@@ -681,9 +687,10 @@ def _checkpoint(value, key, now):
         return None
     try:
         started = timestamp(value['started_at'])
+        anchor = checkpoint_anchor(key, started)
         valid = (type(value['version']) is int and value['version'] == 1 and value['source_key'] == key
                  and started is not None and started.utcoffset() == timedelta(0) and started <= now + timedelta(seconds=60)
-                 and value['window_start'] == _window(started)[0].isoformat()
+                 and value['window_start'] == _window(anchor)[0].isoformat()
                  and isinstance(value['queue'], list) and len(value['queue']) <= 200
                  and value['manifest_count'] == len(value['queue']) and value['manifest_hash'] == _hash(value['queue'])
                  and type(value['cursor']) is int and 0 <= value['cursor'] <= len(value['queue'])
@@ -697,7 +704,7 @@ def _checkpoint(value, key, now):
                  and isinstance(value['diagnostics'], list) and len(value['diagnostics']) <= 200
                  and len(json.dumps(value, ensure_ascii=False).encode()) <= MAX_CHECKPOINT_BYTES)
         for task in value['pending_pages'] + value['listed_pages']:
-            _task_url(key, task, started)
+            _task_url(key, task, anchor)
         if key == ARTSPACE:
             valid = valid and value['atts'] == ARTSPACE_ATTS
         ids = set()
@@ -725,7 +732,7 @@ def _checkpoint(value, key, now):
             valid = (valid and event_url(key, row['event_url']) and row['id'] == _identity(key, row['event_url'], start)
                      and _hash(row) == proofs.get(row['id'], {}).get('hash')
                      and _body(row['description']) == row['description'] and row.get('timezone') == ZONE
-                     and row.get('attendance_mode') == 'in_person' and _in_window(start, started, end)
+                     and row.get('attendance_mode') == 'in_person' and _in_window(start, anchor, end)
                      and row.get('location_provenance') in {NATIVE_PROVENANCE, STREET_PROVENANCE, ORGANIZER_PROVENANCE}
                      and (not row.get('image_url') or photo_url(key, row['image_url']) == row['image_url']))
             if key in VENUES:
@@ -764,12 +771,13 @@ def collect_chunk(source, fetch, *, checkpoint=None, deadline_at=None, now=None,
     current = current.astimezone(timezone.utc)
     state = _checkpoint(checkpoint, key, current)
     if state is None:
-        state = dict(version=1, source_key=key, started_at=current.isoformat(), window_start=_window(current)[0].isoformat(),
+        state = dict(version=1, source_key=key, started_at=current.isoformat(),
+                     window_start=_window(checkpoint_anchor(key, current))[0].isoformat(),
                      queue=[], manifest_count=0, manifest_hash=_hash([]), cursor=0, events=[], diagnostics=[],
                      pending_pages=[{'kind': 'tec', 'page': 1}] if key == NATURAL else [{'kind': 'root'}],
                      listed_pages=[], listing_complete=False, native_total=None, native_pages=None, atts=None,
                      outcomes=[], outcome_hash=_hash([]))
-    anchor = timestamp(state['started_at'])
+    anchor = checkpoint_anchor(key, timestamp(state['started_at']))
     if state['listing_complete'] and state['cursor'] == len(state['queue']):
         return dict(complete=True, events=deepcopy(state['events']), checkpoint=state)
     fetched, before = 0, (len(state['listed_pages']), state['cursor'])

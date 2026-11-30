@@ -346,6 +346,12 @@ def _digest(queue):
     return sha256(json.dumps(queue, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def checkpoint_anchor(_key, started):
+    from roomquest.collection_window import calendar_anchor
+
+    return calendar_anchor(started)
+
+
 def _validate_checkpoint(value, key, now):
     if value is None:
         return None
@@ -360,7 +366,7 @@ def _validate_checkpoint(value, key, now):
                 or len(json.dumps(value, ensure_ascii=False).encode()) > MAX_CHECKPOINT_BYTES):
             raise ValueError
         started = timestamp(value["started_at"])
-        if started.tzinfo is None or value["window_start"] != started.astimezone(ZoneInfo(ZONE)).date().isoformat():
+        if started.tzinfo is None or value["window_start"] != checkpoint_anchor(key, started).astimezone(ZoneInfo(ZONE)).date().isoformat():
             raise ValueError
         if now < started or now - started > timedelta(hours=4):
             return None
@@ -416,7 +422,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, deadline_at=None, now=None,
     if state is None or state["manifest_hash"] != _digest(queue) or state["queue"] != queue:
         queue = _manifest(key, payload, current)
         state = dict(version=1, source_key=key, started_at=current.isoformat(),
-                     window_start=current.astimezone(ZoneInfo(ZONE)).date().isoformat(),
+                     window_start=checkpoint_anchor(key, current).astimezone(ZoneInfo(ZONE)).date().isoformat(),
                      manifest_hash=_digest(queue), manifest_count=len(queue), cursor=0,
                      queue=queue, events=[], diagnostics=[])
     legacy_prefix = bool(state["events"] and

@@ -62,6 +62,25 @@ def fad_page(url, body="Complete market details with accessibility and admission
 
 
 class NewYorkLocalExpansionTests(unittest.TestCase):
+    def test_future_checkpoint_uses_claim_window_and_resumes_with_original_clock(self):
+        from roomquest.collection_window import collection_scope
+        from roomquest.new_york_sources import validate_checkpoint
+
+        claim = dict(source(ny.FREDDYS), collection_window={
+            "version": 1, "start": "2027-02-17T05:00:00Z", "end": "2027-04-18T05:00:00Z",
+        })
+        future = square_card(path="/events/future").replace("2026-11-20", "2027-02-19")
+        fetch = Mock(return_value=listing(square_card(), future))
+        with collection_scope(claim):
+            result = ny.collect_chunk(claim, fetch, now=NOW)
+            checkpoint = result["checkpoint"]
+            validate_checkpoint(claim, checkpoint, now=NOW)
+            resumed = ny.collect_chunk(claim, fetch, now=NOW, checkpoint=checkpoint)
+        self.assertEqual(checkpoint["started_at"], NOW.isoformat())
+        self.assertEqual(checkpoint["window_start"], "2027-02-17")
+        self.assertEqual([row["event_url"].rsplit("/", 1)[-1] for row in result["events"]], ["future"])
+        self.assertEqual(resumed, result)
+
     def test_original_facts_ignore_provider_label_and_reviewed_points(self):
         body = "Complete musician biography and public program."
         page = listing(square_card(body=body))

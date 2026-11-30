@@ -72,6 +72,8 @@ def validate_checkpoint(source, checkpoint, *, now=None):
     try:
         started_text = checkpoint['started_at']
         started = datetime.fromisoformat(started_text.replace('Z', '+00:00'))
+        resolve_anchor = getattr(module, 'checkpoint_anchor', None)
+        anchor = resolve_anchor(key, started) if resolve_anchor else started
         valid = (isinstance(checkpoint, dict)
             and type(checkpoint['version']) is int and checkpoint['version'] == 1
             and checkpoint['source_key'] == key
@@ -85,7 +87,7 @@ def validate_checkpoint(source, checkpoint, *, now=None):
             and isinstance(checkpoint['diagnostics'], list) and len(checkpoint['diagnostics']) <= 400
             and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)', started_text)
             and -60 <= (current-started).total_seconds() <= 4*60*60
-            and checkpoint['window_start'] == started.astimezone(ZoneInfo(ZONE)).date().isoformat())
+            and checkpoint['window_start'] == anchor.astimezone(ZoneInfo(ZONE)).date().isoformat())
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         valid = False
     if not valid:
