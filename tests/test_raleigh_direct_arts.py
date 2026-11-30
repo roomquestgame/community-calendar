@@ -168,6 +168,30 @@ class ArtsContracts(unittest.TestCase):
         self.assertTrue(all(v.get('ends_at') is None for v in rows))
         self.assertIn('Full cast and accessibility details.',rows[0]['description'])
 
+    def test_rlt_future_checkpoint_selects_requested_dates(self):
+        from roomquest.collection_window import collection_scope
+        from roomquest.raleigh_direct_sources import validate_checkpoint
+
+        claim = dict(source(a.RLT), collection_window={
+            'version': 1, 'start': '2027-01-20T05:00:00Z', 'end': '2027-03-21T05:00:00Z',
+        })
+        item = rlt_item('2027-02-12', '2027-02-19')
+        listing = ('<div class="content"><div><h3><a href="' + item['url'] + '">' + item['title']
+                   + '</a></h3><p class="meta">February 12 - 19, 2027</p></div></div>301 Pogue Street')
+        detail = rlt_detail(['Friday, February 12, 4:00 – 5:00 PM'], dates='February 12 - 19, 2027')
+        pages = {a.SOURCES[a.RLT][0]: listing, item['url']: detail}
+        fetch = lambda url, _accept: pages[url]
+        with collection_scope(claim):
+            first = a.collect_chunk(claim, fetch, now=NOW, max_fetches=1)
+            checkpoint = first['checkpoint']
+            validate_checkpoint(claim, checkpoint, now=NOW)
+            final = a.collect_chunk(claim, fetch, now=NOW + timedelta(minutes=1), checkpoint=checkpoint)
+        self.assertFalse(first['complete'])
+        self.assertTrue(final['complete'])
+        self.assertEqual(checkpoint['started_at'], NOW.isoformat())
+        self.assertEqual(checkpoint['window_start'], '2027-01-20')
+        self.assertEqual([row['starts_at'] for row in final['events']], ['2027-02-12T21:00:00+00:00'])
+
     def test_cary_market_organizer_address_requires_exact_current_street(self):
         native=cary_item('w_cary-farmers-market-123');native['title']='Cary Farmers Market'
         item=a._cary_listing(json.dumps([native]),NOW)[0]
