@@ -516,12 +516,7 @@ def geocode(address: str, key: str, *, reservation: dict, country_code: str = "U
         raise GeocodeFailure("invalid_reservation") from None
     if not key:
         raise GeocodeFailure("provider_auth")
-    # These publisher-confirmed postal forms retain the locality and ZIP lost
-    # during cache-key normalization. Verify the result against the original key.
-    query = {
-        "1300 s mcdonald rd,n platte,ne": "1300 S McDonald Road, North Platte, NE 69101",
-        "4 gauntt pl,flemington,nj": "4 Gauntt Place, Flemington, NJ 08822",
-    }.get(address, address) if country_code == "US" else address
+    query = address
     if country_code == "GB":
         street, city, _, postal = expected_address_parts(address, country_code)
         if not street or not city or not postal:
