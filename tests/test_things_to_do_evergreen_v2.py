@@ -51,7 +51,7 @@ def test_v2_claim_uses_retained_content_without_network():
 
 def test_unknown_policy_is_not_autonomous_and_never_fetches():
     fetch = Mock(side_effect=AssertionError('network'))
-    result, payloads = run(policy='evergreen-v3', fetch=fetch)
+    result, payloads = run(policy='evergreen-v4', fetch=fetch)
     assert result == {'status': 'invalid_claim'}
     assert payloads == [] and not fetch.called
 

@@ -20,6 +20,7 @@ import re
 import socket
 import requests
 from roomquest.activity_request_admission import before_request as activity_before_request
+from roomquest.activity_request_admission import robots_observed as activity_robots_observed
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse, urlsplit
 from urllib.parse import urljoin
@@ -414,6 +415,7 @@ def _robots_rules(host: str, *, deadline_at: float | None = None):
         _observe_retry_after(host, exc.headers)
         if exc.code in (404, 410):
             _robots_delays[host] = 1
+            activity_robots_observed(host, exc.code, b"")
             return _cache_robots(host, None, raw=b"", status=exc.code)
         if exc.code in (401, 403):
             raise _robots_denied("access_http_%d" % exc.code) from exc
@@ -434,7 +436,38 @@ def _robots_rules(host: str, *, deadline_at: float | None = None):
     # The newly learned delay also separates this robots response from the
     # first calendar request. An oversized value is held before that request.
     _reserve_known_crawl_delay(host)
+    activity_robots_observed(host, 200, raw)
     return _cache_robots(host, parser, raw=raw, status=200)
+
+
+def seed_activity_robots(host: str, status: int, raw: bytes) -> bool:
+    """Install a database-held evergreen robots policy for this invocation.
+
+    The database returns a policy only while it is younger than 24 hours and
+    only after the same collector fetched it under an admitted robots request.
+    Only ordinary 200/404/410 policies exist there; denials are never stored.
+    A newer in-process policy always wins. Anything unparseable is ignored and
+    the normal robots fetch runs instead.
+    """
+    if (not isinstance(host, str) or status not in (200, 404, 410) or type(raw) is not bytes
+            or len(raw) > 128_000 or (status != 200 and raw)):
+        return False
+    try:
+        parser, delay = _parse_robots_policy(host, raw) if status == 200 else (None, 1)
+    except PreviewError:
+        return False
+    if delay > 86400:
+        return False
+    with _robots_cache_lock:
+        cached = _robots_cache.get(host)
+        if cached is not None and cached[0] > monotonic():
+            return True
+        _robots_delays[host] = delay
+        _robots_cache[host] = (monotonic() + ROBOTS_CACHE_SECONDS, parser, None)
+        _robots_cache.move_to_end(host)
+        while len(_robots_cache) > MAX_ROBOTS_HOSTS:
+            _robots_cache.popitem(last=False)
+    return True
 
 
 def robots_allowed(host: str, path: str, *, deadline_at: float | None = None) -> bool:

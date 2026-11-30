@@ -208,3 +208,45 @@ Clemyjontri Park (McLean) each yield one record; the visitor-center sub-pages
 and the `/parks/dogs` department page yield none. City of Fairfax pages
 (`www.fairfaxva.gov`) are not covered: that host refuses robots.txt with HTTP
 403, so its three leads end `robots_denied` / `access_http_403`.
+
+## evergreen-v3: many activities per site, daily robots cache (2026-11-30)
+
+Owner-approved batch, including the 300-refund ceiling and the wait-until-UTC-midnight rule.
+The database side is RoomQuestGame migration `20261207079990_things_to_do_evergreen_v3.sql`.
+It creates `evergreen-v3` **disabled**; activation is a separate owner decision.
+
+- **Directory reader** (`roomquest/things_to_do_directory.py`). It runs only when the reviewed
+  single-facility readers (Fairfax, JSON-LD, HTML detail fallback) produce nothing, and only inside
+  the source's reviewed URL scope. Navigation, headers, footers, breadcrumbs and asides are removed
+  first.
+  - **Cards:** 3 or more structurally identical siblings, most of them naming an activity (title or
+    the link's last path segment). A card with its own complete local address becomes a record. A
+    card that links to its own in-scope page shares that page's identity
+    (`sha256(detail URL)`), so the later detail capture updates the same activity instead of
+    duplicating it. Card links are queued as detail pages.
+  - **Sections and accordion panels** (`h2`/`h3`, `<details>`, `aria-controls` panels, common
+    accordion classes): a page is split only when **two or more** blocks each carry their own
+    address. One addressed section belongs to the page's own facility.
+    - Identity: `sha256(page URL + "\n" + #anchor or normalised title)`.
+    - Panels whose content is loaded only by JavaScript are reported as
+      `accordion_content_not_in_html`.
+  - **Pagination:** `rel=next`, "Next" and numbered `?page=N` or `/page/N` links on the same
+    directory, at most 5. They are sent as `discovered_index_urls` and the database queues them as
+    `page_role='index'` (5 per source).
+  - **Locality:** the publisher address must pass the verified scope check (same city/state, or the
+    Fairfax County postal list for the Fairfax reader). The address is the location claim; the
+    target locality is only a check. Dated cards and sections are events and are skipped.
+  - **Unchanged identities:** existing single-facility identities are untouched. A replay of the
+    saved Hidden Pond and Clemyjontri pages gives the same `external_id`s.
+- **Daily robots cache.** The shared transport reports an ordinary robots response (200 with
+  parsed rules, or 404/410) to the evergreen admission context only. Denials (401/403),
+  unavailable responses and HTML/JSON shells are never recorded.
+  - The worker returns the recorded policy as `robots_snapshot`. The database keeps it 24 hours per
+    host, but only when that job reserved the robots request.
+  - Later claims for the host carry it, and `seed_activity_robots` installs it, so no robots request
+    is made. Rules are still evaluated per path, and a stored disallow still denies.
+- **Unchanged content.** Claims carry `previous_content_hash`. Identical content finishes
+  `success` without reparsing.
+- **Pause refunds** are database-side. A paused finish with no page request recorded for the job
+  costs no attempt. If the auxiliary limit caused it, the next claim waits until 00:00 UTC, and the
+  300th refund disables the window (`pause_ceiling`).

@@ -5,6 +5,8 @@ This module never writes events, publishes cards, or accepts a URL from HTTP.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 from hashlib import sha256
 import os
 import re
@@ -14,7 +16,7 @@ from urllib.parse import urlsplit
 from contextlib import nullcontext
 
 from roomquest.collector_errors import failure_details, safe_error_code
-from roomquest.preview_worker import PreviewError, fetch_publisher, supabase_rpc
+from roomquest.preview_worker import PreviewError, fetch_publisher, seed_activity_robots, supabase_rpc
 from roomquest.publisher_pacing import capture_publisher_pacing
 from roomquest.activity_request_admission import admitted_requests
 
@@ -28,8 +30,10 @@ PARENT_EVIDENCE_PARK = "meadowlark-botanical-gardens"
 PARENT_EVIDENCE_URL = "https://" + HOST + "/parks/" + PARENT_EVIDENCE_PARK
 MAX_RECORDS = 40
 # Database-owned autonomous policies. evergreen-v1 is the finished canary;
-# evergreen-v2 is the owner-approved successor (2026-11-22).
-AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2'})
+# evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
+# directory extraction, the daily robots cache and pause refunds (2026-11-30).
+AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3'})
+MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
 IDLE_STATUSES = frozenset({
@@ -85,8 +89,33 @@ def _fetch(url, *, deadline_at):
                            follow_redirects=False)
 
 
+def _robots_from_claim(claim):
+    """Seed this invocation with the database's <24h robots policy for the host."""
+    snapshot = claim.get('robots_snapshot')
+    if not isinstance(snapshot, dict):
+        return False
+    status, body = snapshot.get('response_status'), snapshot.get('body_b64')
+    if type(status) is not int or not isinstance(body, str) or len(body) > 180_000:
+        return False
+    try:
+        raw = base64.b64decode(body, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return seed_activity_robots(urlsplit(claim['page_url']).hostname, status, raw)
+
+
+def _robots_payload(admission):
+    """A robots policy this invocation fetched under an admitted request."""
+    seen = admission.get('robots') if isinstance(admission, dict) else None
+    if not seen:
+        return None
+    return {'response_status': seen['status'],
+            'body_b64': base64.b64encode(seen['raw']).decode('ascii')}
+
+
 def _finish(database, claim, outcome, *, pacing=None, activities=None, links=None,
-            content_hash=None, error_code=None, robots_detail=None):
+            content_hash=None, error_code=None, robots_detail=None, index_links=None,
+            robots_snapshot=None):
     pacing = pacing or {}
     payload = {
         "job_id": claim["job_id"], "lease_token": claim["lease_token"],
@@ -97,6 +126,10 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
         "publisher_retry_after_seconds": pacing.get("retry_after_seconds", 0),
         "publisher_wait_unbounded": pacing.get("wait_unbounded", False),
     }
+    if index_links:
+        payload["discovered_index_urls"] = index_links[:MAX_INDEX_URLS]
+    if robots_snapshot:
+        payload["robots_snapshot"] = robots_snapshot
     if error_code == "robots_denied" and robots_detail in ROBOTS_DETAILS:
         # Diagnostic only: distinguishes a robots.txt access denial from a
         # disallow rule. The shared error code and fail-closed outcome stay.
@@ -149,10 +182,13 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
 
     autonomous = claim.get('policy_version') in AUTONOMOUS_POLICIES
     context = claim['park_context']
+    index = None
     if autonomous and claim['scope']['parser'] == 'general':
-        from roomquest.things_to_do_extract import parse_page, discover_links
+        from roomquest.things_to_do_extract import parse_page, discover_links, index_links
         parse = parse or parse_page
         discover = discover or discover_links
+        index = index_links
+        _robots_from_claim(claim)
         context = claim['scope']
         if supplied_fetch is None:
             def fetch(url, *, deadline_at):
@@ -194,14 +230,22 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
         from roomquest.things_to_do_nova import parse_page, discover_links
         parse = parse or parse_page
         discover = discover or discover_links
-    with capture_publisher_pacing() as pacing, (admitted_requests(reserve) if autonomous else nullcontext()):
+    with capture_publisher_pacing() as pacing, (admitted_requests(reserve) if autonomous else nullcontext()) as admission:
+        pages = []
         try:
             raw = fetch(claim["page_url"], deadline_at=deadline)
             if not isinstance(raw, str) or not raw or len(raw.encode("utf-8")) > 3_000_000:
                 raise PreviewError("invalid_things_to_do_page")
+            digest = sha256(raw.encode("utf-8")).hexdigest()
+            if autonomous and claim.get('previous_content_hash') == digest:
+                # Same publisher content as the last successful capture: its
+                # activities and links are already staged. Nothing to reparse.
+                return _finish(database, claim, "success", pacing=pacing, content_hash=digest,
+                               robots_snapshot=_robots_payload(admission))
             activities = parse(raw, claim["page_url"], context)
             links = discover(raw, claim["page_url"], context)
-            if autonomous and not activities and not links:
+            pages = index(raw, claim["page_url"], context) if index else []
+            if autonomous and not activities and not links and not pages:
                 raise PreviewError('unusable_activity_page')
             if (not isinstance(activities, list) or len(activities) > MAX_RECORDS
                     or any(not isinstance(x, dict) for x in activities)
@@ -221,10 +265,12 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
             if details["error_kind"] == "pacing":
                 outcome = "paused"
             return _finish(database, claim, outcome, pacing=pacing, error_code=code,
-                           robots_detail=getattr(exc, 'robots_detail', None))
+                           robots_detail=getattr(exc, 'robots_detail', None),
+                           robots_snapshot=_robots_payload(admission))
         except Exception:
             return _finish(database, claim, "held", pacing=pacing,
-                           error_code="things_to_do_parser_unexpected")
+                           error_code="things_to_do_parser_unexpected",
+                           robots_snapshot=_robots_payload(admission))
         return _finish(database, claim, "success", pacing=pacing,
-                       activities=activities, links=links,
-                       content_hash=sha256(raw.encode("utf-8")).hexdigest())
+                       activities=activities, links=links, index_links=pages,
+                       content_hash=digest, robots_snapshot=_robots_payload(admission))
