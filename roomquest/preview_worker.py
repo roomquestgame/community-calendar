@@ -395,7 +395,7 @@ def _robots_rules(host: str, *, deadline_at: float | None = None):
         # protect another robots GET, not only later calendar requests.
         # Publisher admission uses the enclosing source budget. The robots
         # network operation remains capped at five seconds after that wait.
-        pace_publisher(host, deadline, reserve=False)
+        pace_publisher(host, deadline, reserve=False, stage="robots")
         opener = build_opener(ReviewedRobotsRedirects())
         request = Request(robots_url, headers={
             "User-Agent": robots_checkpoint.ROBOTS_USER_AGENT
@@ -446,7 +446,7 @@ def robots_allowed(host: str, path: str, *, deadline_at: float | None = None) ->
     return parser is None or parser.can_fetch(robots_checkpoint.PERMISSION_USER_AGENT, "https://" + host + path)
 
 
-def pace_publisher(host: str, deadline: float, *, reserve=True) -> None:
+def pace_publisher(host: str, deadline: float, *, reserve=True, stage=None) -> None:
     """Honor advertised delay within this worker; DB leases serialize publishers."""
     with _publisher_lock:
         now = monotonic()
@@ -459,7 +459,11 @@ def pace_publisher(host: str, deadline: float, *, reserve=True) -> None:
             # This is a local scheduling decision; no publisher rejected a
             # request. Keep real HTTP 429 codes distinct in records and logs.
             if wait:
-                raise PreviewError("publisher_pacing_deferred")
+                error = PreviewError("publisher_pacing_deferred")
+                if stage is not None:
+                    error.pacing_detail = {"p_stage": stage, "p_wait_ms": min(86400000, round(wait * 1000)),
+                                           "p_budget_ms": min(86400000, max(0, round((deadline - now) * 1000)))}
+                raise error
             raise PreviewError("source_fetch_deadline")
         if reserve:
             delay = max(1, float(_robots_delays.get(host, 1)))
@@ -1027,7 +1031,7 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
             if respect_robots and monotonic() >= current_deadline:
                 raise PreviewError("source_fetch_deadline")
             if respect_robots:
-                pace_publisher(parsed.netloc, current_deadline)
+                pace_publisher(parsed.netloc, current_deadline, stage="calendar" if current == url else "redirect")
                 if monotonic() >= current_deadline:
                     raise PreviewError("source_fetch_deadline")
             if not network_started:
@@ -3582,8 +3586,10 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
 
         civicplus_details = (mapsee or direct_ical) and not civic_ics and (
             urlsplit(source['feed_url']).path.casefold() == '/common/modules/icalendar/icalendar.aspx')
+        # Feedzilla's registered subscription caller already reserves time for recording.
+        reserve = 0 if direct_ical and subscription else 8
         deadline = min(monotonic() + (35 if direct_ical or civicplus_details else 20),
-                       deadline_at - 8 if deadline_at is not None else float("inf"))
+                       deadline_at - reserve if deadline_at is not None else float("inf"))
         try:
             if source_key in nebraska_library_ics.SOURCES:
                 payload = fetch_ical(source["feed_url"], "text/calendar", respect_robots=True,
@@ -5157,6 +5163,9 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
         }
         staged = 0
         incremental_plan = None
+        if (source.get("kind") == "ical" and output["p_error"] == "publisher_pacing_deferred"
+                and getattr(exc, "pacing_detail", None)):
+            output.update(exc.pacing_detail)
         failure = failure_details(output["p_error"],
                                   expected_source_error=isinstance(exc, PreviewError), phase=phase)
     # A failed result is returned only after its source error/hold has been
@@ -5357,6 +5366,8 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                 expected_source_error=isinstance(exc, PreviewError), phase="staging")
     _observe_collection_phase(observe_phase, "record", operation=preview_rpc)
     if html or ical or publisher_media or civic:
+        if "p_stage" in output:
+            preview_rpc = "community_collector_record_pacing_deferral"
         supabase_rpc(preview_rpc, {**output, **pacing_rpc_fields(pacing)})
         if publisher_handoff is not None and not pacing["wait_unbounded"]:
             # The server starts its durable wait while recording the preview.
