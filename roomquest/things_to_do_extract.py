@@ -6,6 +6,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from roomquest import things_to_do_directory as directory
 from roomquest import things_to_do_fairfax as fairfax
 from roomquest.things_to_do_search import canonical_url
 
@@ -45,7 +46,10 @@ def _nodes(value, depth=0):
 
 def parse_page(raw, url, context):
     if in_scope(url, context) and fairfax.applies(url, context):
-        return fairfax.parse_page(raw, url, context)  # reviewed publisher layout
+        found = fairfax.parse_page(raw, url, context)  # reviewed publisher layout
+        return found or directory.records(raw, url, context, root_selector=fairfax.ROOT,
+                                          exclude=fairfax.EXCLUDE, locality=fairfax.locality_ok,
+                                          in_scope=in_scope)
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
     soup = BeautifulSoup(raw, "html.parser")
@@ -118,21 +122,60 @@ def parse_page(raw, url, context):
                                "title": title, "source_url": url, "extracted_from_url": url,
                                "location_text": location, "source_key": context["source_key"],
                                "evidence_level": "detail"})
+    if not candidates:
+        # Directory pages: cards, sections and accordion panels, each with
+        # its own address and identity (evergreen-v3).
+        candidates = directory.records(raw, url, context, in_scope=in_scope)
+        if not candidates and directory.client_only_accordion(raw) and not discover_links(raw, url, context):
+            raise ValueError("accordion_content_not_in_html")
     return candidates
 
 
 def discover_links(raw, url, context):
     if in_scope(url, context) and fairfax.applies(url, context):
-        return fairfax.discover_links(raw, url, context)
+        found = directory.leads(raw, url, context, root_selector=fairfax.ROOT,
+                                exclude=fairfax.EXCLUDE, in_scope=in_scope)
+        for link in fairfax.discover_links(raw, url, context):
+            if link not in found:
+                found.append(link)
+        pages = set(index_links(raw, url, context))
+        return [link for link in found
+                if link not in pages and not fairfax.SKIP_PATH.search(urlsplit(link).path)][:40]
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
     soup = BeautifulSoup(raw, "html.parser")
-    links = []
+    # Card-list links first, then reviewed JSON-LD items that live on their
+    # own pages, then keyword-matched content links. Pagination is separate.
+    pages = set(index_links(raw, url, context))
+    links = [link for link in directory.leads(raw, url, context, in_scope=in_scope) if link not in pages]
+    for script in soup.select('script[type="application/ld+json"]')[:20]:
+        if len(script.get_text()) > 100_000:
+            continue
+        try:
+            nodes = list(_nodes(json.loads(script.get_text())))[:100]
+        except (ValueError, RecursionError):
+            continue
+        for node in nodes:
+            kinds = node.get("@type", [])
+            kinds = [kinds] if isinstance(kinds, str) else kinds
+            target = node.get("url") if isinstance(node.get("url"), str) else None
+            if not isinstance(kinds, list) or not TYPES.intersection(k for k in kinds if isinstance(k, str)) or not target:
+                continue
+            target = directory.crawl_url(target, url)
+            if target and target != url and target not in links and target not in pages and in_scope(target, context):
+                links.append(target)
     for link in soup.select("main a[href], article a[href]")[:500]:
-        target = canonical_url(urljoin(url, link.get("href", "")))
-        if (target and target != url and target not in links and in_scope(target, context)
+        target = directory.crawl_url(link.get("href", ""), url)
+        if (target and target != url and target not in links and target not in pages and in_scope(target, context)
                 and HINT.search(link.get_text(" ", strip=True) + " " + urlsplit(target).path)):
             links.append(target)
-        if len(links) == 40:
+        if len(links) >= 40:
             break
-    return links
+    return links[:40]
+
+
+def index_links(raw, url, context):
+    """Following pages of the same directory; the database caps them per source."""
+    if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
+        raise ValueError("invalid_activity_scope")
+    return directory.index_links(raw, url, context, in_scope=in_scope)

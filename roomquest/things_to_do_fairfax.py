@@ -43,6 +43,17 @@ SKIP_PATH = re.compile(r"(?:^/parks/sites/|^/parks/contact/|-location$|/events?$
                        r"|/(?:rules|hours|operational-hours|holiday-hours)$|\.(?:pdf|jpe?g|png|docx?)$)", re.I)
 
 
+ROOT = ".department-detail-rightcolumn"
+# The page's own facility Location block belongs to parse_page, never to the
+# directory reader; the HQ contact card sits outside ROOT.
+EXCLUDE = ("article.location",)
+
+
+def locality_ok(city, state, postal, context):
+    """Directory-reader locality check: the reviewed Fairfax County postal list."""
+    return state == "VA" and city.casefold() in POSTAL_LOCALITIES and bool(ZIP.match(postal or ""))
+
+
 def applies(url, context):
     """True only for the reviewed Fairfax County parks scope."""
     value = canonical_url(url) if isinstance(url, str) else None
