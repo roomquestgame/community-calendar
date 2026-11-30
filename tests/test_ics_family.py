@@ -17,6 +17,22 @@ def test_shared_dispatch_preserves_identity_and_transport(key):
  assert fetch.call_args.kwargs['respect_robots']==key.startswith('municipal_mapsee_')
 
 
+def test_ics_batch_keeps_valid_starts_when_publisher_end_precedes_start():
+    start = datetime.strptime(START, '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)
+    early_end = (start - timedelta(hours=19)).strftime('%Y%m%dT%H%M%SZ')
+    valid_end = start + timedelta(hours=2)
+    raw = feed(2).replace(f'DTSTART:{START}\r\n',
+                          f'DTSTART:{START}\r\nDTEND:{early_end}\r\n', 1)
+    first, second = raw.rsplit(f'DTSTART:{START}\r\n', 1)
+    raw = f'{first}DTSTART:{START}\r\nDTEND:{valid_end:%Y%m%dT%H%M%SZ}\r\n{second}'
+    rows = parse(raw, source('metro_fixture'))
+
+    assert [(row['id'], row['starts_at'], row['ends_at']) for row in rows] == [
+        ('event-0', start.isoformat(), None),
+        ('event-1', start.isoformat(), valid_end.isoformat()),
+    ]
+
+
 def test_reviewed_raleigh_legacy_ics_checks_publisher_and_keeps_description():
     key = "municipal_78278a6e98fb935c1bade8f8"
     reviewed = {**source(key), "feed_url": "https://unitedarts.org/events/?ical=1"}
