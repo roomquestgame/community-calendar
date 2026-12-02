@@ -10,7 +10,6 @@ record has a server-acknowledged stage receipt.
 """
 import base64
 import binascii
-from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -39,7 +38,7 @@ def _raw(obj):
         _fail()
 
 
-def _validate_state(state, *, source_key=None, feed_url=None, adapter=None, at=None):
+def _validated_state_bytes(state, *, source_key=None, feed_url=None, adapter=None, at=None):
     if not isinstance(state, dict) or set(state) != {
             'progress', 'pages', 'phase', 'records', 'stage_cursor'}:
         _fail()
@@ -73,9 +72,10 @@ def _validate_state(state, *, source_key=None, feed_url=None, adapter=None, at=N
         _fail('records_invalid')
     if len({(row['id'],row['starts_at']) for row in records}) != len(records):
         _fail('duplicate_record')
-    if len(_raw(state)) > MAX_EXPANDED:
+    raw = _raw(state)
+    if len(raw) > MAX_EXPANDED:
         _fail('size_limit')
-    return state
+    return raw
 
 
 def new(source, tasks, *, allowed_hosts, start, end, at=None):
@@ -87,8 +87,6 @@ def new(source, tasks, *, allowed_hosts, start, end, at=None):
                           allowed_hosts=allowed_hosts,start=start,end=end,at=at)
     state={'progress':cursor,'pages':[],'phase':'fetch','records':[],
            'stage_cursor':0}
-    _validate_state(state, source_key=source['source_key'],
-                    feed_url=source['feed_url'], adapter=source['platform_adapter'],at=at)
     return encode(source,state,at=at)
 
 
@@ -96,9 +94,8 @@ def encode(source, state, *, at=None):
     """Bounded immutable checkpoint envelope; DB still owns the CAS revision."""
     if not isinstance(source,dict):
         _fail('source_invalid')
-    _validate_state(state,source_key=source.get('source_key'),
-                    feed_url=source.get('feed_url'),adapter=source.get('platform_adapter'),at=at)
-    raw = _raw(state)
+    raw = _validated_state_bytes(state,source_key=source.get('source_key'),
+                          feed_url=source.get('feed_url'),adapter=source.get('platform_adapter'),at=at)
     compressed = zlib.compress(raw, 9)
     envelope = {
         'version': VERSION,
@@ -146,7 +143,7 @@ def decode(source, envelope, *, at=None):
         state=json.loads(raw)
     except (ValueError, TypeError, UnicodeDecodeError, RecursionError):
         _fail()
-    _validate_state(state,source_key=source['source_key'],
+    _validated_state_bytes(state,source_key=source['source_key'],
                     feed_url=source['feed_url'],adapter=source['platform_adapter'],at=at)
     if envelope['started_at'] != state['progress']['started_at']:
         _fail('identity_changed')
@@ -164,10 +161,9 @@ def add_verified_requests(source, envelope, urls, *, scope_verified=False, at=No
     state=decode(source,envelope,at=at)
     if state['phase'] != 'fetch':
         _fail('phase_invalid')
-    result=deepcopy(state)
-    result['progress']=progress.extend_verified_tasks(
+    state['progress']=progress.extend_verified_tasks(
         state['progress'], urls, scope_verified=scope_verified, at=at)
-    return encode(source,result,at=at)
+    return encode(source,state,at=at)
 
 
 def acknowledge_page(source, envelope, url, body, *, next_link=None,
@@ -181,12 +177,11 @@ def acknowledge_page(source, envelope, url, body, *, next_link=None,
         state['progress'],url,hashlib.sha256(body.encode('utf-8')).hexdigest(),
         next_link=next_link,next_link_scope_verified=next_link_scope_verified,
         terminal=terminal,at=at)
-    output=deepcopy(state)
-    output['progress']=cursor
-    output['pages'].append({'url':url,'body':body})
+    state['progress']=cursor
+    state['pages'].append({'url':url,'body':body})
     if progress.complete(cursor,at=at):
-        output['phase']='project'
-    return encode(source,output,at=at)
+        state['phase']='project'
+    return encode(source,state,at=at)
 
 
 def prepare_staging(source, envelope, rows, *, at=None):
@@ -195,11 +190,10 @@ def prepare_staging(source, envelope, rows, *, at=None):
     if (state['phase'] != 'project' or not isinstance(rows,list)
             or len(rows) > MAX_RECORDS):
         _fail('stage_not_ready')
-    output=deepcopy(state)
-    output['records']=deepcopy(rows)
-    output['stage_cursor']=0
-    output['phase']='done' if not rows else 'stage'
-    return encode(source,output,at=at)
+    state['records']=rows
+    state['stage_cursor']=0
+    state['phase']='done' if not rows else 'stage'
+    return encode(source,state,at=at)
 
 
 def acknowledge_stage(source, envelope, confirmed_count, *, at=None):
@@ -209,11 +203,10 @@ def acknowledge_stage(source, envelope, confirmed_count, *, at=None):
             or not 1 <= confirmed_count <= MAX_STAGE_BATCH
             or state['stage_cursor']+confirmed_count > len(state['records'])):
         _fail('stage_receipt_invalid')
-    output=deepcopy(state)
-    output['stage_cursor']+=confirmed_count
-    if output['stage_cursor'] == len(output['records']):
-        output['phase']='done'
-    return encode(source,output,at=at)
+    state['stage_cursor']+=confirmed_count
+    if state['stage_cursor'] == len(state['records']):
+        state['phase']='done'
+    return encode(source,state,at=at)
 
 
 def ready_to_publish(source, envelope, *, at=None):
