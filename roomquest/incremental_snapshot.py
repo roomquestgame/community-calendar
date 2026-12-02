@@ -20,12 +20,16 @@ import json
 from pathlib import Path
 import re
 from threading import Lock
+from time import monotonic
 from uuid import UUID
 
 VERSION = 1
 MAX_EVENTS = 500
+LARGE_ICAL_MAX_EVENTS = 1024
+BASELINE_PAGE_SIZE = 100
 MAX_REQUESTS = 32
 MAX_REQUEST_BYTES = 32_000
+MAX_RECEIPT_BYTES = 600_000
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _CATEGORIES = frozenset(("ical", "wordpress", "jsonld", "squarespace", "localist", "chambermate", "chambermaster", "parks", "rss"))
 _capture = ContextVar("collector_incremental_snapshot", default=None)
@@ -314,6 +318,11 @@ class Snapshot:
         })
         self._source = dict(source)
         self._detail_parser_context = None
+        self._max_events = (LARGE_ICAL_MAX_EVENTS
+                            if claim.get("large_ical_manifest") is True
+                            and collection_context.get("p_category") == "ical"
+                            and source.get("kind") == source.get("platform_adapter") == "ical"
+                            else MAX_EVENTS)
         self.baseline_id = claim.get("baseline_id")
         if self.baseline_id is not None:
             try:
@@ -322,6 +331,7 @@ class Snapshot:
                 self.baseline_id = None
         reusable = self.baseline_id is not None and claim.get("context_hash") == self.context_hash
         self._baseline = {}
+        self._baseline_member_count = claim.get("baseline_member_count") if reusable else None
         self._requests = {}
         self._observations = {}
         self._uncacheable = set()
@@ -329,7 +339,7 @@ class Snapshot:
         if reusable:
             try:
                 manifest = claim.get("events", [])
-                if not isinstance(manifest, list) or len(manifest) > MAX_EVENTS:
+                if not isinstance(manifest, list) or len(manifest) > self._max_events:
                     raise ValueError
                 for item in manifest:
                     identity = _identity(item)
@@ -347,9 +357,42 @@ class Snapshot:
                             and _HASH.fullmatch(item.get("body_hash", ""))):
                         self._requests[item["request_hash"]] = item
 
+    def load_baseline_pages(self, rpc, deadline):
+        count = self._baseline_member_count
+        if (self._max_events != LARGE_ICAL_MAX_EVENTS or type(count) is not int
+                or not 1 <= count <= self._max_events):
+            return
+        baseline = {}
+        for offset in range(0, count, BASELINE_PAGE_SIZE):
+            timeout = deadline - monotonic()
+            if timeout <= 0:
+                return
+            expected_next = offset + BASELINE_PAGE_SIZE
+            if expected_next >= count:
+                expected_next = None
+            page = rpc("community_collector_read_incremental_baseline_page", {
+                **self.collection_context, "p_source_key": self.source_key,
+                "p_baseline_id": self.baseline_id, "p_policy_context": self.policy_context,
+                "p_context_hash": self.context_hash, "p_member_count": count, "p_offset": offset,
+            }, timeout=timeout)
+            if (not isinstance(page, dict) or page.get("baseline_id") != self.baseline_id
+                    or page.get("offset") != offset or page.get("next_offset") != expected_next
+                    or not isinstance(page.get("events"), list)
+                    or len(page["events"]) > min(BASELINE_PAGE_SIZE, count - offset)):
+                return
+            try:
+                for item in page["events"]:
+                    identity = _identity(item)
+                    if identity in baseline or not _HASH.fullmatch(item.get("hash", "")):
+                        return
+                    baseline[identity] = item["hash"]
+            except (ValueError, TypeError, AttributeError):
+                return
+        self._baseline = baseline
+
     def plan(self, events, output):
         """Return complete membership plus changed bodies, or exact legacy mode."""
-        if (not isinstance(events, list) or len(events) > MAX_EVENTS
+        if (not isinstance(events, list) or len(events) > self._max_events
                 or output.get("p_error") is not None
                 or type(output.get("p_future_count")) is not int
                 or output["p_future_count"] != len(events)
@@ -370,8 +413,13 @@ class Snapshot:
                     changed.append({"event": event, "hash": hashed})
         except (ValueError, TypeError, AttributeError, OverflowError):
             return None
-        return {"events": sorted(manifest, key=lambda row: (row["id"], row["starts_at"])),
+        plan = {"events": sorted(manifest, key=lambda row: (row["id"], row["starts_at"])),
                 "changed": changed}
+        if len(events) > MAX_EVENTS:
+            receipt = self.receipt(plan)
+            if len(json.dumps(receipt, ensure_ascii=False, allow_nan=False).encode("utf-8")) > MAX_RECEIPT_BYTES:
+                return None
+        return plan
 
     def receipt(self, plan):
         with self._lock:

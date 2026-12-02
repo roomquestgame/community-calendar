@@ -17,6 +17,7 @@ from roomquest.atlantic_city_cardboard_arena import CHECKPOINT_KEYS as ATLANTIC_
 from roomquest.atlantic_city_local_venues import CHECKPOINT_KEYS as ATLANTIC_LOCAL_VENUE_CHECKPOINT_KEYS
 from roomquest.preview_worker import PreviewError, supabase_rpc, _process_claimed_source
 from roomquest import national_feed_worker
+from roomquest.incremental_snapshot import LARGE_ICAL_MAX_EVENTS, MAX_EVENTS
 
 CATEGORIES = frozenset(('ical', 'wordpress', 'jsonld', 'squarespace', 'library',
                         'rss', 'localist', 'socrata', 'chambermaster', 'chambermate', 'parks', 'html', 'revize'))
@@ -76,7 +77,9 @@ def _observe_incremental_completion(source, observation):
                 or type(observation.get('publication_required')) is not bool):
             return
         total = counts['changed'] + counts['confirmed']
-        if (total > 500 or any(value > total for key, value in counts.items()
+        claim = source.get('incremental_snapshot') or {}
+        limit = LARGE_ICAL_MAX_EVENTS if claim.get('large_ical_manifest') is True else MAX_EVENTS
+        if (total > limit or any(value > total for key, value in counts.items()
                                if key not in ('changed', 'confirmed'))):
             return
         _LOGGER.info(json.dumps({

@@ -106,6 +106,64 @@ def test_first_snapshot_has_bounded_changed_batches_and_full_membership():
     assert all(payload["p_ticket"] == TICKET["p_ticket"] for _, payload in db.calls)
 
 
+def test_large_ical_reads_baseline_pages_and_seals_one_complete_manifest():
+    original = [event(f"{index:04d}-é") for index in range(989)]
+    src = source()
+    src["incremental_snapshot"]["large_ical_manifest"] = True
+    src = accepted_baseline(src, original)
+    claim = src["incremental_snapshot"]
+    entries = claim.pop("events")
+    claim.update(events=[], large_ical_manifest=True, baseline_member_count=len(entries))
+
+    class PagedDatabase(Database):
+        def __call__(self, path, payload, **kwargs):
+            if path.endswith("read_incremental_baseline_page"):
+                self.calls.append((path, deepcopy(payload)))
+                offset = payload["p_offset"]
+                end = offset + 100
+                return {"baseline_id": BASELINE_ID, "offset": offset,
+                        "next_offset": end if end < len(entries) else None,
+                        "events": entries[offset:end]}
+            return super().__call__(path, payload, **kwargs)
+
+    changed = {**original[500], "title": "Revised title"}
+    rows = original[1:500] + [changed] + original[501:] + [event("new")]
+    result, db = process(src, rows, db=PagedDatabase())
+    pages = [payload for path, payload in db.calls if path.endswith("read_incremental_baseline_page")]
+    assert [page["p_offset"] for page in pages] == list(range(0, 989, 100))
+    assert all(page["p_ticket"] == TICKET["p_ticket"] for page in pages)
+    assert all(page["p_baseline_id"] == BASELINE_ID and page["p_member_count"] == 989 for page in pages)
+    assert result["staged"] == 2
+    assert [member["event"]["id"] for member in db.changed] == [changed["id"], "new"]
+    assert len(db.completions) == 1
+    receipt_ids = {member["id"] for member in db.completions[0]["p_receipt"]["events"]}
+    assert receipt_ids == {row["id"] for row in rows}
+
+
+def test_incomplete_baseline_page_read_does_not_reuse_a_prefix():
+    rows = [event(index) for index in range(101)]
+    src = accepted_baseline(source(), rows)
+    claim = src["incremental_snapshot"]
+    entries = claim.pop("events")
+    claim.update(events=[], large_ical_manifest=True, baseline_member_count=len(entries))
+    page = {"baseline_id": BASELINE_ID, "offset": 0, "next_offset": 100, "events": entries[:100]}
+    with inc.capture_snapshot(src, TICKET) as snapshot:
+        snapshot.load_baseline_pages(Mock(side_effect=[page, None]), inc.monotonic() + 4)
+        assert len(snapshot.plan(rows, preview(rows, src))["changed"]) == len(rows)
+
+
+def test_large_ical_requires_capability_and_respects_completion_byte_cap():
+    rows = [event(index) for index in range(501)]
+    src = source()
+    with inc.capture_snapshot(src, TICKET) as snapshot:
+        assert snapshot.plan(rows, preview(rows, src)) is None
+    src["incremental_snapshot"]["large_ical_manifest"] = True
+    with inc.capture_snapshot(src, TICKET) as snapshot:
+        assert snapshot.plan(rows, preview(rows, src)) is not None
+        wide_rows = [event(f"{index:04d}" + "🗓" * 176) for index in range(800)]
+        assert snapshot.plan(wide_rows, preview(wide_rows, src)) is None
+
+
 @pytest.mark.parametrize("changes", [
     {"venue_address": "2 Changed St", "description": "Updated"},
     {"event_url": "https://events.thelibrarydistrict.org/event/17130479"},

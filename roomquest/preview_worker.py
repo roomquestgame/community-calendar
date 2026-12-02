@@ -4408,6 +4408,7 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
                "community_collector_feedzilla_capture_read", "community_collector_feedzilla_capture_write",
                "community_collector_feedzilla_capture_stage",
                "community_collector_stage_incremental", "community_collector_complete_incremental",
+               "community_collector_read_incremental_baseline_page",
                "community_collector_read_ical_cache", "community_collector_save_ical_cache",
                "community_collector_touch_ical_cache",
                "community_collector_record_ical_http_metric",
@@ -5174,6 +5175,13 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                 validate_record(event, source)
         phase = "staging"
         _observe_collection_phase(observe_phase, "stage")
+        if incremental is not None:
+            try:
+                incremental.load_baseline_pages(supabase_rpc, min(deadline - 5, monotonic() + 4))
+            except PreviewError:
+                # Missing optional evidence makes the collector send bodies.
+                # Completion still verifies every occurrence against its lease.
+                pass
         incremental_plan = incremental.plan(events, output) if incremental is not None else None
         if incremental_plan is not None:
             operation = "community_collector_stage_incremental"
