@@ -199,7 +199,7 @@ def _scoped_ical_parser_context():
     return _scoped_ical_parser_digest(Path(__file__).resolve().parent.parent)
 
 
-def parser_context(source=None):
+def _publisher_semantic_context(source=None):
     source_key = source.get("source_key") if isinstance(source, dict) else None
     if (isinstance(source, dict)
             and source.get("ical_optimization_enabled") is True
@@ -215,7 +215,24 @@ def parser_context(source=None):
                             "normalization": NORMALIZATION_VERSION})
     # The full prior fingerprint remains unchanged for every other source,
     # as well as when the scoped parser's imports/functions cannot be proven.
-    return _global_parser_context()
+    return None
+
+
+def parser_context(source=None):
+    """Context for reusing normalized detail evidence without reparsing it."""
+    return _publisher_semantic_context(source) or _global_parser_context()
+
+
+def manifest_context(source):
+    """Current parsing plus exact event hashes proves normalized-body equality.
+
+    Incidental code edits must not turn every body into a changed event. The
+    complete current window is still parsed, and each normalized event is
+    hashed. Source configuration and server staging/publication policy checks
+    remain independent. Cached parsed details keep their parser context below.
+    Preserve the deployed enrolled-ICS context to avoid needless rebaselining.
+    """
+    return _publisher_semantic_context(source) or "current-normalized-event-manifest-v1"
 
 
 def request_hash(url, accept):
@@ -291,10 +308,12 @@ class Snapshot:
         self.collection_context = dict(collection_context)
         self.policy_context = claim["policy_context"]
         self.context_hash = fingerprint({
-            "version": VERSION, "parser": parser_context(source),
+            "version": VERSION, "parser": manifest_context(source),
             "source": {key: value for key, value in source.items()
                        if key not in ("incremental_snapshot", "action")},
         })
+        self._source = dict(source)
+        self._detail_parser_context = None
         self.baseline_id = claim.get("baseline_id")
         if self.baseline_id is not None:
             try:
@@ -374,6 +393,11 @@ class Snapshot:
             }),
             "events": plan["events"], "requests": observations, "not_modified": False,
         }
+
+    def detail_parser_context(self):
+        if self._detail_parser_context is None:
+            self._detail_parser_context = parser_context(self._source)
+        return self._detail_parser_context
 
     def detail_baseline(self, url, accept):
         context = _detail.get()
@@ -481,7 +505,9 @@ def detail_request(url, accept, event):
     if snapshot is not None:
         identity = _identity(event)
         context = (request_hash(url, accept), fingerprint({
-            "parser": snapshot.context_hash, "kind": "chambermaster_ical_v1",
+            "parser": snapshot.context_hash,
+            "detail_parser": snapshot.detail_parser_context(),
+            "kind": "chambermaster_ical_v1",
             "id": identity[0], "starts_at": identity[1],
         }))
     token = _detail.set(context)

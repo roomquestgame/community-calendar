@@ -1,3 +1,6 @@
+## December 2 — normalized manifest context efficiency
+See [the context proof and validation](journal/2026-12-02-manifest-context.md). Complete current-window normalized event hashes now retain baseline reuse across unrelated package edits, while parser-dependent normalized detail caching keeps its own conservative fingerprint. Source configuration, server policy/row-version proofs, full membership and existing enrolled-ICS contexts remain authoritative. Eight focused local no-network unittest cases passed. Production deployment/readback pending; the coordinated >500-event protocol remains open.
+
 # iCal pacing before successful worker handoff
 
 ## November 23, 2026 — Communico source-link correction
