@@ -24,6 +24,7 @@ CATEGORIES = frozenset(('ical', 'wordpress', 'jsonld', 'squarespace', 'library',
 
 MAX_HANDOFF_WAIT_SECONDS = 2
 FINISH_TIMEOUT_SECONDS = 5
+PUBLICATION_TIMEOUT_SECONDS = 12
 # api/html_demand.py and api/category_demand.py both have maxDuration=60.
 # Preserve additional time for response handling and invocation overhead.
 INVOCATION_BUDGET_SECONDS = 60
@@ -689,11 +690,23 @@ def collect_category(category, ticket):
                     # membership. A missing flag keeps the legacy publish call.
                     outcome = 'complete'
                     return result
-            # A source-bound ten-row publication call, with a shared database cap.
-            # Remaining rows retain their checkpoint and dispatch a continuation.
+            # Each call keeps its own transaction, page limit, and capacity check.
             diagnostics.observe('publish', operation='community_collector_publish_category')
-            published = supabase_rpc('community_collector_publish_category', args, timeout=12)
+            published = supabase_rpc('community_collector_publish_category', args,
+                                     timeout=PUBLICATION_TIMEOUT_SECONDS)
             result['publication'] = published
+            seen = published.get('seen')
+            if (category == 'ical' and source['action'] == 'publish'
+                    and published.get('outcome') == 'continued'
+                    and published.get('more') is True and type(seen) is int and seen > 0
+                    and published.get('bulk_renewed') == seen
+                    and monotonic() + PUBLICATION_TIMEOUT_SECONDS + FINISH_TIMEOUT_SECONDS
+                    + FINISH_MARGIN_SECONDS <= diagnostics.started + INVOCATION_BUDGET_SECONDS):
+                # One additional page amortizes the callback and next claim.
+                # Leave any further work to the existing round-robin dispatch.
+                continuation = supabase_rpc('community_collector_publish_category', args,
+                                             timeout=PUBLICATION_TIMEOUT_SECONDS)
+                result['publication_continuation'] = continuation
             outcome = 'busy' if published.get('outcome') in ('busy', 'idle') else 'complete'
             if (category == 'ical' and source['action'] == 'collect'
                     and result.get('complete') == 1 and result.get('failed') == 0

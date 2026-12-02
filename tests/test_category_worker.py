@@ -109,6 +109,53 @@ def test_ical_idle_publication_needs_explicit_successful_completion(collection_r
     assert rpc.call_args_list[-1].args[1]['p_outcome'] == 'busy'
 
 
+@pytest.mark.parametrize('second_outcome', ['completed', 'continued', 'busy', 'idle'])
+def test_ical_bulk_publication_reuses_lease_for_one_more_page(second_outcome):
+    first = {'outcome': 'continued', 'more': True, 'seen': 10, 'bulk_renewed': 10}
+    second = {'outcome': second_outcome}
+    with patch.object(w, 'supabase_rpc', side_effect=[
+            {'action': 'publish'}, first, second, True]) as rpc:
+        result = w.collect_category('ical', 'ticket')
+    assert result['publication'] == first
+    assert result['publication_continuation'] == second
+    assert [call.args[0] for call in rpc.call_args_list] == [
+        'community_collector_claim_category', 'community_collector_publish_category',
+        'community_collector_publish_category', 'community_collector_finish_category']
+    assert rpc.call_args_list[1] == rpc.call_args_list[2]
+    assert rpc.call_args.args[1]['p_outcome'] == 'complete'
+
+
+def test_ical_second_publication_failure_uses_existing_finish_recovery():
+    first = {'outcome': 'continued', 'more': True, 'seen': 10, 'bulk_renewed': 10}
+    with patch.object(w, 'supabase_rpc', side_effect=[
+            {'action': 'publish'}, first, PreviewError('database_unavailable'), True]) as rpc:
+        with pytest.raises(PreviewError, match='database_unavailable'):
+            w.collect_category('ical', 'ticket')
+    assert [call.args[0] for call in rpc.call_args_list].count('community_collector_finish_category') == 1
+    assert rpc.call_args.args[1]['p_outcome'] == 'failed'
+
+
+@pytest.mark.parametrize('category,action,receipt,elapsed', [
+    ('ical', 'publish', {'bulk_renewed': 9}, 0),
+    ('ical', 'publish', {'more': False}, 0),
+    ('ical', 'publish', {'outcome': 'completed'}, 0),
+    ('ical', 'publish', {}, 41),
+    ('ical', 'collect', {}, 0),
+    ('wordpress', 'publish', {}, 0),
+])
+def test_publication_continuation_requires_fast_ical_publish_page(category, action, receipt, elapsed):
+    first = {'outcome': 'continued', 'more': True, 'seen': 10, 'bulk_renewed': 10, **receipt}
+    with patch.object(w, 'monotonic', side_effect=[100, 100 + elapsed]), \
+            patch.object(w, '_process_claimed_source',
+                         return_value={'complete': 1, 'failed': 0, 'staged': 0}), \
+            patch.object(w, 'supabase_rpc', side_effect=[
+                {'action': action}, first, True]) as rpc:
+        result = w.collect_category(category, 'ticket')
+    assert result['publication'] == first
+    assert 'publication_continuation' not in result
+    assert [call.args[0] for call in rpc.call_args_list].count('community_collector_publish_category') == 1
+
+
 def test_ical_recording_failure_cannot_release_successful_collection_slot():
     from roomquest import preview_worker as preview
     calls = []
