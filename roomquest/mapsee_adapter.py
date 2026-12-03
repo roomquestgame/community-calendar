@@ -283,7 +283,14 @@ def parse_tribe(data, *, strict_public=False, retain_description=False, utc_defa
         if not isinstance(e,dict):raise ValueError("unsupported_wordpress_payload")
         if strict_public and e.get("status") != "publish":continue
         if e.get("status") in {"cancelled","canceled","trash"}:continue
-        if strict_public and e.get("event_status") in ("cancelled", "canceled", "postponed"):continue
+        event_status = e.get("event_status")
+        # Some Tribe publishers leave event_status unset and add a standalone
+        # cancellation suffix to the public title (including HTML-encoded dashes).
+        if event_status in ("cancelled", "canceled") or re.search(
+            r"\s+[–—-]\s+cancell?ed$", plain(e.get("title")), re.IGNORECASE
+        ):
+            continue
+        if strict_public and event_status == "postponed":continue
         if strict_public and any(e.get(k) in (True, 1, "1", "true") for k in
                ("hide_from_listings", "is_virtual", "virtual", "all_day")):continue
         tz=e.get("timezone")
