@@ -15,6 +15,7 @@ from time import sleep
 from threading import Lock
 import ipaddress
 import json
+import logging
 import os
 import re
 import socket
@@ -4389,6 +4390,51 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
     }
 
 
+_COMPLETION_REJECTIONS = {
+    "Invalid incremental completion": "invalid_completion",
+    "Invalid incremental counts or contexts": "invalid_counts_or_contexts",
+    "Invalid incremental manifest member": "invalid_manifest_member",
+    "Duplicate incremental manifest member": "duplicate_manifest_member",
+    "Invalid conditional request receipt": "invalid_request_receipt",
+    "Invalid conditional detail receipt": "invalid_detail_receipt",
+    "Duplicate conditional request receipt": "duplicate_request_receipt",
+    "Incomplete incremental manifest acknowledgements": "incomplete_manifest_acknowledgements",
+    "Incremental preview did not complete": "preview_did_not_complete",
+    "Location skip proof changed": "location_skip_proof_changed",
+    "Schedule-only publication proof changed": "schedule_proof_changed",
+    "Incomplete Virginia photo extraction": "incomplete_photo_extraction",
+    "Incomplete Virginia photo staging": "incomplete_photo_staging",
+    "Unclaimed Virginia publisher": "unclaimed_publisher",
+    "Invalid preview result": "invalid_preview_result",
+    "Invalid publisher pacing metadata": "invalid_pacing_metadata",
+    "Incomplete registered native content extraction": "incomplete_native_extraction",
+    "Incomplete registered native content staging": "incomplete_native_staging",
+}
+
+
+def _observe_completion_rejection(error):
+    """Log only fixed reason codes from the private completion contract."""
+    if error.code != 400:
+        return
+    try:
+        raw = error.read(4097)
+        if len(raw) > 4096:
+            return
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or payload.get("code") != "22023"
+                or not isinstance(payload.get("message"), str)):
+            return
+        reason = _COMPLETION_REJECTIONS.get(payload["message"], "other_validation")
+        logging.getLogger(__name__).warning(json.dumps({
+            "event": "collector_incremental_completion_rejected",
+            "sqlstate": "22023",
+            "reason": reason,
+        }, separators=(",", ":"), sort_keys=True))
+    except Exception:
+        # Diagnostics must never replace the original transport exception.
+        pass
+
+
 def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
     """Call ONLY the preview-scoped RPCs. The service_role key never leaves Supabase.
 
@@ -4445,7 +4491,11 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
             if len(raw) > maximum:
                 raise PreviewError("database_unavailable")
             return json.loads(raw.decode()) if raw else None
-    except (HTTPError, URLError, ValueError, OSError) as exc:
+    except HTTPError as exc:
+        if path == "community_collector_complete_incremental":
+            _observe_completion_rejection(exc)
+        raise PreviewError("database_unavailable") from exc
+    except (URLError, ValueError, OSError) as exc:
         raise PreviewError("database_unavailable") from exc
 
 
