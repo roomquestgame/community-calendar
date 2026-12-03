@@ -359,3 +359,17 @@ def test_registered_query_route_preserves_endpoint_and_checks_public_status():
     assert [str(r['id']) for r in rows] == ['1']
     assert requested[0].path == '/calendar/'
     assert parse_qs(requested[0].query)['rest_route'] == ['/tribe/events/v1/events']
+
+
+def test_tribe_excludes_explicit_cancellation_suffix_in_both_public_modes():
+    from roomquest.mapsee_adapter import parse_tribe
+
+    rows = [
+        dict(event(1), status='publish', title='Afro-Cuban Jazz &#8211; CANCELED'),
+        dict(event(2), status='publish', title='Wine + Dine – Cancelled'),
+        dict(event(3), status='publish', event_status='cancelled'),
+        dict(event(4), status='publish', title='Cancelled Flights – a jazz concert'),
+    ]
+    for strict_public in (False, True):
+        result = parse_tribe({'events': rows}, strict_public=strict_public)
+        assert [row['id'] for row in result] == ['4']
