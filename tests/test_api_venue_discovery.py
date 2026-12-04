@@ -355,3 +355,16 @@ def test_rover_is_not_called_after_access_denial_or_ambiguous_subscriptions():
         result=discover(source,fetch=fetch,research=lambda *a,**kw: pytest.fail("no research"))
         assert result["p_feed_url"] is None
         assert result["p_reason"] in ("calendar_access_denied","multiple_calendar_links")
+
+
+def test_branded_domain_and_street_verify_logo_only_venue():
+    website = "https://www.rivercitypinballclub.com/"
+    source = lead("The River City Pinball Club Inc", website, website,
+                  "9550 Midlothian Turnpike suite 106, Richmond, VA 23235, USA")
+    source["origin"] = "discovery"
+    html = "<title>Club Home</title><p>9550 Midlothian Turnpike #106, Richmond, VA 23235</p>"
+    assert venue_proof(html, website, source) == "name_and_street"
+    assert venue_proof(html.replace("9550", "9551"), website, source) is None
+    assert venue_proof(html.replace("Richmond", "Norfolk"), website, source) is None
+    assert venue_proof(html, "https://rivercitypinballclub.example.com/", source) is None
+    assert venue_proof(html, website, {**source, "name": "The River City Inc"}) is None
