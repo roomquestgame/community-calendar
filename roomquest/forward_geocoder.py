@@ -303,7 +303,7 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
         return bool(result_city and result_city == expected_city)
     if kind not in ACCEPTED_ACCURACY_TYPES:
         return False
-    if not result_city or result_city != expected_city:
+    if not result_city:
         return False
 
     # Compare the physical building street fields, not a provider's optional
@@ -315,6 +315,18 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
         ("predirectional", "street", "suffix", "postdirectional")
     ).strip())
     expected_core = _street_without_number_and_unit(expected_street)
+    if result_city != expected_city:
+        # A rooftop in the publisher's ZIP can use a postal city label and
+        # omit the suite. Require the complete physical building identity.
+        return bool(
+            kind in {"rooftop", "point"}
+            and expected_postal
+            and result_postal[:5] == expected_postal[:5]
+            and ("-" not in expected_postal or result_postal == expected_postal)
+            and provider_core
+            and provider_core == expected_core
+            and result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0]
+        )
     if (provider_core != expected_core and expected_postal and result_postal
             and expected_postal != result_postal):
         # The new lexical equivalence must not discard a supplied ZIP conflict.
