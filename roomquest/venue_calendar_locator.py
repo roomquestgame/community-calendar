@@ -33,6 +33,7 @@ MAX_SOURCE_BYTES = 1_000_000
 MAX_PAGES = 2
 MAX_FEEDS = 2
 MAX_REQUESTS = 4   # Beyond the verified website page already fetched.
+MEETUP_GROUP = re.compile(r"https://www[.]meetup[.]com/([a-z0-9][a-z0-9-]{0,99})(?:/events(?:/calendar|/ical)?)?/?", re.I)
 # A visited optional endpoint can be definitively absent. Transport failures
 # and publisher denials still prevent Rover from treating the visit as a miss.
 PROBE_MISSES = {"publisher_http_404", "publisher_http_410"}
@@ -91,6 +92,7 @@ class CalendarSignals(HTMLParser):
         self.base = base
         self.feeds = {}
         self.pages = {}
+        self.meetup_groups = set()
         self.event_links = set()
         self.date_marks = set()
         self.heading = False
@@ -105,6 +107,15 @@ class CalendarSignals(HTMLParser):
             if DATE.search(val):
                 self.date_marks.add(val[:32])
         if tag in ("link", "a"):
+            if tag == "a":
+                try:
+                    target = urlsplit(urljoin(self.base, attrs.get("href") or ""))
+                    group = MEETUP_GROUP.fullmatch(urlunsplit(
+                        (target.scheme, target.netloc, target.path, "", "")))
+                    if group:
+                        self.meetup_groups.add(group[1].lower())
+                except ValueError:
+                    pass
             url = _link(self.base, attrs.get("href"))
             if tag == "a":
                 self.link = (url, attrs)
@@ -289,7 +300,7 @@ def _wp_candidate(html, site):
 
 def find_calendar(website_html, website_url, event_url, fetch, deadline, *,
                   require_unique_calendar_page=False, strict_probe_errors=False,
-                  publisher_linked_page=False):
+                  publisher_linked_page=False, allow_linked_meetup=False):
     """Return (URL, finding) from at most four additional first-party requests.
 
     'ical'/'wordpress': actual validated response, eligible for registration.
@@ -308,12 +319,15 @@ def find_calendar(website_html, website_url, event_url, fetch, deadline, *,
     count = 0
     machine_checks = 0
     page_checks = 0
+    meetup_groups = set()
     while candidates:
         base, html = candidates.pop(0)
         if base in inspected:
             continue
         inspected.add(base)
         parsed = _signals(html, base)
+        if allow_linked_meetup:
+            meetup_groups.update(parsed.meetup_groups)
         # Registration of a standalone page must not arbitrarily choose between
         # multiple publisher-linked event calendars. Venue discovery keeps its
         # existing, separately evidenced ranking behavior.
@@ -464,4 +478,27 @@ def find_calendar(website_html, website_url, event_url, fetch, deadline, *,
                 continue
             if data.lstrip().startswith("<"):
                 candidates.append((page_url, data))
+    if len(meetup_groups) == 1 and count < MAX_REQUESTS:
+        group = next(iter(meetup_groups))
+        prefix = f"https://www.meetup.com/{group}/events/"
+        endpoint = prefix + "ical/"
+        try:
+            body = fetch(endpoint, "text/calendar", respect_robots=True,
+                         allowed_hosts=("www.meetup.com",), deadline_at=deadline)
+        except PreviewError as exc:
+            # An optional organizer subscription may be absent or denied.
+            # Keep an independently supported first-party calendar if found.
+            if str(exc) in ("robots_denied", "publisher_http_401", "publisher_http_403"):
+                if not best_html:
+                    return None, "access_denied"
+            elif str(exc) not in PROBE_MISSES:
+                raise
+        else:
+            checked = classify(endpoint, body, endpoint_only=True)
+            unfolded = re.sub(r"\r?\n[ \t]", "", body)
+            links = re.findall(r"^URL(?:;[^:\r\n]+)?:([^\r\n]+)", unfolded, re.M)
+            if (checked.get("p_outcome") == "verified" and checked.get("p_type") == "ical"
+                    and links and all(re.fullmatch(re.escape(prefix) + r"[0-9]+/?", link)
+                                      for link in links)):
+                return endpoint, "linked_meetup_ical"
     return (best_html, "html_listing") if best_html else (None, "none")

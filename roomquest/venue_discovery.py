@@ -47,7 +47,8 @@ def root(url):
 
 
 def normalize(value):
-    return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold()))
+    value = re.sub(r"(?<=\w)['’](?=\w)", "", str(value or "").casefold())
+    return " ".join(re.findall(r"[a-z0-9]+", value))
 
 
 class VisibleText(HTMLParser):
@@ -95,7 +96,7 @@ def venue_proof(page, url, lead):
     if not forms or not any(f in text for f in forms):
         return None
     address = lead.get("address") or ""
-    match = re.search(r"\b(\d{1,6})\s+([\w .'-]+)", address)
+    match = re.search(r"\b(\d{1,6})(?:-[A-Za-z])?\s+([\w .'-]+)", address)
     if match:
         number = match.group(1)
         street_words = [x for x in normalize(match.group(2)).split()
@@ -155,7 +156,8 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         return {"p_outcome": "review", "p_reason": "publisher_identity_unverified"}
     feed, finding = find_calendar(
         html, official, evidence, fetch, deadline,
-        strict_probe_errors=research is not None)
+        strict_probe_errors=research is not None or lead.get("origin") == "discovery",
+        allow_linked_meetup=lead.get("origin") == "discovery")
     # Rover is deliberately dependency-injected. Ordinary production calls
     # remain unchanged until a dedicated durable admission/model adapter exists.
     if finding == "none" and research is not None:
@@ -178,6 +180,7 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         feed = None
     reason = {
         "ical": "reusable_ical",
+        "linked_meetup_ical": "publisher_linked_meetup_ical",
         "wordpress": "reusable_wordpress",
         "squarespace": "reusable_squarespace",
         "html_listing": "html_listing_found",
@@ -186,7 +189,8 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         "multiple_feeds": "multiple_calendar_links",
     }.get(finding, "calendar_needs_review")
     return {"p_outcome": "verified", "p_website_url": official,
-            "p_feed_url": feed if feed and host(feed) == host(official) else None,
+            "p_feed_url": feed if feed and (
+                host(feed) == host(official) or finding == "linked_meetup_ical") else None,
             "p_proof": proof, "p_reason": reason}
 
 

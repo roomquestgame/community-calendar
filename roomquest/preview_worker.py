@@ -3665,6 +3665,19 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                     calendar_source['calendar_subscription_version'] = 1
                 records = parse(payload, calendar_source, legacy=not mapsee,
                                 include_description=civic_ics or raleigh_ics or source_key == "independence_ia_library_family")
+                if direct_ical:
+                    from roomquest.meetup_calendar import apply_venues, calendar_page
+                    meetup_calendar = calendar_page(source["feed_url"])
+                    if meetup_calendar and any(not row.get("venue_address") for row in records):
+                        try:
+                            meetup_html = fetch_publisher(
+                                meetup_calendar, "text/html", respect_robots=True,
+                                allowed_hosts=("www.meetup.com",), deadline_at=deadline)
+                            apply_venues(records, source["feed_url"], meetup_html)
+                        except (PreviewError, ValueError, KeyError, TypeError):
+                            # The public page is venue evidence. Keep the ICS membership
+                            # and the ordinary location holds when evidence is unavailable.
+                            pass
                 if direct_ical and not (civic_ics or raleigh_url or portsmouth_url):
                     from roomquest.ical_venue_address import extract_venue_addresses
                     extract_venue_addresses(records)
