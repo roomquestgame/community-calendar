@@ -119,3 +119,24 @@ def test_conflicting_recurring_schedule_remains_unresolved():
     ]}
     enrich(SOURCE, rows, rpc=lambda *args, **kwargs: context, fetch=None, deadline=15, clock=lambda: 0)
     assert "venue_name" not in rows[0]
+
+
+def test_venue_owned_open_play_uses_independent_location_and_hours():
+    publisher = {"name": "River City Pinball", "address": "10 Hawthorne Street, Raleigh, NC 27601",
+                 "website": HOME}
+    page = ("<h1>River City Pinball</h1><p>10 Hawthorne Street, Raleigh, NC 27601</p>"
+            "<p>Free play during open hours.</p><p>Sunday 4:30–8:00 PM</p>")
+    url = SOURCE["feed_url"]
+    rows = [
+        row(title="Open Play", event_url=url, timezone="America/New_York"),
+        row(title="Open Play", starts_at="2026-12-06T22:30:00+00:00", event_url=url, timezone="America/New_York"),
+        row(title="League Finals", event_url=url, timezone="America/New_York"),
+        row(title="Open Play", starts_at="2026-12-13T21:30:00+00:00", event_url=url,
+            timezone="America/New_York", venue_name="Away Venue"),
+    ]
+    enrich(SOURCE, rows, rpc=lambda *args, **kwargs: {
+        "websites": [HOME], "verified_publisher_venue": publisher,
+    }, fetch=lambda *args, **kwargs: page, deadline=15, clock=lambda: 0)
+    assert rows[0]["occurrence_venue_evidence"]["method"] == "publisher_open_play_schedule"
+    assert rows[0]["venue_address"] == publisher["address"]
+    assert [r.get("venue_name") for r in rows[1:]] == [None, None, "Away Venue"]
