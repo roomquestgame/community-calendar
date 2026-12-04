@@ -1,3 +1,7 @@
+## December 4 — CivicPlus combined venue and street address
+
+The shared ICS adapter now extracts a complete US street, city, state and ZIP from the CivicPlus venue/room suffix. It keeps the original venue label and existing verified location fields. The regular venue resolver owns verification and coordinates. The parser fingerprint includes the address helper so stored snapshots cannot mask future changes. Fixtures cover observed Abilene, Sarpy and Chesapeake publisher formats, plus ambiguous locations. The production audit found 1,175 upcoming holds across 161 feeds with a similar shape, which is a replay candidate count.
+
 ## December 2 — normalized manifest context efficiency
 See [the context proof and validation](journal/2026-12-02-manifest-context.md). Complete current-window normalized event hashes now retain baseline reuse across unrelated package edits, while parser-dependent normalized detail caching keeps its own conservative fingerprint. Source configuration, server policy/row-version proofs, full membership and existing enrolled-ICS contexts remain authoritative. Eight focused local no-network unittest cases passed. Production deployment/readback pending; the coordinated >500-event protocol remains open.
 

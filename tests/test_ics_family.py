@@ -296,3 +296,37 @@ def test_richmond_church_mapping_uses_host_public_window_and_skips_private_rows(
     [row] = richmond_church_events([race, private], PLEASANT_GROVE)
     assert row['starts_at'] == '2026-11-19T20:00:00+00:00'
     assert row['venue_address'] == '600 E Laburnum Ave, Richmond, VA 23222'
+
+
+@pytest.mark.parametrize(('host', 'location', 'address', 'city'), [
+    ('www.abilenetx.gov', 'Abilene City Hall > 2nd Floor Council Chambers - 555 Walnut Street  Abilene TX 79601',
+     '555 Walnut Street, Abilene, TX 79601', 'Abilene'),
+    ('www.gosarpy.com', '<p>Smash Park</p> - 8121 S 125th St  La Vista  NE 68128',
+     '8121 S 125th St, La Vista, NE 68128', 'La Vista'),
+    ('www.cityofchesapeake.net', '<p>Chesapeake City Hall</p> - 306 Cedar Road  Chesapeake VA 23322',
+     '306 Cedar Road, Chesapeake, VA 23322', 'Chesapeake'),
+])
+def test_civicplus_combined_location_keeps_identity_and_extracts_address(host, location, address, city):
+    raw = feed().replace('Actual Hall\\, 12 Main St\\, Raleigh\\, NC', location)
+    raw = raw.replace('GEO:35.8;-78.6\r\n', '')
+    url = f'https://{host}/common/modules/iCalendar/iCalendar.aspx?catID=32&feed=calendar'
+    row, = parse(raw, {'url': url}, legacy=True)
+    assert row['id'] == 'event-0'
+    assert row['venue_name'] == location
+    assert row['venue_address'] == address
+    assert row['venue_city'] == city
+    assert row.get('lat') is None and row.get('lng') is None
+
+
+@pytest.mark.parametrize('location', [
+    'Center - 1801 North Ocean Blvd 1801 N Ocean Blvd Boca Raton FL 33432',
+    'Online webinar - 12 Main St Abilene TX 79601',
+    'Center - 12 Main St Abilene TX',
+    'Old venue at 31 South Street - 12 Main St Abilene TX 79601',
+])
+def test_civicplus_combined_location_requires_unambiguous_publisher_address(location):
+    from roomquest.ical_venue_address import extract_civicplus_venue_addresses
+
+    row = {'venue_name': location}
+    extract_civicplus_venue_addresses([row])
+    assert 'venue_address' not in row

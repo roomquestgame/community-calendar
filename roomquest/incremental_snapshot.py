@@ -117,6 +117,7 @@ _SCOPED_ICAL_KEYS = frozenset({
 # by the exact generic-ICS control-flow tail and its normalization functions.
 _SCOPED_ICAL_FILES = (
     "roomquest/ics_adapter.py",
+    "roomquest/ical_venue_address.py",
     "roomquest/event_description.py",
     "roomquest/reviewed_venue_addresses.py",
     "roomquest/communico_links.py",
