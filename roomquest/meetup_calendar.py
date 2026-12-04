@@ -1,5 +1,6 @@
 """Join public Meetup calendar venue facts to exact iCalendar occurrences."""
 import json
+import math
 import re
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -14,13 +15,45 @@ def calendar_page(feed_url):
     return f"https://www.meetup.com/{group[1]}/events/calendar/" if group else None
 
 
-def apply_venues(records, feed_url, html):
+def _page_props(html):
+    script = BeautifulSoup(html or "", "html.parser").find("script", id="__NEXT_DATA__")
+    props = json.loads(script.string)["props"]["pageProps"] if script and script.string else {}
+    return props if isinstance(props, dict) else {}
+
+
+def _matches_occurrence(event, row, event_id):
+    if not isinstance(event, dict) or event.get("id") != event_id:
+        return False
+    if str(event.get("eventUrl") or "").rstrip("/") != row["event_url"].rstrip("/"):
+        return False
+    try:
+        start = datetime.fromisoformat(event["dateTime"])
+        return start.tzinfo is not None and start == datetime.fromisoformat(row["starts_at"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _publisher_coordinates(html, row, event_id, venue):
+    event = _page_props(html).get("event")
+    if not _matches_occurrence(event, row, event_id):
+        return None
+    location = event.get("venue")
+    keys = ("id", "name", "address", "city", "state", "country")
+    if not isinstance(location, dict) or any(location.get(key) != venue.get(key) for key in keys):
+        return None
+    lat, lng = location.get("lat"), location.get("lng")
+    if not all(type(value) in (int, float) and math.isfinite(value) for value in (lat, lng)):
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 and (lat or lng) else None
+
+
+def apply_venues(records, feed_url, html, fetch_detail=None):
     """Keep ICS membership and identity. Only add event-specific street facts."""
-    script = BeautifulSoup(html, "html.parser").find("script", id="__NEXT_DATA__")
-    if not script or not script.string:
+    state = _page_props(html).get("__APOLLO_STATE__", {})
+    if not isinstance(state, dict):
         return
-    state = json.loads(script.string)["props"]["pageProps"]["__APOLLO_STATE__"]
     event_path = urlsplit(feed_url).path.removesuffix("ical/")
+    venues = {}
     for row in records:
         if row.get("venue_address"):
             continue
@@ -30,15 +63,7 @@ def apply_venues(records, feed_url, html):
         if not match:
             continue
         event = state.get("Event:" + match[1])
-        if not isinstance(event, dict) or event.get("id") != match[1] or event.get("isOnline") is not False:
-            continue
-        if str(event.get("eventUrl") or "").rstrip("/") != event_url.rstrip("/"):
-            continue
-        try:
-            source_start = datetime.fromisoformat(event["dateTime"])
-            if source_start.tzinfo is None or source_start != datetime.fromisoformat(row["starts_at"]):
-                continue
-        except (KeyError, TypeError, ValueError):
+        if not _matches_occurrence(event, row, match[1]) or event.get("isOnline") is not False:
             continue
         ref = event.get("venue")
         if not isinstance(ref, dict) or not isinstance(ref.get("__ref"), str) or not ref["__ref"].startswith("Venue:"):
@@ -54,3 +79,19 @@ def apply_venues(records, feed_url, html):
             continue
         row.update(venue_name=name[:200], venue_city=city[:100],
                    venue_address=", ".join(part for part in (address, city, region, country.upper()) if part)[:400])
+        venues.setdefault(ref["__ref"], (venue, []))[1].append((row, match[1]))
+    if fetch_detail is None:
+        return
+    # One independently verified detail is enough for the exact same Meetup
+    # venue reference in the current calendar response. Keep the probe bounded.
+    for venue, members in list(venues.values())[:2]:
+        row, event_id = members[0]
+        try:
+            coords = _publisher_coordinates(fetch_detail(row["event_url"]), row, event_id, venue)
+        except (TypeError, KeyError, ValueError):
+            continue
+        if coords:
+            for member, _ in members:
+                member["lat"], member["lng"] = coords
+                if member.get("reason") == "missing_verified_venue_geo":
+                    member["reason"] = None
