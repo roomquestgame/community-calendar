@@ -1,10 +1,11 @@
 """Recover a blank venue from a uniquely matched, first-party occurrence."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime, time
 import json
 from time import monotonic
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from bs4 import BeautifulSoup
 
@@ -88,6 +89,47 @@ def candidates(html, identities, url):
     return [(key, place, url) for key, places in matches.items() for place in places]
 
 
+def _reviewed_schedules(rules):
+    for rule in rules[:20]:
+        try:
+            title = words(rule["event_title"])
+            first = date.fromisoformat(rule["first_date"])
+            last = date.fromisoformat(rule["last_date"])
+            zone = ZoneInfo(rule["timezone"])
+            start = time.fromisoformat(rule["local_start"])
+            weekday = rule["weekday"]
+            name = rule["venue_name"]
+            address = rule["venue_address"]
+            url = rule["evidence_url"]
+        except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError):
+            continue
+        if (title and 0 <= (last - first).days <= 120
+                and start.tzinfo is None and type(weekday) is int and 0 <= weekday < 7
+                and isinstance(name, str) and name.strip()
+                and isinstance(address, str) and address.strip() and _host(url)):
+            yield (title, first, last, zone, start, weekday, (name, address), url)
+
+
+def schedule_candidates(rules, identities):
+    """Match reviewed weekly evidence to feed occurrences in venue local time."""
+    for title, first, last, zone, start, weekday, place, url in _reviewed_schedules(rules):
+        for key in identities:
+            name, instant = key
+            if name != title:
+                continue
+            local = instant.astimezone(zone)
+            if first <= local.date() <= last and local.weekday() == weekday and local.time() == start:
+                yield key, place, url
+
+
+def _apply(row, place, evidence_url, method):
+    name, address = place
+    row["venue_name"] = name
+    if address:
+        row["venue_address"] = address
+    row["occurrence_venue_evidence"] = {"url": evidence_url, "method": method}
+
+
 def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
     """Add venue evidence before staging and leave street/coordinate checks in place."""
     from roomquest.preview_worker import PreviewError, public_source_url
@@ -114,6 +156,10 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
         evidence = rpc(CONTEXT_RPC, {"p_source_key": source_key}, timeout=1)
     except (OSError, PreviewError):
         evidence = []
+    schedules = []
+    if isinstance(evidence, dict):
+        schedules = evidence.get("schedules") or []
+        evidence = evidence.get("websites")
     if isinstance(evidence, list):
         publisher_pages.extend(u for u in evidence[:MAX_PAGES] if _host(u))
     # Non-hosted feeds can also point at an exact event on their own domain.
@@ -123,6 +169,10 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
             and _host(url) is not None]
     targets = list(dict.fromkeys(urls + publisher_pages))
     matches = defaultdict(dict)
+    recurring = defaultdict(dict)
+    if isinstance(schedules, list):
+        for key, place, url in schedule_candidates(schedules, pending):
+            recurring[key].setdefault(place, url)
     for index in range(MAX_PAGES):
         if index >= len(targets):
             break
@@ -141,16 +191,10 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
                            if link not in targets)
         for key, place, evidence_url in candidates(html, pending, url):
             matches[key].setdefault(place, evidence_url)
-    for key, places in matches.items():
-        if len(places) != 1 or None in places:
+    for key, row in pending.items():
+        places = matches.get(key) or recurring.get(key)
+        if not places or len(places) != 1 or None in places:
             continue
-        (name, address), evidence_url = next(iter(places.items()))
-        row = pending[key]
-        row["venue_name"] = name
-        if address:
-            row["venue_address"] = address
-        details = row.get("publisher_details")
-        row["publisher_details"] = {
-            **(details if isinstance(details, dict) else {}),
-            "occurrence_venue_evidence": {"url": evidence_url, "method": "event_jsonld_title_time"},
-        }
+        place, evidence_url = next(iter(places.items()))
+        method = "event_jsonld_title_time" if key in matches else "reviewed_recurring_schedule"
+        _apply(row, place, evidence_url, method)
