@@ -89,13 +89,37 @@ def name_forms(name):
     return [x for x in dict.fromkeys(variants) if len(x) >= 7]
 
 
+def matches_publisher_domain_and_address(url, lead, text):
+    """Confirm branded domains whose homepages use a short name or logo."""
+    from roomquest.spektrix_discovery import _organization_domain
+
+    website = lead.get("website")
+    if lead.get("origin") != "discovery" or not website:
+        return False
+    domain = _organization_domain(host(website))
+    if not domain or _organization_domain(host(url)) != domain:
+        return False
+    name = normalize(lead["name"]).removeprefix("the ")
+    name = re.sub(r" (?:inc|incorporated|llc|ltd|limited|corp|corporation)$", "", name)
+    if len(name.split()) < 2 or name.replace(" ", "") != domain.split(".")[0].replace("-", ""):
+        return False
+    parts = (lead.get("address") or "").split(",")
+    if len(parts) < 3:
+        return False
+    street = normalize(re.split(r"\s+(?:suite|ste|unit|floor)\b|#", parts[0], 1, flags=re.I)[0])
+    city = normalize(parts[1])
+    page = " " + text + " "
+    return (bool(re.match(r"^\d{1,6} [a-z]", street)) and bool(city)
+            and f" {street} " in page and f" {city} " in page)
+
+
 def venue_proof(page, url, lead):
     viewer = VisibleText()
     viewer.feed(page[:MAX_HTML])
     text = viewer.text()
     forms = name_forms(lead["name"])
     if not forms or not any(f in text for f in forms):
-        return None
+        return "name_and_street" if matches_publisher_domain_and_address(url, lead, text) else None
     address = lead.get("address") or ""
     match = re.search(r"\b(\d{1,6})(?:-[A-Za-z])?\s+([\w .'-]+)", address)
     if match:
