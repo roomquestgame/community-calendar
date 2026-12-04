@@ -4467,7 +4467,7 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
     allowed = {"community_collector_feed_profile", "community_collector_claim_registration", "community_collector_finish_registration",
                "community_collector_claim_api_venue_discovery", "community_collector_finish_api_venue_discovery",
                "community_collector_finish_google_venue_calendars",
-               "community_collector_admit_rover_calendar",
+               "community_collector_admit_rover_calendar", "community_collector_occurrence_venue_context",
                "community_collector_resources",
                "community_collector_claim_category", "community_collector_publish_category", "community_collector_finish_category", "community_collector_claim_previews", "community_collector_claim_demand_preview", "community_collector_claim_chambermaster", "community_collector_record_preview", "community_collector_record_preview_v2", "community_collector_record_preview_v3", "community_collector_record_pacing_deferral",
                "community_collector_read_fetch_checkpoint", "community_collector_write_fetch_checkpoint",
@@ -5245,6 +5245,9 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                 raise PreviewError('registered_native_evidence_invalid')
             for event in events:
                 validate_record(event, source)
+        from roomquest.occurrence_venue import enrich
+        enrich(source, events, rpc=supabase_rpc, fetch=fetch_publisher,
+               deadline=min(deadline - 10, monotonic() + 5))
         phase = "staging"
         _observe_collection_phase(observe_phase, "stage")
         if incremental is not None:
