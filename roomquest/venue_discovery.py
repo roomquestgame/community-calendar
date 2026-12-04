@@ -7,9 +7,10 @@ permanent website/feed registration.
 """
 from html.parser import HTMLParser
 from time import monotonic
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 import re
 
+from roomquest.feed_registration import classify
 from roomquest.venue_calendar_locator import find_calendar
 from roomquest.preview_worker import (
     PreviewError, fetch_publisher, public_source_url, supabase_rpc,
@@ -122,6 +123,69 @@ def venue_proof(page, url, lead):
     return None
 
 
+class FacilityLinks(HTMLParser):
+    def __init__(self, website, names):
+        super().__init__()
+        self.website = website
+        self.names = names
+        self.matches = {}
+        self.directories = {}
+        self.target = None
+        self.label = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        self.label = []
+        self.target = None
+        try:
+            target = urldefrag(urljoin(self.website, dict(attrs).get("href") or "")).url
+            if (target != self.website and public_source_url(target)
+                    and host(target) == host(self.website)):
+                self.target = target
+        except ValueError:
+            pass
+
+    def handle_data(self, value):
+        if self.target and len(self.label) < 10:
+            self.label.append(value)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.target:
+            name = normalize(" ".join(self.label))
+            path = normalize(urlsplit(self.target).path)
+            if name in self.names or any(path.endswith(form) for form in self.names):
+                self.matches[self.target] = None
+            if name in ("facilities", "recreation facilities", "our facilities", "explore facilities"):
+                self.directories[self.target] = None
+            self.target = None
+
+
+def google_calendar_feeds(candidates, fetch, deadline):
+    feeds = []
+    for endpoint in list(candidates)[:4]:
+        try:
+            body = fetch(endpoint, "text/calendar", respect_robots=True,
+                         allowed_hosts=("calendar.google.com",), deadline_at=deadline,
+                         calendar_subscription=True)
+        except PreviewError as exc:
+            if str(exc) in DENIALS | {"publisher_http_404", "publisher_http_410",
+                                      "calendar_subscription_content_required", "invalid_ical",
+                                      "single_event_page"}:
+                continue
+            if feeds:
+                break
+            raise
+        checked = classify(endpoint, body, endpoint_only=True)
+        if checked.get("p_type") == "ical" and checked.get("p_outcome") == "verified":
+            # Empty exports and calendars with no dated VEVENT are not leads.
+            if re.search(r"(?im)^BEGIN:VEVENT\s*$[\s\S]*?^DTSTART(?:[;:])", body):
+                feeds.append(endpoint)
+                if len(feeds) == 2:
+                    break
+    return feeds
+
+
 def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
     """A bounded first-party proof and at most one linked calendar-page check."""
     if not isinstance(lead, dict) or not lead.get("name"):
@@ -167,12 +231,52 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         html = fetch(official, "text/html,application/xhtml+xml", respect_robots=True,
                      allowed_hosts=(alias,), deadline_at=deadline)
     proof = venue_proof(html, official, lead)
+    discovery = lead.get("origin") == "discovery"
+    if not proof and discovery:
+        facilities = FacilityLinks(official, name_forms(lead["name"]))
+        facilities.feed(html[:MAX_HTML])
+        if not facilities.matches and len(facilities.directories) == 1:
+            directory = next(iter(facilities.directories))
+            try:
+                listing = fetch(directory, "text/html,application/xhtml+xml",
+                                respect_robots=True, allowed_hosts=(host(official),),
+                                deadline_at=deadline)
+            except PreviewError as exc:
+                if str(exc) not in DENIALS | {"publisher_http_404", "publisher_http_410"}:
+                    raise
+            else:
+                facilities = FacilityLinks(directory, name_forms(lead["name"]))
+                facilities.feed(listing[:MAX_HTML])
+        if len(facilities.matches) == 1:
+            facility = next(iter(facilities.matches))
+            try:
+                page = fetch(facility, "text/html,application/xhtml+xml",
+                             respect_robots=True, allowed_hosts=(host(official),),
+                             deadline_at=deadline)
+            except PreviewError as exc:
+                if str(exc) not in DENIALS | {"publisher_http_404", "publisher_http_410"}:
+                    raise
+            else:
+                proof = venue_proof(page, facility, lead)
+                if proof:
+                    official, html = facility, page
     if not proof:
         return {"p_outcome": "review", "p_reason": "publisher_identity_unverified"}
+    providers = {"google": {}, "activenet": False}
     feed, finding = find_calendar(
         html, official, evidence, fetch, deadline,
         strict_probe_errors=research is not None or lead.get("origin") == "discovery",
-        allow_linked_meetup=lead.get("origin") == "discovery")
+        allow_linked_meetup=discovery, linked_providers=providers if discovery else None)
+    if discovery and finding in ("none", "html_listing") and providers["google"]:
+        calendars = google_calendar_feeds(providers["google"], fetch, deadline)
+        if calendars:
+            return {"p_outcome": "verified", "p_website_url": official,
+                    "p_proof": proof, "p_reason": "publisher_linked_google_ical",
+                    "p_feed_urls": calendars}
+        if finding == "none":
+            finding = "google_calendar_not_verified"
+    if discovery and finding == "none" and providers["activenet"]:
+        finding = "activenet_collection_unsupported"
     # Rover is deliberately dependency-injected. Ordinary production calls
     # remain unchanged until a dedicated durable admission/model adapter exists.
     if finding == "none" and research is not None:
@@ -200,6 +304,8 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         "squarespace": "reusable_squarespace",
         "html_listing": "html_listing_found",
         "none": "calendar_not_found",
+        "activenet_collection_unsupported": "activenet_collection_unsupported",
+        "google_calendar_not_verified": "google_calendar_not_verified",
         "access_denied": "calendar_access_denied",
         "multiple_feeds": "multiple_calendar_links",
     }.get(finding, "calendar_needs_review")
@@ -250,7 +356,8 @@ def run(ticket, *, research=None, oidc_token=None):
                           else "publisher_check_failed"}
         except (ValueError, TypeError, KeyError):
             result = {"p_outcome": "review", "p_reason": "publisher_check_failed"}
-    receipt = supabase_rpc("community_collector_finish_api_venue_discovery",
-                           {"p_ticket": ticket, **result}, timeout=8)
+    finish = ("community_collector_finish_google_venue_calendars" if "p_feed_urls" in result
+              else "community_collector_finish_api_venue_discovery")
+    receipt = supabase_rpc(finish, {"p_ticket": ticket, **result}, timeout=8)
     return {"outcome": receipt.get("status") if isinstance(receipt, dict)
             else "lease_expired"}
