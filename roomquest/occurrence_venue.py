@@ -157,8 +157,10 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
     except (OSError, PreviewError):
         evidence = []
     schedules = []
+    publisher = None
     if isinstance(evidence, dict):
         schedules = evidence.get("schedules") or []
+        publisher = evidence.get("verified_publisher_venue")
         evidence = evidence.get("websites")
     if isinstance(evidence, list):
         publisher_pages.extend(u for u in evidence[:MAX_PAGES] if _host(u))
@@ -169,6 +171,7 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
             and _host(url) is not None]
     targets = list(dict.fromkeys(urls + publisher_pages))
     matches = defaultdict(dict)
+    open_play = defaultdict(dict)
     recurring = defaultdict(dict)
     if isinstance(schedules, list):
         for key, place, url in schedule_candidates(schedules, pending):
@@ -191,10 +194,19 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
                            if link not in targets)
         for key, place, evidence_url in candidates(html, pending, url):
             matches[key].setdefault(place, evidence_url)
+        if isinstance(publisher, dict) and url == publisher.get("website"):
+            from roomquest.publisher_open_play import open_play_candidates
+            for key, place, evidence_url in open_play_candidates(html, url, publisher, source, pending):
+                open_play[key].setdefault(place, evidence_url)
     for key, row in pending.items():
-        places = matches.get(key) or recurring.get(key)
+        places = matches.get(key) or recurring.get(key) or open_play.get(key)
         if not places or len(places) != 1 or None in places:
             continue
         place, evidence_url = next(iter(places.items()))
-        method = "event_jsonld_title_time" if key in matches else "reviewed_recurring_schedule"
+        if key in matches:
+            method = "event_jsonld_title_time"
+        elif key in recurring:
+            method = "reviewed_recurring_schedule"
+        else:
+            method = "publisher_open_play_schedule"
         _apply(row, place, evidence_url, method)
