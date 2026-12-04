@@ -9,6 +9,7 @@ import json
 from urllib.parse import parse_qs, parse_qsl, urlencode, urldefrag, urljoin, urlsplit, urlunsplit
 import re
 
+from roomquest.linked_google_calendar import subscriptions
 from roomquest.feed_registration import classify, is_event_export, is_tec_collection
 from roomquest.registration_formats import scoped_endpoint
 from roomquest.preview_worker import PreviewError, public_source_url
@@ -93,6 +94,8 @@ class CalendarSignals(HTMLParser):
         self.feeds = {}
         self.pages = {}
         self.meetup_groups = set()
+        self.google_calendars = {}
+        self.activenet_linked = False
         self.event_links = set()
         self.date_marks = set()
         self.heading = False
@@ -106,6 +109,18 @@ class CalendarSignals(HTMLParser):
             val = attrs.get("datetime", "")
             if DATE.search(val):
                 self.date_marks.add(val[:32])
+        if tag in ("link", "a", "iframe"):
+            raw = attrs.get("src" if tag == "iframe" else "href") or ""
+            for feed in subscriptions(raw):
+                self.google_calendars.setdefault(feed, None)
+            try:
+                provider = urlsplit(raw)
+                if (provider.scheme == "https"
+                        and provider.netloc.lower() in ("anc.apm.activecommunities.com", "apm.activecommunities.com")
+                        and re.fullmatch(r"/[a-zA-Z0-9_-]+/(?:activity/search/?|Activity_Search(?:[.]sp)?)", provider.path)):
+                    self.activenet_linked = True
+            except ValueError:
+                pass
         if tag in ("link", "a"):
             if tag == "a":
                 try:
@@ -300,7 +315,7 @@ def _wp_candidate(html, site):
 
 def find_calendar(website_html, website_url, event_url, fetch, deadline, *,
                   require_unique_calendar_page=False, strict_probe_errors=False,
-                  publisher_linked_page=False, allow_linked_meetup=False):
+                  publisher_linked_page=False, allow_linked_meetup=False, linked_providers=None):
     """Return (URL, finding) from at most four additional first-party requests.
 
     'ical'/'wordpress': actual validated response, eligible for registration.
@@ -328,6 +343,9 @@ def find_calendar(website_html, website_url, event_url, fetch, deadline, *,
         parsed = _signals(html, base)
         if allow_linked_meetup:
             meetup_groups.update(parsed.meetup_groups)
+        if linked_providers is not None:
+            linked_providers["google"].update(parsed.google_calendars)
+            linked_providers["activenet"] |= parsed.activenet_linked
         # Registration of a standalone page must not arbitrarily choose between
         # multiple publisher-linked event calendars. Venue discovery keeps its
         # existing, separately evidenced ranking behavior.
