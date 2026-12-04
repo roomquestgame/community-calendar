@@ -205,6 +205,12 @@ def _signals(html, base):
     return parsed
 
 
+def publisher_schedule_links(html, website_url):
+    """Return first-party schedule links for discovery and occurrence lookup."""
+    return [url for url in _signals(html, website_url).pages
+            if _host(url) == _host(website_url)]
+
+
 def _squarespace_candidate(html, base):
     body = html[:MAX_SOURCE_BYTES].lower()
     # Squarespace exposes a JSON version of its calendar collection. Probe
