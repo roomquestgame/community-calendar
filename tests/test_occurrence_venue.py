@@ -42,7 +42,7 @@ def test_rover_receipt_website_recovers_name_for_shared_resolver():
     })
     assert requests == [(HOME, ("organizer.example.org",)), (DETAIL, ("organizer.example.org",))]
     assert rows[0]["venue_name"] == "Civic Arts Studio"
-    assert rows[0]["publisher_details"]["occurrence_venue_evidence"]["url"] == DETAIL
+    assert rows[0]["occurrence_venue_evidence"]["url"] == DETAIL
     assert "venue_name" not in rows[1]
 
 
@@ -66,3 +66,56 @@ def test_same_host_exact_event_works_for_direct_registration():
     enrich(source, rows, rpc=lambda *args, **kwargs: [], fetch=lambda *args, **kwargs: html(event()),
            deadline=15, clock=lambda: 0)
     assert rows[0]["venue_name"] == "Civic Arts Studio"
+
+
+def reviewed_schedule(**overrides):
+    return {
+        "event_title": "Open Studio",
+        "first_date": "2026-11-04",
+        "last_date": "2026-12-17",
+        "timezone": "America/New_York",
+        "weekday": 6,
+        "local_start": "16:30:00",
+        "venue_name": "Civic Arts Studio",
+        "venue_address": "10 Main Street, Raleigh, NC 27601",
+        "evidence_url": HOME + "program",
+        **overrides,
+    }
+
+
+def test_reviewed_schedule_only_matches_the_weekly_slot_and_season():
+    rows = [
+        row(),
+        row(starts_at="2026-12-13T21:30:00+00:00"),
+        row(starts_at="2026-12-07T21:30:00+00:00"),
+        row(starts_at="2026-12-20T21:30:00+00:00"),
+        row(starts_at="2026-12-06T22:30:00+00:00"),
+        row(starts_at="2026-12-06T21:00:00+00:00", venue_name="Away venue"),
+    ]
+    context = {"websites": [], "schedules": [reviewed_schedule()]}
+    enrich(SOURCE, rows, rpc=lambda *args, **kwargs: context, fetch=None, deadline=15, clock=lambda: 0)
+    assert [event.get("venue_name") for event in rows] == [
+        "Civic Arts Studio", "Civic Arts Studio", None, None, None, "Away venue",
+    ]
+    assert rows[0]["occurrence_venue_evidence"] == {
+        "url": HOME + "program",
+        "method": "reviewed_recurring_schedule",
+    }
+
+
+def test_exact_event_evidence_beats_a_recurring_schedule():
+    rows = [row()]
+    context = {"websites": [HOME], "schedules": [reviewed_schedule()]}
+    enrich(SOURCE, rows, rpc=lambda *args, **kwargs: context,
+           fetch=lambda *args, **kwargs: html(event(name="Alternate Studio")),
+           deadline=15, clock=lambda: 0)
+    assert rows[0]["venue_name"] == "Alternate Studio"
+
+
+def test_conflicting_recurring_schedule_remains_unresolved():
+    rows = [row()]
+    context = {"websites": [], "schedules": [
+        reviewed_schedule(), reviewed_schedule(venue_name="Another Studio"),
+    ]}
+    enrich(SOURCE, rows, rpc=lambda *args, **kwargs: context, fetch=None, deadline=15, clock=lambda: 0)
+    assert "venue_name" not in rows[0]
