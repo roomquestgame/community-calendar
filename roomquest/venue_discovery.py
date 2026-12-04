@@ -149,8 +149,23 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         return {"p_outcome": "review", "p_reason": "official_venue_website_needed"}
     deadline = min(monotonic() + 34, deadline_at if deadline_at is not None else float("inf"))
     scope = (host(official),)
-    html = fetch(official, "text/html,application/xhtml+xml", respect_robots=True,
-                 allowed_hosts=scope, deadline_at=deadline)
+    try:
+        html = fetch(official, "text/html,application/xhtml+xml", respect_robots=True,
+                     allowed_hosts=scope, deadline_at=deadline)
+    except PreviewError as exc:
+        if lead.get("origin") != "discovery" or str(exc) not in (
+                "redirect_blocked", "redirect_host_not_approved"):
+            raise
+        # A business profile may still point at the www alias. Inspect the
+        # exact alternate hostname independently through the same transport.
+        parts = urlsplit(official)
+        domain = scope[0]
+        alias = domain[4:] if domain.startswith("www.") else "www." + domain
+        official = urlunsplit(parts._replace(netloc=alias))
+        if not public_source_url(official) or aggregator(official):
+            raise
+        html = fetch(official, "text/html,application/xhtml+xml", respect_robots=True,
+                     allowed_hosts=(alias,), deadline_at=deadline)
     proof = venue_proof(html, official, lead)
     if not proof:
         return {"p_outcome": "review", "p_reason": "publisher_identity_unverified"}
