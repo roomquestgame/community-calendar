@@ -3673,7 +3673,15 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                             meetup_html = fetch_publisher(
                                 meetup_calendar, "text/html", respect_robots=True,
                                 allowed_hosts=("www.meetup.com",), deadline_at=deadline)
-                            apply_venues(records, source["feed_url"], meetup_html)
+                            def fetch_meetup_detail(url):
+                                try:
+                                    return fetch_publisher(
+                                        url, "text/html", respect_robots=True,
+                                        allowed_hosts=("www.meetup.com",), deadline_at=deadline)
+                                except PreviewError:
+                                    return None
+
+                            apply_venues(records, source["feed_url"], meetup_html, fetch_meetup_detail)
                         except (PreviewError, ValueError, KeyError, TypeError):
                             # The public page is venue evidence. Keep the ICS membership
                             # and the ordinary location holds when evidence is unavailable.
