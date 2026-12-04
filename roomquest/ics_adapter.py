@@ -880,6 +880,9 @@ def parse(payload, source, *, legacy=False, include_description=False):
         result = richmond_venues(result, source["url"])
     if source.get("url") in (PLEASANT_GROVE, WEST_BROAD):
         result = richmond_church_events(result, source["url"])
+    if civicplus_feed:
+        from roomquest.ical_venue_address import extract_civicplus_venue_addresses
+        extract_civicplus_venue_addresses(result)
     result.extend(date_notices)
     # Finite subscriptions cannot emit more records than the already bounded
     # raw components. The worker retains its existing small staging batches;

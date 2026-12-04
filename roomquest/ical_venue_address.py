@@ -110,6 +110,28 @@ def _parts(raw):
     return venue, street.strip(), city.strip(), state, postal or ''
 
 
+def extract_civicplus_venue_addresses(rows):
+    """Extract the postal suffix from CivicPlus's combined venue and address."""
+    from roomquest.mapsee_adapter import plain
+
+    for row in rows:
+        raw = row.get('venue_name') or ''
+        if row.get('venue_address') not in (None, '', raw) or len(raw) >= 160:
+            continue
+        venue, separator, address = plain(raw).rpartition(' - ')
+        if (not separator or not venue.strip(' >') or _NUMBER.search(venue)
+                or _UNUSABLE.search(venue.replace('>', ' '))):
+            continue
+        parts = _parts(address)
+        if not parts:
+            continue
+        prefix, street, city, state, postal = parts
+        if prefix or state not in _STATES or not postal or _NUMBER.search(street.split(' ', 1)[1]):
+            continue
+        row['venue_address'] = f'{street}, {city}, {state} {postal}'
+        row['venue_city'] = row.get('venue_city') or city
+
+
 def extract_venue_addresses(rows):
     """A damaged state needs a unique complete match within this same snapshot."""
     for row in rows:
