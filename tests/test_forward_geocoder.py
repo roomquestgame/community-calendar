@@ -130,6 +130,19 @@ class ValidationTests(unittest.TestCase):
         r["results"][0]["address_components"]["city"] = "Durham"
         self.assertIsNotNone(g.verify(r, ADDRESS))
 
+    def test_postal_city_and_missing_suite_require_the_same_rooftop_and_zip(self):
+        payload = response()
+        result = payload["results"][0]
+        result["address_components"].update(city="Mailing City", unit_type="", unit_number="")
+        address = "11 W. Jones Street Suite 106, Raleigh, NC 27601"
+        self.assertIsNotNone(g.verify(payload, address))
+        self.assertIsNone(g.verify(payload, "11 W. Jones Street Suite 106, Raleigh, NC"))
+        self.assertIsNone(g.verify(payload, address.replace("27601", "27602")))
+        self.assertIsNone(g.verify(payload, address.replace("11 W.", "12 W.")))
+        self.assertIsNone(g.verify(payload, address.replace("Jones", "James")))
+        result["accuracy_type"] = "range_interpolation"
+        self.assertIsNone(g.verify(payload, address))
+
     def test_exact_zip_qualified_address_is_verified(self):
         address = "11 W. Jones Street, Raleigh, NC 27601"
         self.assertEqual(g.expected_address_parts(address),
