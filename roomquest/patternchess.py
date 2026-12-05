@@ -107,7 +107,10 @@ def _place(item, component, narrative):
         return '', '', city
     club_street = plain(item.get('club_address'))
     if club_street and STREET.search(club_street) and club_street in advertised:
-        return plain(item.get('club_name')), advertised, city or club_city
+        # The same publisher's club subscription uses its literal LOCATION
+        # as the venue label. Preserve it so an overlapping national card
+        # joins the existing occurrence through the normal display dedup.
+        return advertised, advertised, city or club_city
     # A directory label followed only by a state (state association) is
     # insufficient to identify the actual playing site.
     if not club_city:
@@ -164,12 +167,18 @@ def _occurrence(item, occurrence, calendar, source, window, narrative):
     if row:
         row['timezone'] = str(start.tzinfo)
         row['publisher_categories'] = ['Chess']
-        row['description'] = narrative
-        attach(row, source, description_value=narrative)
+        fee = plain(item.get('entry_fee'))
+        text = ('Entry fee: ' + fee + ('\n\n' + narrative if narrative else '')) if fee else narrative
+        attach(row, source, description_value=text)
         original = original_event_content(row, source)
-        original['facts']['publisher_details'] = {
-            'provider': 'PatternChess Events', 'club': item.get('club_name'),
-            **({'schedule_reference_url': clock_url} if clock_url else {})}
+        facts = original['facts']
+        if fee:
+            facts['cost_text'] = fee
+        # SQL projects only the native vocabulary. Keep the organizer's
+        # confirmed schedule reference in the persisted event fingerprint.
+        facts['publisher_details'] = {
+            'organizer_name': plain(item.get('club_name')),
+            **({'organizer_url': clock_url} if clock_url else {})}
         row['collector_event_content_v1'] = original
     return row
 
