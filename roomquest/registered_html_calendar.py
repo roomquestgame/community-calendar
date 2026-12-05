@@ -286,6 +286,58 @@ def _listing_shape(url, soup, links, *, collection_url=None):
         or (heading and len(links) >= 2))
 
 
+def _venue_program_cards(url, soup):
+    """An individual venue can publish its complete programme beside its street address."""
+    if urlsplit(url).path in ('', '/'):
+        return None
+    headings = _content(soup).select('h2#whats-on.whats-on')
+    if len(headings) != 1 or not COLLECTION_HEADING.fullmatch(headings[0].get_text(' ', strip=True)):
+        return None
+    programme = headings[0].find_next_sibling()
+    if not programme or not programme.select_one('article.upcoming-week') or _single_page(url, soup):
+        return None
+    location = programme.find_next_sibling()
+    if not location or location.get('id') != 'map':
+        return None
+    label = location.find('h2', recursive=False)
+    if not label or not re.fullmatch(r"where it[’']s on", label.get_text(' ', strip=True), re.I):
+        return None
+    addresses = [block.get_text(' ', strip=True) for block in location.find_all('p', recursive=False)
+                 if block.get_text(' ', strip=True)]
+    if len(addresses) != 1:
+        _fail('html_calendar_venue_address_unverified')
+    venue, _, address = addresses[0].partition(',')
+    if not venue.strip() or not address.strip():
+        _fail('html_calendar_venue_address_unverified')
+    cards = programme.find_all('article', recursive=False)
+    if not cards or len(cards) != len(programme.find_all('article')):
+        _fail('html_calendar_scope_unverified')
+    details = {}
+    for card in cards:
+        titles = card.select('header.event-header h3.entry-title a[href]')
+        times = card.select('.event-datetimes li')
+        if 'upcoming-week' not in card.get('class', []) or len(titles) != 1 or len(times) != 1:
+            _fail('html_calendar_detail_identity_conflict')
+        anchor = titles[0]
+        href = _public_url(anchor['href'], url)
+        title = anchor.get_text(' ', strip=True)
+        if not href or not title or not re.fullmatch(r'/event-detail/[^/]+/?', urlsplit(href).path):
+            _fail('html_calendar_detail_identity_conflict')
+        shown = ' '.join(times[0].get_text(' ', strip=True).split())
+        try:
+            stamp = datetime.strptime(shown, '%A %d/%m/%Y %I:%M %p')
+        except ValueError:
+            _fail('html_calendar_schedule_unverified')
+        if shown.split(' ', 1)[0].casefold() != stamp.strftime('%A').casefold():
+            _fail('html_calendar_schedule_unverified')
+        evidence = {'title': title, 'date': stamp.date().isoformat(), 'clock': stamp.strftime('%H:%M'),
+                    'venue_name': venue.strip(), 'address': address.strip()}
+        if href in details and details[href] != evidence:
+            _fail('html_calendar_detail_identity_conflict')
+        details[href] = evidence
+    return details
+
+
 def supports_listing(url, body):
     """Read-only scope evidence; final acceptance still runs every detail."""
     try:
@@ -304,7 +356,7 @@ def supports_listing(url, body):
         if _public_url(url, url) != url:
             return False
         soup = _html(body)
-        return _listing_shape(url, soup, _links(url, soup))
+        return bool(_venue_program_cards(url, soup)) or _listing_shape(url, soup, _links(url, soup))
     except (ValueError, TypeError, KeyError, RecursionError):
         return False
 
@@ -1070,13 +1122,15 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
         for candidate in contact_link(soup, current):
             contact_links.setdefault(contact_identity(candidate), candidate)
         from roomquest.wordpress_visible_event import listing_evidence
-        for target, evidence in listing_evidence(soup, current).items():
+        venue_cards = _venue_program_cards(current, soup)
+        evidence_by_url = venue_cards if venue_cards is not None else listing_evidence(soup, current)
+        for target, evidence in evidence_by_url.items():
             prior = detail_evidence.get(_url_key(target))
             if prior is not None and prior != evidence:
                 _fail('html_calendar_detail_identity_conflict')
             detail_evidence[_url_key(target)] = evidence
-        observed = _links(current, soup)
-        if not _listing_shape(current, soup, observed, collection_url=url if pages else None):
+        observed = list(venue_cards) if venue_cards is not None else _links(current, soup)
+        if venue_cards is None and not _listing_shape(current, soup, observed, collection_url=url if pages else None):
             _fail('html_calendar_scope_unverified')
         archive = _rockhouse_archive(current, soup)
         navigation = soup

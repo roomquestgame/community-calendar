@@ -82,7 +82,8 @@ def _date(raw):
         return None
 
 
-def _row(source, soup, url, title, day, raw_time, venue, address="", description="", *, location_fact=None):
+def _row(source, soup, url, title, day, raw_time, venue, address="", description="", *,
+         location_fact=None, use_image=True):
     times = _moments(day, raw_time)
     if not title or not venue or times is None:
         return None
@@ -92,7 +93,7 @@ def _row(source, soup, url, title, day, raw_time, venue, address="", description
     if row is None:
         return []
     row["timezone"] = "Europe/London"
-    images = soup.select('meta[property="og:image"][content]')
+    images = soup.select('meta[property="og:image"][content]') if use_image else []
     retain_html_schedule(row, title, start, end, local_clock=True,
                          meeting_location=location_fact or venue)
     attach(row, source, description_value=description,
@@ -307,12 +308,61 @@ def _nested_heading(source, soup, url):
                 site + " — " + next(iter(locations)), "", description, location_fact=next(iter(locations)))
 
 
+def _venue_program(source, soup, url, listing):
+    if not isinstance(listing, dict) or "venue_name" not in listing:
+        return None
+    panels = soup.select(".event-detail-box > .event-detail-content")
+    if len(panels) != 1:
+        raise ValueError("venue_program_detail_unverified")
+    panel = panels[0]
+    titles = panel.select(":scope > h1")
+    dates = panel.select(":scope > h2.date")
+    bodies = panel.select(":scope > .event-description")
+    canonicals = {a.get("href") for a in soup.select('link[rel="canonical"][href]')}
+    if len(titles) != 1 or len(dates) != 1 or len(bodies) != 1 or len(canonicals) != 1:
+        raise ValueError("venue_program_detail_unverified")
+    canonical = canonicals.pop()
+    if not canonical or canonical.rstrip("/") != url.rstrip("/"):
+        raise ValueError("html_calendar_detail_identity_conflict")
+    title = _plain(titles[0].get_text(" ", strip=True))
+    date_line = _plain(dates[0].get_text(" ", strip=True))
+    shown = re.fullmatch(
+        r"(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) "
+        r"(\d{1,2}(?:st|nd|rd|th)? [A-Za-z]+ 20\d{2}),\s*(" + CLOCK + r") to ("
+        + CLOCK + r")\s+[-–—]\s+(.+)", date_line, re.I)
+    if not shown or title != listing.get("title"):
+        raise ValueError("venue_program_detail_unverified")
+    weekday, calendar_date, start, end, venue = shown.groups()
+    day = _date(calendar_date)
+    times = _moments(day, f"{start}-{end}") if day else None
+    address = listing.get("address")
+    if (not times or day.strftime("%A").casefold() != weekday.casefold()
+            or day.isoformat() != listing.get("date") or times[0].strftime("%H:%M") != listing.get("clock")
+            or venue != listing.get("venue_name") or not isinstance(address, str) or not POSTCODE.search(address)):
+        raise ValueError("venue_program_detail_unverified")
+    # The native event panel contains the organizer's admission text and any
+    # age rule. A bare number is retained as written; it has no age semantics.
+    description = bodies[0].get_text("\n", strip=True)
+    rows = _row(source, soup, canonical, title, day, f"{start}-{end}", venue, address,
+                description, use_image=False)
+    if rows:
+        facts = rows[0]["collector_event_content_v1"]["facts"]
+        facts.update(venue_name=venue, venue_address=address, venue_city="London")
+        admission = re.search(r"\((free)\)\s*$", title, re.I)
+        if admission:
+            facts["cost_text"] = admission[1]
+    return rows
+
+
 def read(source, soup, url, *, listing=None):
     # A theme may place programme/category landing pages under /events/ and
     # render several child event headers. They are not discrete occurrences.
     if (len(soup.select("h1")) == 1 and len(soup.select("header.entry-header")) > 1
             and len(soup.select(".eventdates")) > 1 and not soup.select(".eventvenue")):
         return []
+    program = _venue_program(source, soup, url, listing)
+    if program is not None:
+        return program
     for reader in (_labeled_blocks, _entry_header, _nested_heading):
         result = (reader(source, soup, url, listing) if reader is _entry_header
                   else reader(source, soup, url))
