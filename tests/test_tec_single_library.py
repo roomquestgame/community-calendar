@@ -94,3 +94,46 @@ def test_preserves_original_other_venue_and_precise_point():
     pointed.update(lat=35.0, lng=-78.0)
     apply([named, pointed], library_page())
     assert not named["venue_address"] and not pointed["venue_address"]
+
+
+def branded_page(label="Elm Public Library", canonical=SITE, extra=""):
+    return (f'<head><title>{label}</title><link rel="canonical" href="{canonical}">{extra}</head>'
+            + library_page(data={"name": "Walter J. Elm Public Library"}))
+
+
+def test_real_claim_shape_uses_registered_homepage_owner_with_independent_branding():
+    # The category worker emits source_id/key, adapter, feed URL and native
+    # capability but no publisher_name. Run this contract through collection.
+    from datetime import datetime, timedelta, timezone
+    from roomquest.registration_formats import source_key
+    from roomquest.wordpress_adapter import collect
+    item_time = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+    source = {"source_id": 100, "source_key": source_key(SOURCE["feed_url"]),
+              "feed_url": SOURCE["feed_url"], "kind": "json", "platform_adapter": "wordpress",
+              "timezone": None, "action": "collect", "registered_native_content_version": 1}
+    event = {"id": 22, "status": "publish", "title": "Children's Storytime",
+             "description": INVITATION, "start_date": item_time, "utc_start_date": item_time,
+             "timezone": "Africa/Accra", "venue": [], "url": SITE + "events/storytime"}
+    def fetch(url, kind):
+        if kind == "text/html":
+            assert url == SITE
+            return branded_page()
+        return json.dumps({"events": [event], "total_pages": 1, "total": 1})
+    row, = collect(source, fetch)
+    assert row["venue_name"] == "Walter J. Elm Public Library"
+    assert row["venue_address"] == "22 Dunn Street, Melton, VA 23002"
+    assert row["collector_event_content_v1"]["facts"]["venue_name"] is None
+
+
+@pytest.mark.parametrize(("page", "label"), [
+    (branded_page(), "Another Public Library"),
+    (branded_page(label="Public Library"), None),
+    (branded_page(label="Friends of Elm Public Library"), None),
+    (branded_page(canonical="https://other.example.org/"), None),
+    (branded_page(extra='<meta property="og:site_name" content="Town Hall">'), None),
+    (library_page(), None),
+])
+def test_missing_or_contradictory_publisher_identity_keeps_venue_empty(page, label):
+    row = occurrence()
+    apply([row], page, source={**SOURCE, "publisher_name": label})
+    assert not row["venue_address"]
