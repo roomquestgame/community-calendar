@@ -19,8 +19,8 @@
     "existing_rss_programs": 1,
     "existing_rss_starts": 2,
     "held_programs": 1,
-    "regional_ical_programs": 1,
-    "projected_regional_ical_starts": 1
+    "venue_ical_programs": 1,
+    "projected_venue_ical_starts": 1
   },
   "schedule_notes": "Session dates, starts and ends are local. A missing end means the organizer supplied only the start. An explicit end_date belongs to the same overnight occurrence. The Virginia detail and separate Smithfield regional calendar projections together count the 52 potential new starts.",
   "programs": [
@@ -43,7 +43,8 @@
         {
           "date": "2027-01-29",
           "start": "19:30",
-          "end": null
+          "end": null,
+          "public_url": "https://eventquest.ai/e/c4039a2d-ba85-49c1-8d8f-f77b81f21173"
         }
       ],
       "review_notes": "Single dated performance; no performance end published. The January 28 Baltimore show is distinct."
@@ -67,7 +68,8 @@
         {
           "date": "2026-12-10",
           "start": "18:30",
-          "end": "20:30"
+          "end": "20:30",
+          "public_url": "https://eventquest.ai/e/0faeb9b1-9916-472c-84aa-58c5cae806dd"
         }
       ],
       "review_notes": "Organizer confirms December 10. Tourism title retained an obsolete October label. No January session established by the dated organizer calendar.",
@@ -99,7 +101,8 @@
         {
           "date": "2026-12-05",
           "start": "14:00",
-          "end": "17:00"
+          "end": "17:00",
+          "public_url": "https://eventquest.ai/e/0e8d9aba-a00e-459e-9cf6-4d0a6405453a"
         }
       ],
       "review_notes": "Organizer date and clock times for the named performer."
@@ -123,7 +126,8 @@
         {
           "date": "2027-01-15",
           "start": "17:00",
-          "end": "18:00"
+          "end": "18:00",
+          "public_url": "https://eventquest.ai/e/320346c0-9b28-40f3-9a17-330e9532cf84"
         }
       ],
       "review_notes": "Organizer gives doors 16:45, experience begins 17:00, ends 18:00."
@@ -147,7 +151,8 @@
         {
           "date": "2026-12-19",
           "start": "14:00",
-          "end": "17:00"
+          "end": "17:00",
+          "public_url": "https://eventquest.ai/e/a20e2d7d-cde4-4caf-8884-239e7f71586a"
         }
       ],
       "review_notes": "Venue calendar spells the name Brian; Wix event 06dd2bd1-1e3a-4367-be65-e5dc0ea37b00 supplies local date, start, end and full place. Tourism 42119 is the same booking.",
@@ -180,50 +185,59 @@
           "date": "2026-12-06",
           "start": "13:30",
           "end": "17:30",
-          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-45"
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-45",
+          "public_url": "https://eventquest.ai/e/042b6951-a541-4bad-b3b3-edb276f13bb4"
         },
         {
           "date": "2026-12-13",
           "start": "13:30",
           "end": "17:30",
-          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-46"
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-46",
+          "public_url": "https://eventquest.ai/e/b9c873b4-eef0-4eab-a690-21e25dc6ea7a"
         },
         {
           "date": "2026-12-20",
           "start": "13:30",
           "end": "17:30",
-          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-47"
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-47",
+          "public_url": "https://eventquest.ai/e/83b0538d-6cb7-4cca-baa5-944b303b9aae"
         },
         {
           "date": "2026-12-27",
           "start": "13:30",
           "end": "17:30",
-          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-48"
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-48",
+          "public_url": "https://eventquest.ai/e/ed8eb074-6297-4cc6-bfce-0c720b85c467"
         },
         {
           "date": "2027-01-03",
           "start": "13:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/7c68b2e6-3675-4e5f-809b-b3ec753ddd1d"
         },
         {
           "date": "2027-01-10",
           "start": "13:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/4008bba1-989e-4a21-bb82-2251c5bdfdb0"
         },
         {
           "date": "2027-01-17",
           "start": "13:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/2c938051-8e2a-4528-90e2-3b29aef71dea"
         },
         {
           "date": "2027-01-24",
           "start": "13:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/894c7806-ea86-4e81-9d8b-817f6e7cb372"
         },
         {
           "date": "2027-01-31",
           "start": "13:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/cfd82dd8-1367-45ef-bf2a-1d46228c60cf"
         }
       ],
       "review_notes": "Organizer confirms every Sunday, old-time jam 13:30–15:30 then bluegrass 16:00–17:30. The four December dates also have individual organizer event pages. The five January dates use the weekly organizer program within the state listing dates. Tourism 39979 is the same program.",
@@ -255,7 +269,8 @@
         {
           "date": "2026-12-12",
           "start": "16:00",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/ec1349ac-13aa-415f-bac2-7df9e4643859"
         }
       ],
       "review_notes": "Organizer ticket is specific to Newport News. December 13 at King of Glory Lutheran Church (tourism ID 42855) is a separate performance.",
@@ -288,42 +303,50 @@
         {
           "date": "2026-12-12",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/56a7a702-b2de-4727-a0f8-921710286a7d"
         },
         {
           "date": "2026-12-19",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/88bbede4-db1a-409b-a948-102eb332e607"
         },
         {
           "date": "2026-12-26",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/67d1bf8f-3023-4bdc-87b4-d6b63e3e2e8c"
         },
         {
           "date": "2027-01-02",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/630fe751-8cdf-49e6-9c8c-21045f1a3448"
         },
         {
           "date": "2027-01-09",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/ba2f994c-1da8-41fe-a19e-b227a99b71ff"
         },
         {
           "date": "2027-01-16",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/6beaf636-cead-4720-8a25-c7fa8b084b0a"
         },
         {
           "date": "2027-01-23",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/3ca330dd-d2e2-4860-9fc8-62b28818f9da"
         },
         {
           "date": "2027-01-30",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/047117d2-7144-4c68-b402-a718860e6ee7"
         }
       ],
       "review_notes": "Marriott event calendar specifies the hotel at 11350 Reston Station Boulevard and 14:00–16:00. The Simon confirms Saturdays beginning December 12 within this window.",
@@ -363,57 +386,68 @@
         {
           "date": "2026-12-05",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/c99ed7e0-94d0-4682-9e92-26ed867b9c45"
         },
         {
           "date": "2026-12-06",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/3c1faf8e-a06b-469c-bbc1-829a8b09f941"
         },
         {
           "date": "2026-12-11",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/e19cc5be-68fa-4d7d-a99d-827fbf2827bb"
         },
         {
           "date": "2026-12-12",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/cd8507fb-d20f-4939-81e1-ad84e51e2cea"
         },
         {
           "date": "2026-12-13",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/441a5a02-b668-4fac-8c1b-c457337168d4"
         },
         {
           "date": "2026-12-18",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/0a7728fe-b2b7-4c7b-9775-6c90767a0a25"
         },
         {
           "date": "2026-12-19",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/cf75e130-daa0-49c4-9a78-7f871a84f195"
         },
         {
           "date": "2026-12-20",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/ae45f980-19ea-40a7-9d0c-84009463a51e"
         },
         {
           "date": "2026-12-21",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/eed6cccf-c2fa-41ca-a63b-fb811cb9e70a"
         },
         {
           "date": "2026-12-22",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/0285b9c5-e9e9-46cc-9c52-e15bee7e7327"
         },
         {
           "date": "2026-12-23",
           "start": "17:00",
-          "end": "20:00"
+          "end": "20:00",
+          "public_url": "https://eventquest.ai/e/6812884e-2607-411e-94ab-b9b855c66477"
         }
       ],
       "review_notes": "Organizer ticket specifically for the evening light trail lists 5–8 pm and every date including December 21–23; those three dates extend the state listing through December 20. Exclude separate breakfast and daytime tickets. All evenings use the same farm entrance. The organizer directs visitors to 34355 Snickersville Turnpike and labels 18780 Foggy Bottom Road as a mailing address. General admission includes the Light Loop, Farm Market and timed activities."
@@ -441,18 +475,20 @@
           "date": "2026-12-05",
           "start": "12:00",
           "end": "13:00",
-          "evidence": "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/"
+          "evidence": "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/",
+          "public_url": "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33"
         },
         {
           "date": "2027-01-02",
           "start": "12:00",
-          "end": "13:00"
+          "end": "13:00",
+          "public_url": "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d"
         }
       ],
       "review_notes": "Already live in the same Virginia RSS source, ID 30524, for December 5 and January 2, noon–13:00. Do not introduce a new detail route or suppress either existing row. January 2 has an organizer ticket and organizer Wix event f538d2ac-b8cb-4b94-834a-b88ab794d601. December 5 is corroborated by Virginia Wine and same-day Tourism alternate 42094.",
       "existing_public_urls": [
-        "https://eventquest.ai/e/47079256-8bf5-474e-b73b-8b9b7b1d387c",
-        "https://eventquest.ai/e/f06499fa-ec9e-4deb-9ee7-b9f838e2ee37"
+        "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33",
+        "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d"
       ],
       "related_details": [
         {
@@ -461,6 +497,10 @@
           "reason": "December 5 only. The January 2 visit remains under the existing 30524 series.",
           "publisher_url": "https://www.virginia.org/event/champagne-saturday-class-at-bried%c3%a9-family-vineyards-december/42094/"
         }
+      ],
+      "existing_external_event_ids": [
+        "47079256-8bf5-474e-b73b-8b9b7b1d387c",
+        "f06499fa-ec9e-4deb-9ee7-b9f838e2ee37"
       ]
     },
     {
@@ -485,7 +525,8 @@
           "date": "2026-12-31",
           "start": "20:00",
           "end": "00:00",
-          "end_date": "2027-01-01"
+          "end_date": "2027-01-01",
+          "public_url": "https://eventquest.ai/e/74bc3069-48c4-4f4b-a530-4516a2e35a06"
         }
       ],
       "review_notes": "One overnight family event in the Bluemont Room. January 1 is the end date only. The separate Grand Salamander Party has its own admission and schedule."
@@ -510,42 +551,50 @@
         {
           "date": "2026-12-09",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/28ec54fa-da5c-47dd-826c-86cb4712d8ca"
         },
         {
           "date": "2026-12-16",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/e25cf9c0-46a3-4b88-a660-3cf493adf4e6"
         },
         {
           "date": "2026-12-23",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/6cea0dbe-0566-48ff-8053-b248c5a2fd6e"
         },
         {
           "date": "2026-12-30",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/bb6a01c2-52d8-4689-97c9-cb9f85d44686"
         },
         {
           "date": "2027-01-06",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/6383a2ac-282b-4d98-b533-eaa85e8242b0"
         },
         {
           "date": "2027-01-13",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/e3b51bba-d13b-47ee-87c4-e8c7117a6502"
         },
         {
           "date": "2027-01-20",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/9a246aa3-c3bd-423e-8eb4-cd56eb6ed914"
         },
         {
           "date": "2027-01-27",
           "start": "18:00",
-          "end": "21:00"
+          "end": "21:00",
+          "public_url": "https://eventquest.ai/e/358c6318-6e3b-4568-bb26-fc9dcd0837ff"
         }
       ],
       "review_notes": "Venue publishes every Wednesday 6–9 p.m. at the Richmond location. State tourism has a stale 7 p.m. start. These eight Wednesdays fall inside the December 5–February 2 pilot. Christmas Day and New Year’s Day both fall on Friday; the organizer shows no Wednesday exceptions in this window."
@@ -572,22 +621,26 @@
         {
           "date": "2026-12-08",
           "start": "10:30",
-          "end": "12:30"
+          "end": "12:30",
+          "public_url": "https://eventquest.ai/e/5c5eac75-25e8-49bb-934a-3f4aa6ab1026"
         },
         {
           "date": "2026-12-22",
           "start": "10:30",
-          "end": "12:30"
+          "end": "12:30",
+          "public_url": "https://eventquest.ai/e/4d068aab-bfc0-493d-9a42-99488ae40566"
         },
         {
           "date": "2027-01-12",
           "start": "10:30",
-          "end": "12:30"
+          "end": "12:30",
+          "public_url": "https://eventquest.ai/e/cdaaf079-4907-4b01-9ecb-12a162ac49b1"
         },
         {
           "date": "2027-01-26",
           "start": "10:30",
-          "end": "12:30"
+          "end": "12:30",
+          "public_url": "https://eventquest.ai/e/d81dbec8-e787-4bc4-86e6-233478e246f0"
         }
       ],
       "review_notes": "Both the second and fourth Tuesday are explicitly on the December and January organizer calendars. Jan 12 remains on the class calendar during the gallery-level exhibition changeover. Members attend free; nonmembers pay $5."
@@ -613,7 +666,8 @@
         {
           "date": "2026-12-12",
           "start": "11:00",
-          "end": "14:00"
+          "end": "14:00",
+          "public_url": "https://eventquest.ai/e/bb79b674-6d4a-4c52-8f31-50c067e4db3b"
         }
       ],
       "review_notes": "Weather permitting. Only December’s Chantilly program belongs to this listing. The Washington, DC daytime sessions and the evening stargazing event are separate."
@@ -639,7 +693,8 @@
           "date": "2026-12-31",
           "start": "20:00",
           "end": "02:00",
-          "end_date": "2027-01-01"
+          "end_date": "2027-01-01",
+          "public_url": "https://eventquest.ai/e/cea4e0b2-5e72-498a-9dea-59257cf5d727"
         }
       ],
       "review_notes": "The organizer After Dark RVA specifies 21+, a six-hour event, 8 p.m. opening and 2 a.m. finish. Use Gatsby, correcting the tourism title “GATSY”. The performers are part of the gala rather than a separate place or date."
@@ -689,7 +744,8 @@
         {
           "date": "2027-01-22",
           "start": "15:30",
-          "end": "17:30"
+          "end": "17:30",
+          "public_url": "https://eventquest.ai/e/80c45cb4-ab2e-47a2-b306-deb164f62a8a"
         }
       ],
       "review_notes": "Salamander Adventures, ages 9+, reservations required. $159 per guest. The verified venue is the Salamander Middleburg resort; the organizer supplies its main address. The separate December Cold Moon and February Snow Moon have different listings.",
@@ -729,7 +785,8 @@
         {
           "date": "2026-12-06",
           "start": "14:00",
-          "end": "16:00"
+          "end": "16:00",
+          "public_url": "https://eventquest.ai/e/f6317692-4124-4cb7-898d-f56165445e2c"
         }
       ],
       "review_notes": "Middleburg Ballroom, reservations required. $95 per house, maximum two guests per house. The separate 10 a.m. seating is not this event.",
@@ -745,7 +802,7 @@
     {
       "id": "432",
       "sample_rank": 40,
-      "status": "verified_regional_ical",
+      "status": "verified_venue_ical",
       "title": "Downtown Smithfield Christmas Parade",
       "publisher_url": "https://www.virginia.org/event/downtown-smithfield-christmas-parade/432/",
       "venue": "Downtown Smithfield",
@@ -767,20 +824,237 @@
         {
           "date": "2026-12-12",
           "start": "10:30",
-          "end": "12:00"
+          "end": "12:00",
+          "public_url": "https://eventquest.ai/e/a7536dd0-5428-458b-a6bb-f34ab1895c11"
         }
       ],
-      "review_notes": "The organizer places the parade on Main, Mason and Grace Streets and directs spectators to the sidewalks. The official calendar and its export bind the Downtown Smithfield map landmark to 319 Main Street, also the visitor center. Label the route clearly: the address is a viewing/map reference, not the parade start, indoor venue, or staging area. The separate awards at 228 Main Street are at about 12:30 p.m. Virginia Tourism has replaced the original detail with its December 11, 2027 edition. The verified December 12, 2026 parade uses the separate single-event regional iCalendar, with direct confirmation from the Smithfield organizer.",
+      "review_notes": "The organizer places the parade on Main, Mason and Grace Streets and directs spectators to the sidewalks. The official calendar and its export bind the Downtown Smithfield map landmark to 319 Main Street, also the visitor center. Label the route clearly: the address is a viewing/map reference, not the parade start, indoor venue, or staging area. The separate awards at 228 Main Street are at about 12:30 p.m. Virginia Tourism has replaced the original detail with its December 11, 2027 edition. The verified December 12, 2026 parade uses the separate publisher-advertised Downtown Smithfield venue iCalendar, with direct confirmation from the Smithfield organizer.",
       "upstream_detail_date": "2027-12-11",
       "transport": {
         "provider": "MyActiveChild Hampton Roads",
-        "type": "single-event iCalendar",
+        "type": "publisher-advertised venue iCalendar",
+        "venue_url": "https://hamptonroads.myactivechild.com/venue/downtown-smithfield/",
+        "feed_url": "https://hamptonroads.myactivechild.com/venue/downtown-smithfield/?ical=1",
+        "venue_archive_url": "https://hamptonroads.myactivechild.com/venue/downtown-smithfield/?eventDisplay=past",
         "event_url": "https://hamptonroads.myactivechild.com/event/smithfield-annual-christmas-parade-smithfield/",
-        "feed_url": "https://hamptonroads.myactivechild.com/event/smithfield-annual-christmas-parade-smithfield/?ical=1",
         "organizer_url": "https://www.genuinesmithfieldva.com/events/christmas-parade/",
-        "crosscheck": "The regional event page links to the Smithfield organizer. Its single VEVENT gives 10:30–12:00 America/New_York and a location within one metre of the organizer’s event-map pin."
+        "scope": "All programs at Downtown Smithfield, 319 Main Street. The venue page advertises this URL for Google Calendar and Apple iCal. The calendar currently contains one VEVENT; the linked archive also lists markets, July fireworks and Juneteenth. Its advertised venue export omits keyword filters.",
+        "crosscheck": "UID 10452618-1797071400-1797076800@hamptonroads.myactivechild.com starts December 12 at 10:30 and ends at noon America/New_York. Its GEO 36.9802298,-76.6343735 is within one metre of the organizer’s event map. The regional event page links to the organizer.",
+        "individual_export_review": {
+          "registration_id": 4974,
+          "disposition": "held",
+          "reason": "single_event_page",
+          "url": "https://hamptonroads.myactivechild.com/event/smithfield-annual-christmas-parade-smithfield/?ical=1"
+        }
       }
     }
   ],
-  "publication_receipt": null
+  "publication_receipt": {
+    "smithfield_venue": {
+      "registration_id": 4975,
+      "source_id": 8673,
+      "snapshot_created_at": "2026-12-05T12:41:13.520413Z",
+      "snapshot_accepted_at": "2026-12-05T12:41:15.217179Z",
+      "staged_starts": 1,
+      "public_starts": 1,
+      "public_url": "https://eventquest.ai/e/a7536dd0-5428-458b-a6bb-f34ab1895c11",
+      "underlying_external_id": "04d92e8e-6fdd-4626-88d9-a2aa5ce13066",
+      "point_basis": "publisher-native GEO",
+      "local_start": "2026-12-12T10:30:00-05:00",
+      "local_end": "2026-12-12T12:00:00-05:00",
+      "public_page_check": {
+        "http_status": 200,
+        "og_title": "Smithfield Annual Christmas Parade (Smithfield)",
+        "displayed_local_start": "Dec 12, 2026 10:30 AM EST"
+      }
+    },
+    "virginia_tourism": {
+      "registration_id": 4925,
+      "source_id": 8672,
+      "later_starting_window": {
+        "date_window_start_inclusive": "2026-12-11",
+        "date_window_end_inclusive": "2027-02-09",
+        "accepted_at": "2026-12-05T12:55:03Z",
+        "source_staged": 321,
+        "source_linked": 304,
+        "reviewed_starts_expected": 43,
+        "reviewed_starts_visible": 43,
+        "source_context": "The source result also surfaced four previously staged Henway breakfast dates and nine early-February occurrences outside the pilot’s December 5–February 2 window. Overall source changes include those unrelated results."
+      },
+      "current_window": {
+        "date_window_start_inclusive": "2026-12-05",
+        "date_window_end_inclusive": "2027-02-02",
+        "preview_started_at": "2026-12-05T12:58:18.694455Z",
+        "collection_completed_at": "2026-12-05T13:00:48.944319Z",
+        "fresh_publisher_responses": 56,
+        "collected_dated_records": 393,
+        "baseline_records_preserved": 342,
+        "matching_reviewed_starts": 51,
+        "expected_ends_matched": true,
+        "publication_completed_at": "2026-12-05T13:16:09.472456Z",
+        "processed": 393,
+        "accepted_reviewed_starts": 51,
+        "public_original_baseline_preserved": 310,
+        "public_location_basis": {
+          "publisher_native_gps": 29,
+          "owner_approved_location": 21,
+          "same_property_verified_street_rooftop": 1
+        },
+        "physical_location_checks": {
+          "great_country_christmas": {
+            "publisher_id": "42648",
+            "all_starts_at_verified_marker": 11,
+            "stable_prior_share_and_external_ids": 9
+          },
+          "gingerbread": {
+            "publisher_id": "42397",
+            "rooftop_distance_from_organizer_point_metres": 35
+          }
+        },
+        "initial_physical_visibility_before_alias_review": 368,
+        "public_page_verification": {
+          "distinct_share_pages": 51,
+          "returned_http_200": 51,
+          "json_ld_checks": "One Event node, expected title and local start, each known local end, and populated venue name and street address. Each session records its public URL."
+        }
+      },
+      "final_ordinary_snapshot": {
+        "requested_at": "2026-12-05T13:18:15.183588Z",
+        "snapshot_created_at": "2026-12-05T13:18:39.768247Z",
+        "publication_completed_at": "2026-12-05T13:56:26.708277Z",
+        "date_window_start_inclusive": "2026-12-05",
+        "date_window_end_inclusive": "2027-02-02",
+        "dated_records": 393,
+        "distinct_publisher_ids": 43,
+        "physically_public_records": 367,
+        "physically_public_publisher_ids": 38,
+        "linked_in_final_snapshot": 365,
+        "previously_public_already_in_progress": 2,
+        "already_in_progress_titles": [
+          "Fashions for Evergreens",
+          "Falls Church annual Holiday Gift and Craft Show"
+        ],
+        "not_public_records": 26,
+        "pending_records": 0,
+        "queue_empty": true,
+        "captured_baseline_retained": 342,
+        "public_baseline_identities_retained": 310,
+        "additional_public_reviewed_starts": 51,
+        "additional_public_henway_dates": 6,
+        "entire_source_public_including_other_window": 376,
+        "additional_early_february_from_other_window": 9,
+        "excluded_duplicate": {
+          "publisher_id": "42094",
+          "staged_id": 999494,
+          "hidden_for_review": true,
+          "removed_from_public_browse": true,
+          "retired_share_http": 404,
+          "retired_public_url": "https://eventquest.ai/e/956683f2-0b3e-425c-a3c8-67d7c7d4cc6d"
+        },
+        "champagne_checks": {
+          "checked_at": "2026-12-05T13:57:01.236392+00:00",
+          "results": [
+            {
+              "type": "december",
+              "id": "1831ce65-c6b8-4fe6-8371-630412d81b33",
+              "url": "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33",
+              "http": 200,
+              "title": "Champagne Saturday · Dec 5, 2026 12:00 PM EST | EventQuest",
+              "times": [
+                "2026-12-05T17:00:00.000Z",
+                "2026-12-05T18:00:00.000Z"
+              ],
+              "display": "Dec 5, 2026 12:00 PM EST "
+            },
+            {
+              "type": "january",
+              "id": "09f85a8e-9eb5-41d7-8bbb-912aebafc69d",
+              "url": "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d",
+              "http": 200,
+              "title": "Champagne Saturday · Jan 2, 2027 12:00 PM EST | EventQuest",
+              "times": [
+                "2027-01-02T17:00:00.000Z",
+                "2027-01-02T18:00:00.000Z"
+              ],
+              "display": "Jan 2, 2027 12:00 PM EST "
+            },
+            {
+              "type": "duplicate",
+              "id": "956683f2-0b3e-425c-a3c8-67d7c7d4cc6d",
+              "url": "https://eventquest.ai/e/956683f2-0b3e-425c-a3c8-67d7c7d4cc6d",
+              "http": 404
+            }
+          ]
+        }
+      }
+    },
+    "guest_map": {
+      "distinct_venue_queries": 14,
+      "expected_starts": 52,
+      "matched_public_ids_and_starts": 52,
+      "plain_venue_bounds_matches": 44,
+      "public_category_and_venue_bounds_matches": 8,
+      "filtered_venue": "Three Notch’d Brewing Company – Richmond",
+      "filter": "Hang Out",
+      "note": "The unfiltered Richmond lookup timed out. Repeating with the public Hang Out category returned all eight matching trivia visits. Every completed lookup returned HTTP 200 and exhausted its first results page.",
+      "venue_checks": [
+        {
+          "venue": "DuCard Vineyards",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Great Country Farms",
+          "matched_starts": 11
+        },
+        {
+          "venue": "The Floyd Country Store",
+          "matched_starts": 9
+        },
+        {
+          "venue": "Salamander Middleburg",
+          "matched_starts": 4
+        },
+        {
+          "venue": "Piedmont Arts",
+          "matched_starts": 4
+        },
+        {
+          "venue": "Three Notch’d Brewing Company – Richmond",
+          "matched_starts": 8
+        },
+        {
+          "venue": "Hardware Hills Vineyard",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Steven F. Udvar-Hazy Center",
+          "matched_starts": 1
+        },
+        {
+          "venue": "JW Marriott Reston Station",
+          "matched_starts": 8
+        },
+        {
+          "venue": "Hidenwood Presbyterian Church",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Briedé Family Vineyard",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Hofheimer Building Event Venue",
+          "matched_starts": 1
+        },
+        {
+          "venue": "The Paramount Theater",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Downtown Smithfield, 319 Main Street, Smithfield, VA, 23430, United States",
+          "matched_starts": 1
+        }
+      ]
+    }
+  }
 }
