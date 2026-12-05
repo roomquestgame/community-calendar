@@ -163,7 +163,7 @@ def enrich(rows, source, fetch, *, poster_evidence=None):
         if len(matches) != 1:
             continue
         name, street, city, state, postal = matches[0]
-        evidence_url = site
+        evidence_url = row["event_url"] if evidence_method == "publisher_library_event_poster" else site
         if directions.street_range(street):
             if facts.get("venue_name") and not directions.range_matches(facts, matches[0], street_key):
                 continue
