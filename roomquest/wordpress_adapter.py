@@ -361,6 +361,7 @@ def collect(source, fetch, *, deadline_at=None):
                   end_date=window.end.date().isoformat())
     deadline = min(monotonic() + 35, deadline_at or float('inf'))
     rows = []
+    ambiguous_venue_ids = set()
     time_reviews = 0
     rosemont_held = rosemont_excluded = ncma_held = 0
     for page in range(1, MAX_PAGES + 1):
@@ -380,6 +381,11 @@ def collect(source, fetch, *, deadline_at=None):
             raise ValueError('source_record_limit')
         if inventory is not None:
             inventory.page(payload, page)
+        if native_content:
+            # parse_tribe normalizes a multi-venue array to blank. Preserve its ambiguity.
+            ambiguous_venue_ids.update(str(item.get('id')) for item in payload['events']
+                                       if isinstance(item, dict) and item.get('venue')
+                                       and not isinstance(item['venue'], dict))
         if reading_room:
             payload = _reading_room_events(payload)
         if source_key == LEWIS_GINTER:
@@ -465,7 +471,10 @@ def collect(source, fetch, *, deadline_at=None):
             raise ValueError('conflicting_event_occurrence')
         unique[key] = row
     result = sorted(unique.values(), key=lambda e: (e['starts_at'], e['title']))
-    from roomquest import tec_detail_descriptions
+    from roomquest import tec_detail_descriptions, tec_library_directory
+    if native_content:
+        eligible = [row for row in result if row['id'] not in ambiguous_venue_ids]
+        tec_library_directory.enrich(eligible, source, fetch)
     if native_content and source.get('feed_url') in tec_detail_descriptions.AUDITED_FEEDS:
         tec_detail_descriptions.enrich(result, source, fetch, deadline)
     if rosemont:

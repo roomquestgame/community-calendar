@@ -4177,9 +4177,11 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                     url, accept, respect_robots=True, deadline_at=deadline, allowed_hosts=(host,)))
             else:
                 from roomquest.tec_detail_descriptions import AUDITED_FEEDS
+                from roomquest.tec_library_directory import site_url
                 def fetch_wordpress(url, accept):
                     options = {}
-                    if accept == 'text/html' and source['feed_url'] in AUDITED_FEEDS:
+                    if accept == 'text/html' and (source['feed_url'] in AUDITED_FEEDS
+                                                  or url == site_url(source['feed_url'])):
                         options['allowed_hosts'] = (urlparse(source['feed_url']).hostname,)
                     return fetch_publisher(url, accept, respect_robots=True, deadline_at=deadline, **options)
                 records = collect_wordpress(source, fetch_wordpress, deadline_at=deadline)
