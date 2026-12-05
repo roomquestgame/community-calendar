@@ -126,3 +126,70 @@ def test_current_location_or_relocation_overrides_host_branch(title, text):
     row = occurrence(title=title, text=text)
     run([row], homepage(place()))
     assert not row['venue_address']
+
+
+def test_publisher_directions_bind_search_address_to_the_same_branch_range():
+    branch = place('Main Library — Merton Court House', '112-116 West Third Street')
+    branch['address']['addressLocality'] = 'Merton Court House'
+    home = homepage(branch) + '<a href="/locations/">Library Buildings</a>'
+    routes = '<a href="https://www.google.com/maps/search/112+West+Third+Street+Merton+Court+House,+VA+24000/@40,-75,15z">' \
+             '112-116 West Third Street (street address)<br>P.O. Box 3 (mailing address)<br>Merton Court House, VA 24000</a>'
+    named = occurrence(venue_name='Merton Court House Library', venue_address='112-116 West Third Street',
+                       venue_city='Merton Courthouse', venue_region='VA', venue_postal_code='24000', venue_country='US')
+    stated = occurrence(title='Book Club @ the Main Library')
+    facts = deepcopy(named['collector_event_content_v1'])
+    calls = []
+    def fetch(url, accept):
+        calls.append(url)
+        return home if url == SITE else routes
+    lib.enrich([named, stated], SOURCE, fetch)
+    assert calls == [SITE, 'https://library.example.org/locations/']
+    for row in (named, stated):
+        assert row['venue_address'] == '112 West Third Street, Merton Court House, VA 24000'
+        assert row['lat'] is None and row['lng'] is None
+        assert row['occurrence_venue_evidence']['url'] == calls[1]
+    assert named['collector_event_content_v1'] == facts
+
+
+@pytest.mark.parametrize('query', [
+    '114 West Third Street, Merton, VA 24000',  # interior house number
+    '110 West Third Street, Merton, VA 24000', '112 East Third Street, Merton, VA 24000',
+    '112 West Third Street, Merton, NC 24000', '112 West Third Street, Merton, VA 24009',
+    '112 West Third Street, Another Town, VA 24000', '37.100,-78.999',
+])
+def test_rejects_mismatched_search_terms_even_with_a_matching_camera(query):
+    from urllib.parse import quote_plus
+    from bs4 import BeautifulSoup
+    from roomquest import tec_branch_directions as directions
+    branch = ('Merton Library', '112-116 West Third Street', 'Merton', 'VA', '24000')
+    html = f'<a href="https://www.google.com/maps/search/{quote_plus(query)}/@37.100,-78.999,18z">112-116 West Third Street, Merton, VA 24000</a>'
+    assert directions.entrance(BeautifulSoup(html, 'html.parser'), branch) is None
+
+
+def test_rejects_conflicting_endpoints_external_directories_and_unlabeled_ranges():
+    from urllib.parse import quote_plus
+    from bs4 import BeautifulSoup
+    from roomquest import tec_branch_directions as directions
+    branch = ('Merton Library', '112-116 West Third Street', 'Merton', 'VA', '24000')
+    label = '112-116 West Third Street, Merton, VA 24000'
+    def anchor(n, title=label):
+        q = quote_plus(f'{n} West Third Street, Merton, VA 24000')
+        return f'<a href="https://www.google.com/maps/search/?api=1&amp;query={q}">{title}</a>'
+    def entrance(html):
+        return directions.entrance(BeautifulSoup(html, 'html.parser'), branch)
+    assert entrance(anchor(116)) == '116 West Third Street'
+    assert entrance(anchor(112) + anchor(116)) is None
+    assert entrance(anchor(112, 'Directions')) is None
+    assert entrance(anchor(112).replace('www.google.com', 'maps.example.net')) is None
+    assert entrance(anchor(112).replace('/maps/search/', '/maps/place/')) is None
+    assert directions.directory_url('<a href="https://unrelated.example/places">Library Buildings</a>', SITE) is None
+    assert directions.directory_url('<a href="/a">Library Buildings</a><a href="/b">Library Locations</a>', SITE) is None
+
+
+def test_no_directions_fetch_when_publisher_range_or_branch_is_different():
+    book = occurrence(venue_name='Different Library', venue_address='112-116 West Third Street',
+                      venue_city='Merton', venue_region='VA', venue_postal_code='24000', venue_country='US')
+    before = deepcopy(book)
+    html = homepage(place('Merton Library', '112-116 West Third Street')) + '<a href="/branches/">Library Locations</a>'
+    assert run([book], html) == [(SITE, 'text/html')]
+    assert book == before
