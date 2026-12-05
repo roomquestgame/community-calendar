@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
-from roomquest import tec_branch_directions as directions, tec_single_library
+from roomquest import tec_branch_directions as directions, tec_event_poster, tec_single_library
 from roomquest.forward_geocoder import canonical
 from roomquest.venue_resolver import json_nodes, structured_address, words
 
@@ -121,7 +121,7 @@ def same_occurrence_place(row, place):
             and not re.search(r"\b(?:at|venue|location|meet at|held in)\b", title + " " + text))))
 
 
-def enrich(rows, source, fetch):
+def enrich(rows, source, fetch, *, poster_evidence=None):
     site = site_url(source["feed_url"])
     pending = [row for row in rows if candidate(row)
                and urlsplit(row.get("event_url") or "").netloc == urlsplit(site).netloc
@@ -153,6 +153,13 @@ def enrich(rows, source, fetch):
         matches = [place for place in places if same_occurrence_place(row, place)
                    or directions.range_matches(facts, place, street_key)
                    or (place == single and tec_single_library.hosts_here(row))]
+        evidence_method = "publisher_library_directory"
+        if not matches and poster_evidence:
+            poster = poster_evidence.get((row["id"], row["starts_at"]))
+            place = tec_event_poster.matching_place(row, poster, places, branch_label)
+            if place:
+                matches = [place]
+                evidence_method = "publisher_library_event_poster"
         if len(matches) != 1:
             continue
         name, street, city, state, postal = matches[0]
@@ -170,7 +177,13 @@ def enrich(rows, source, fetch):
             if not street:
                 continue
             evidence_url = route_url
+        if evidence_method == "publisher_library_event_poster":
+            from roomquest.tec_poster_schedule import cleaned_description
+            revised = cleaned_description(row, poster[2], poster[1])
+            if revised is not None:
+                row["description"] = revised
+                facts["description"] = revised
         row["venue_name"] = row.get("venue_name") or name
         row["venue_city"] = city
         row["venue_address"] = f"{street}, {city}, {state} {postal}"
-        row["occurrence_venue_evidence"] = {"url": evidence_url, "method": "publisher_library_directory"}
+        row["occurrence_venue_evidence"] = {"url": evidence_url, "method": evidence_method}
