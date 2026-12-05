@@ -242,6 +242,34 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(result['errors'], 0)
         self.assertEqual(self.calls[-1][1]['reason'], 'needs_review')
 
+    def test_pacing_preserves_bounded_wait_and_does_not_report_a_publisher_error(self):
+        error = v.PreviewError('publisher_pacing_deferred')
+        error.pacing_detail = {'p_wait_ms': 74500}
+        with patch.dict(os.environ, {'VERCEL_ENV': 'production', 'FORWARD_GEOCODER_ENABLED': 'true'}):
+            result = v.run_batch(database=self.database, resolver=MagicMock(side_effect=error))
+        self.assertEqual(result['errors'], 0)
+        self.assertEqual(result['deferred'], 1)
+        self.assertEqual(self.calls[-1][1]['detail'], 'publisher_pacing_deferred')
+        self.assertEqual(self.calls[-1][1]['wait_ms'], 74500)
+
+    def test_unknown_validation_error_is_bounded_and_failed_submit_is_not_a_resolution(self):
+        for error, expected in ((ValueError('fixture private data'), 'invalid_evidence'),
+                                (v.PreviewError('source_fetch_deadline'), 'source_fetch_deadline')):
+            with self.subTest(expected=expected), patch.dict(os.environ, {
+                    'VERCEL_ENV': 'production', 'FORWARD_GEOCODER_ENABLED': 'true'}):
+                result = v.run_batch(database=self.database, resolver=MagicMock(side_effect=error))
+                self.assertEqual(result['errors'], 1)
+                self.assertEqual(self.calls[-1][1]['detail'], expected)
+
+        def database(action, payload):
+            if action == 'submit':
+                return {'recorded': False}
+            return self.database(action, payload)
+        with patch.dict(os.environ, {'VERCEL_ENV': 'production', 'FORWARD_GEOCODER_ENABLED': 'true'}):
+            result = v.run_batch(database=database, resolver=MagicMock(return_value={'address': 'fixture'}))
+        self.assertEqual(result['resolved'], 0)
+        self.assertEqual(self.calls[-1][1]['detail'], 'invalid_submit')
+
     def test_uncertain_result_is_reviewed_without_geocoder_request(self):
         with patch.dict(os.environ, {"VERCEL_ENV": "production", "FORWARD_GEOCODER_ENABLED": "true"}):
             result = v.run_batch(database=self.database, resolver=lambda *a,**k: None)

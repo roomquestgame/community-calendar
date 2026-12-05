@@ -110,3 +110,9 @@ observe normal `/api/geocode` traffic. A `deadline` optional-stage result means
 deferred unclaimed work; it does not mean a database failure or a failed provider
 request. Do not claim production cost savings without a comparable observation
 window.
+
+## Venue scheduling update, December 5, 2026
+
+Every five-minute geocoder run may claim one deterministic venue after the primary geocoder and any scheduled photo fallback. Admission still requires 15 seconds of work and 11 seconds of completion allowance. A fully budgeted hour provides up to 12 venue attempts. Publisher research continues through its existing ticket and budget.
+
+A successful venue submission requires a recorded database receipt. The worker sends a bounded diagnostic on failure and, when available, the publisher’s observed pacing wait. The companion database migration records the reason and reschedules local pacing deferrals. Existing reviewed addresses and source eligibility continue to govern claims.

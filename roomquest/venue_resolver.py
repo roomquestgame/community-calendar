@@ -357,6 +357,7 @@ def log_resolution_failure(error, phase):
     if isinstance(error, (requests.RequestException, OSError)):
         code = "network_error"
     print("venue_resolution_diagnostic", {"phase": phase, "code": code})
+    return code
 
 
 def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
@@ -385,6 +386,7 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
     for claim in claims[:1]:
         stats["claimed"] += 1
         identity = {k: claim[k] for k in ("venue_key", "lease_id")}
+        step = "venue"
         try:
             outcome = (venue_research.handle_claim(database, claim, identity, research_config,
                                                    fetch=fetch_page, deadline=research_deadline, clock=clock)
@@ -430,9 +432,10 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
             else:
                 answer = resolver(claim, deadline=ordinary_deadline)
             if answer:
+                step = "submit"
                 receipt = database("submit", {**identity, **answer})
-                if official and (not isinstance(receipt, dict) or receipt.get("recorded") is not True):
-                    raise ValueError("official_submit_not_recorded")
+                if not isinstance(receipt, dict) or receipt.get("recorded") is not True:
+                    raise ValueError("invalid_submit")
                 stats["resolved"] += 1
             elif venue_research.defer_miss(database, claim, identity, research_config):
                 stats["research_deferred"] = stats.get("research_deferred", 0) + 1
@@ -440,23 +443,25 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                 database("fail", {**identity, "reason": "needs_review", "detail": "clean_miss"})
                 stats["review"] += 1
                 print("venue_resolution_outcome", "clean_miss")
-        except PreviewError as exc:
-            log_resolution_failure(exc, "venue")
-            # Publisher deny/robots restrictions are review holds, not
-            # retryable generic network outages; never test a bypass URL.
-            blocked = str(exc) in {
-                "robots_denied", "publisher_http_401", "publisher_http_403",
-            }
-            database("fail", {**identity, "reason":
-                              "needs_review" if blocked else "page_unavailable",
-                              "detail": "publisher_access_denied" if blocked else "page_unavailable"})
-            print("venue_resolution_outcome", "publisher_access_denied" if blocked else "page_unavailable")
-            stats["review" if blocked else "errors"] += 1
-        except (requests.RequestException, ValueError, OSError) as exc:
-            log_resolution_failure(exc, "venue")
-            database("fail", {**identity, "reason": "page_unavailable", "detail": "page_unavailable"})
-            print("venue_resolution_outcome", "page_unavailable")
-            stats["errors"] += 1
+        except (PreviewError, requests.RequestException, ValueError, OSError) as exc:
+            detail = log_resolution_failure(exc, step)
+            if step == "submit":
+                detail = "invalid_submit" if str(exc) == "invalid_submit" else "submit_not_confirmed"
+            elif str(exc) == "database_unavailable":
+                detail = "database_unavailable"
+            blocked = detail in {"robots_denied", "publisher_http_401", "publisher_http_403"}
+            if blocked:
+                detail = "publisher_access_denied"
+            payload = {**identity, "reason": "needs_review" if blocked else "page_unavailable",
+                       "detail": detail}
+            if detail == "publisher_pacing_deferred":
+                wait_ms = getattr(exc, "pacing_detail", {}).get("p_wait_ms")
+                if type(wait_ms) is int and 0 < wait_ms <= 86_400_000:
+                    payload["wait_ms"] = wait_ms
+            database("fail", payload)
+            print("venue_resolution_outcome", detail)
+            counter = "deferred" if detail == "publisher_pacing_deferred" else "review" if blocked else "errors"
+            stats[counter] = stats.get(counter, 0) + 1
     return stats
 
 
@@ -487,7 +492,7 @@ def run_triggered(ticket, *, oidc_token, database=None):
             raise ValueError("invalid_dispatch_claim")
         result = run_batch(database=database, deadline_seconds=venue_research.RESEARCH_WORK_SECONDS,
                            oidc_token=oidc_token, trigger_claims=claims)
-        print("venue_research_dispatch", {k: result[k] for k in ("claimed", "resolved", "review", "errors", "research_deferred") if k in result})
+        print("venue_research_dispatch", {k: result[k] for k in ("claimed", "resolved", "review", "errors", "deferred", "research_deferred") if k in result})
         return result
     finally:
         database("trigger_finish", {"ticket": ticket, "completion_id": completion})
@@ -536,18 +541,14 @@ def run_pipeline(*, oidc_token=None) -> dict:
                 result["photos"] = optional_stage(photo_batch, 38, 12)
         except Exception:
             result["photos"] = {"stop_reason": "stage_failed"}
-    elif phase == 1:
-        try:
-            # One four-second completion RPC, plus an eight-second page fetch
-            # and final five-second read beyond the six-second admission guard.
-            from roomquest import venue_research
-            # Scheduled geocoding retains its ordinary deterministic phase;
-            # paid research runs exclusively from committed dispatch tickets.
-            def run_venue(*, deadline_seconds):
-                return run_batch(deadline_seconds=deadline_seconds, oidc_token=oidc_token)
-            result["venues"] = optional_stage(run_venue, 15, 11)
-        except Exception:
-            result["venues"] = {"stop_reason": "stage_failed"}
+    # Every cron tick can use its remaining budget for one deterministic lease.
+    # The geocoder and legacy photo phases keep their budgets and order.
+    try:
+        def run_venue(*, deadline_seconds):
+            return run_batch(deadline_seconds=deadline_seconds, oidc_token=oidc_token)
+        result["venues"] = optional_stage(run_venue, 15, 11)
+    except Exception:
+        result["venues"] = {"stop_reason": "stage_failed"}
 
     return result
 
