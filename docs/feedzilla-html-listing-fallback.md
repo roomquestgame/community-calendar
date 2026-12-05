@@ -72,3 +72,12 @@ newly verified pages and resumes at the failed link. If that link fails again
 before another page is verified, the registration records the transport error
 and follows its normal backoff. The runtime log identifies the feed or event
 path that failed.
+
+The live Virginia recheck verified the RSS index and seven linked detail pages
+before a concurrent collector release changed its parser fingerprint. An RSS
+registration can resume across releases when the stored source, feed, page
+hashes and current traversal reproduce the exact captured sequence. Replay
+recalculates the schedules from the saved publisher evidence. For example,
+Reservoir Distillery's event page lists Tuesdays as closed and gives Sundays
+shorter hours, and the John F. Sauers exhibition lists weekday hours. Keep
+the publisher's explicit schedule when expanding a recurring event.

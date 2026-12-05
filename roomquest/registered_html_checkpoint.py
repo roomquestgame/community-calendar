@@ -172,6 +172,34 @@ def _decode(source, checkpoint, context, *, at=None):
     return state
 
 
+def _active_rss_state(source, checkpoint, *, at):
+    """Only transport evidence can cross a parser build; there are no saved rows."""
+    url = source['feed_url']
+    saved = codec.decode(source, checkpoint, at=at)
+    original = saved.get('context') if isinstance(saved, dict) else None
+    if not isinstance(original, str) or len(original) != 64 or any(
+            char not in '0123456789abcdef' for char in original):
+        raise ValueError('html_calendar_capture_invalid')
+    # Recheck private source, age, adapter, host scope, ordered receipts,
+    # page digests, cursor and phase under the stored build's context.
+    state = _decode(source, checkpoint, original, at=at)
+    plan = state['progress']
+    pages = state['pages']
+    if (not pages or pages[0]['url'] != url or plan['terminal_verified']
+            or plan['allowed_hosts'] != [urlsplit(url).hostname]):
+        raise ValueError('html_calendar_capture_context_changed')
+    try:
+        details = event_rss.manifest(url, pages[0]['body'])
+    except ValueError as exc:
+        raise ValueError('html_calendar_capture_context_changed') from exc
+    # RSS schedules the next detail only after the preceding response is
+    # verified. Even the pending request must follow the original index.
+    if (not details or len(details) < 2 or len(plan['tasks']) != len(pages) + 1
+            or plan['tasks'] != [url, *details][:len(plan['tasks'])]):
+        raise ValueError('html_calendar_capture_context_changed')
+    return state
+
+
 def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
                   deadline_at=None, max_requests=MAX_REQUESTS, at=None,
                   replay_terminal_context=False):
@@ -181,6 +209,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
     if listing is not None and checkpoint is not None:
         raise ValueError('html_calendar_capture_invalid')
     context = context_hash(source)
+    active_rss_replay = False
     if checkpoint is not None:
         # BEGIN EVE159_PREDECESSOR_DECODE
         try:
@@ -188,8 +217,11 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         except ValueError as exc:
             if str(exc) != 'html_calendar_capture_context_changed':
                 raise
-            previous = _dispatch_predecessor_context(source)
-            if previous is not None:
+            if (checkpoint.get('phase') == 'fetch'
+                    and event_rss.RSS_PATH.search(urlsplit(url).path)):
+                state = _active_rss_state(source, checkpoint, at=at)
+                active_rss_replay = True
+            elif (previous := _dispatch_predecessor_context(source)) is not None:
                 state = _decode(source, checkpoint, previous, at=at)
             elif replay_terminal_context and checkpoint.get('phase') == 'stage':
                 # The checkpoint is private, source-bound and CAS-protected.
@@ -215,11 +247,22 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         state = {'started_at': plan['started_at'], 'events': [],
                  'context': context, 'progress': plan, 'pages': []}
     plan = state['progress']
-    stream, request, rows = resume_capture(source, state['pages'], deadline_at=deadline_at)
+    try:
+        stream, request, rows = resume_capture(source, state['pages'], deadline_at=deadline_at)
+    except (ValueError, KeyError, TypeError, OverflowError) as exc:
+        if active_rss_replay and str(exc) != 'collection_deadline':
+            raise ValueError('html_calendar_capture_context_changed') from exc
+        raise
     expected = progress.next_request(plan, at=at)
     if ((request is None) != progress.complete(plan, at=at)
             or (request is not None and request[0] != expected)):
+        if active_rss_replay:
+            raise ValueError('html_calendar_capture_context_changed')
         raise ValueError('html_calendar_capture_invalid')
+    if active_rss_replay:
+        # Current parser has replayed every stored page in order and selected
+        # the same next URL. The next successful receipt saves the new context.
+        state['context'] = context
 
     pages = state['pages']
     rss_capture = bool(pages and event_rss.manifest(url, pages[0]['body']) is not None)
