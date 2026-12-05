@@ -118,6 +118,17 @@ _PROSE_ADDRESS = re.compile(
 _VENUE_INTRO = re.compile(r"(?:\bat\s+|\b(?:venue|location)\s*:\s*)([^,;:\n]{2,160})\s*,\s*$", re.I)
 
 
+def complete_us_street(line):
+    """Parse one complete address line with no venue prefix or inferred state."""
+    parts = _parts(line)
+    if not parts:
+        return None
+    prefix, street, city, state, postal = parts
+    if prefix or state not in _STATES:
+        return None
+    return f'{street}, {city}, {state}' + (f' {postal}' if postal else '')
+
+
 def occurrence_street(venue, narrative):
     """Match a street explicitly introduced by the occurrence's named venue."""
     from roomquest.venue_resolver import words
