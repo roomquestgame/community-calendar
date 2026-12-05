@@ -38,7 +38,7 @@ class PipelineTests(unittest.TestCase):
             return dedicated
 
         def optional(name, completion_seconds):
-            def work(*, deadline_seconds):
+            def work(*, deadline_seconds, oidc_token=None):
                 order.append(name)
                 # Exercise the entire allowance, including completion RPCs.
                 clock.advance(deadline_seconds + completion_seconds)
@@ -67,17 +67,27 @@ class PipelineTests(unittest.TestCase):
             0, geocode_seconds=45)
         geocoder.assert_called_once_with(deadline_seconds=45)
         self.assertEqual(result, {'phase': 'geocoder',
-                                 'geocoder': {'claimed': 2, 'resolved': 1, 'failed': 1}})
+                                 'geocoder': {'claimed': 2, 'resolved': 1, 'failed': 1},
+                                 'venues': {'stop_reason': 'deadline'}})
         self.assertEqual(order, ['geocoder'])
         capability.assert_not_called()
         venues.assert_not_called()
         photos.assert_not_called()
 
+    def test_all_ticks_admit_only_one_venue_when_budget_remains(self):
+        for phase in (0, 1, 2):
+            with self.subTest(phase=phase):
+                result, _, order, _, _, venues, _ = self.run_phase(phase, dedicated=True)
+                self.assertEqual(order[0], 'geocoder')
+                self.assertEqual(order[-1], 'venues')
+                venues.assert_called_once_with(deadline_seconds=15, oidc_token=None)
+                self.assertEqual(result['venues']['claimed'], 1)
+
     def test_address_evidence_runs_after_geocoding_with_its_existing_budget(self):
         result, clock, order, geocoder, capability, venues, photos = self.run_phase(
             1, geocode_seconds=10)
         geocoder.assert_called_once_with(deadline_seconds=45)
-        venues.assert_called_once_with(deadline_seconds=15)
+        venues.assert_called_once_with(deadline_seconds=15, oidc_token=None)
         self.assertEqual(order, ['geocoder', 'venues'])
         self.assertEqual(result['geocoder']['resolved'], 1)
         self.assertEqual(result['venues']['resolved'], 1)
@@ -91,7 +101,7 @@ class PipelineTests(unittest.TestCase):
                 result, clock, _, _, _, venues, _ = self.run_phase(
                     1, geocode_seconds=elapsed)
                 if admitted:
-                    venues.assert_called_once_with(deadline_seconds=15)
+                    venues.assert_called_once_with(deadline_seconds=15, oidc_token=None)
                     self.assertLessEqual(clock.now, 155)
                 else:
                     venues.assert_not_called()
@@ -129,7 +139,7 @@ class PipelineTests(unittest.TestCase):
     def test_slow_capability_probe_can_exhaust_optional_admission_budget(self):
         result, _, order, _, capability, _, photos = self.run_phase(
             2, geocode_seconds=2, capability_seconds=4)
-        self.assertEqual(order, ['geocoder', 'capability'])
+        self.assertEqual(order, ['geocoder', 'capability', 'venues'])
         capability.assert_called_once_with()
         photos.assert_not_called()
         self.assertEqual(result['photos'], {'stop_reason': 'deadline'})
@@ -216,8 +226,8 @@ class PipelineTests(unittest.TestCase):
                     clock.advance(13)  # Fetch deadline plus the final read tail.
                     return html
 
-                def extract(*args):
-                    result = actual_extract(*args)
+                def extract(*args, **kwargs):
+                    result = actual_extract(*args, **kwargs)
                     clock.advance(1)  # Parsing/dispatch has no hard time bound.
                     return result
 
@@ -239,6 +249,7 @@ class PipelineTests(unittest.TestCase):
                 stack.enter_context(patch.object(forward_geocoder, 'run_batch',
                     side_effect=lambda **_: clock.advance(elapsed) or {'claimed': 1}))
                 stack.enter_context(patch.object(event_media, 'rpc', side_effect=database))
+                stack.enter_context(patch.object(venue_resolver, 'rpc', return_value=[]))
                 stack.enter_context(patch.object(event_media, 'extract_photo', side_effect=extract))
                 stack.enter_context(patch.object(event_media, 'resolve_photo', side_effect=resolve))
                 result = venue_resolver.run_pipeline()
