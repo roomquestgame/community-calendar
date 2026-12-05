@@ -162,3 +162,64 @@ def test_rss_index_network_error_stays_retry_and_logs_only_public_path(monkeypat
     assert results[0]['p_reason'] == 'source_network_error'
     log = capsys.readouterr().out
     assert '"phase": "index"' in log and '"path": "/event/rss/"' in log and 'private-value' not in log
+
+
+@pytest.fixture
+def old_rss_prefix(monkeypatch):
+    from roomquest import national_feed_checkpoint as codec
+
+    src = dict(source(FEED), registered_html_checkpoint_version=1)
+    pages = {FEED: rss(URLS[:4]), **{url: detail(url) for url in URLS[:4]}}
+    monkeypatch.setattr(capture, 'context_hash', lambda _: 'a' * 64)
+    saved = capture.collect_chunk(src, lambda url, accept: pages[url], max_requests=3)['checkpoint']
+    assert [p['url'] for p in codec.decode(src, saved)['pages']] == [FEED, *URLS[:2]]
+    monkeypatch.setattr(capture, 'context_hash', lambda _: 'b' * 64)
+    return src, pages, saved
+
+
+def test_compatible_rss_build_replays_every_stored_detail_before_fetch(old_rss_prefix, monkeypatch):
+    from roomquest import event_rss, national_feed_checkpoint as codec
+
+    src, pages, saved = old_rss_prefix
+    trace = []
+    parse = event_rss.parse_detail
+
+    def parse_logged(source, body, url, **kwargs):
+        trace.append(('parse', url))
+        return parse(source, body, url, **kwargs)
+
+    def fetch(url, accept):
+        trace.append(('fetch', url))
+        return pages[url]
+
+    monkeypatch.setattr(event_rss, 'parse_detail', parse_logged)
+    result = capture.collect_chunk(src, fetch, checkpoint=saved)
+    assert trace == [('parse', URLS[0]), ('parse', URLS[1]),
+                     ('fetch', URLS[2]), ('parse', URLS[2]),
+                     ('fetch', URLS[3]), ('parse', URLS[3])]
+    assert result['complete'] and {row['event_url'] for row in result['events']} == set(URLS[:4])
+    assert codec.decode(src, result['checkpoint'])['context'] == 'b' * 64
+
+
+@pytest.mark.parametrize('change', ['order', 'detail', 'checksum'])
+def test_incompatible_rss_prefix_cannot_fetch(old_rss_prefix, monkeypatch, change):
+    from roomquest import event_rss, national_feed_checkpoint as codec
+
+    src, pages, saved = old_rss_prefix
+    reason = 'html_calendar_capture_context_changed'
+    if change == 'order':
+        original = event_rss.listings
+        monkeypatch.setattr(event_rss, 'listings',
+                            lambda url, body: dict(reversed(original(url, body).items())))
+    elif change == 'detail':
+        def incompatible(*args, **kwargs):
+            raise ValueError('html_event_detail_invalid')
+
+        monkeypatch.setattr(event_rss, 'parse_detail', incompatible)
+    else:
+        state = codec.decode(src, saved)
+        state['pages'][1]['body'] += 'changed'
+        saved = codec.encode(src, state, phase='fetch', cursor=saved['cursor'], count=saved['manifest_count'])
+        reason = 'html_calendar_capture_invalid'
+    with pytest.raises(ValueError, match=f'^{reason}$'):
+        capture.collect_chunk(src, lambda *_: pytest.fail('unexpected publisher request'), checkpoint=saved)

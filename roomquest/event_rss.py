@@ -13,7 +13,7 @@ from roomquest.feedzilla_pagination_checkpoint import MAX_TASKS
 from roomquest.mapsee_adapter import address, plain, record
 from roomquest import registered_html_calendar as html_calendar
 from roomquest.registered_native_content import attach, retain_html_schedule
-from roomquest.visit_atlantic_city import _days, _hours, _schedule_hours
+from roomquest.visit_atlantic_city import DAYS, _days, _hours, _schedule_hours
 
 RSS_PATH = re.compile(r'/(?:events?/(?:rss|feed)|(?:events?|calendar)\.rss)/?$', re.I)
 ITEM_PATH = re.compile(r'/event/[^/?#]+/([1-9]\d*)/?$', re.I)
@@ -256,6 +256,53 @@ def _date_overrides(narrative, days):
     return overrides
 
 
+def _weekday_group(label):
+    group = set()
+    for part in re.split(r'\s*(?:,\s*(?:and\s+)?|\band\b|&)\s*', label.casefold()):
+        bounds = re.split(r'\s*(?:[-–—]|\bthrough\b|\bto\b)\s*', part.strip())
+        if len(bounds) > 2 or any(bound not in DAYS for bound in bounds):
+            return set()
+        first, last = DAYS[bounds[0]], DAYS[bounds[-1]]
+        group.update((first + i) % 7 for i in range((last - first) % 7 + 1))
+    return group
+
+
+def _published_hours(value):
+    # A trailing meridiem may cover both ends of a range ("1–6 PM").
+    # If it would reverse the interval, the opening meridiem is ambiguous.
+    shared = re.fullmatch(r'(1[0-2]|[1-9])(:[0-5][0-9])?\s*[-–—]\s*'
+                          r'(1[0-2]|[1-9])(:[0-5][0-9])?\s*([ap]\.?\s*m\.?)',
+                          value, re.I)
+    if shared:
+        clocks = _hours(f'{shared[1]}{shared[2] or ""} {shared[5]} to '
+                        f'{shared[3]}{shared[4] or ""} {shared[5]}')
+        return clocks if clocks and clocks[0][0] < clocks[0][1] else []
+    return _hours(value)
+
+
+def _weekday_overrides(narrative):
+    """Read explicitly labeled opening hours; unrelated programs may list their own times."""
+    hours = {}
+    in_hours = False
+    for line in narrative.splitlines():
+        line = line.strip()
+        if re.fullmatch(r'(?:(?:opening|event|exhibition)\s+)?hours\s*:', line, re.I):
+            in_hours = True
+            continue
+        if not in_hours or not line:
+            continue
+        closed = re.fullmatch(r'closed(?:\s+on)?\s+(.+)', line, re.I)
+        label, separator, value = line.partition(':')
+        weekdays = _weekday_group(closed[1] if closed else label) if closed or separator else set()
+        if not weekdays:
+            in_hours = False
+            continue
+        clocks = [] if closed else _published_hours(value.strip())
+        for weekday in weekdays:
+            hours[weekday] = clocks if hours.get(weekday, clocks) == clocks else []
+    return hours
+
+
 def parse_detail(source, payload, url, *, categories=()):
     facts = _detail_facts(url, payload)
     if facts is None:
@@ -286,6 +333,8 @@ def parse_detail(source, payload, url, *, categories=()):
     recurrence = data.get('recurrence') or ''
     if dates.casefold().startswith('recurring '):
         recurrence = dates
+    if plain(recurrence).casefold() in ('recurring every week day', 'recurring every weekday'):
+        recurrence = 'Recurring weekly on Monday, Tuesday, Wednesday, Thursday, Friday'
     days = _days(start, end, recurrence, window, dates)
     if not days:
         return []
@@ -302,9 +351,10 @@ def parse_detail(source, payload, url, *, categories=()):
     cats = list(dict.fromkeys([*cats, *categories]))
     item_id = ITEM_PATH.fullmatch(urlsplit(url).path)[1]
     overrides = _date_overrides(detail_text, days)
+    weekday_hours = _weekday_overrides(detail_text)
     rows = []
     for day in days:
-        hours = overrides.get(day)
+        hours = overrides.get(day, weekday_hours.get(day.weekday()))
         if hours is None:
             hours = _schedule_hours(day, labels['time'], detail_text,
                                     weekly=plain(recurrence).casefold().startswith('recurring weekly on '))

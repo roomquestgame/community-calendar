@@ -90,6 +90,37 @@ class EventRssTests(TestCase):
             rows = event_rss.parse_detail(SOURCE, changed, URL)
         self.assertEqual([row['starts_at'] for row in rows], ['2026-12-11T20:00:00+00:00'])
 
+    def test_daily_pop_up_uses_weekday_hours_and_closures_from_the_main_hours_block(self):
+        # Published schedule from Reservoir Distillery's Virginia listing 42143.
+        page = detail(start='2026-11-27', end='2027-01-03', dates='',
+                      clock='1:00 PM to 9:00 PM', recurrence='Recurring daily')
+        page = page.replace(NARRATIVE, '<p>Hours:</p><p>Monday, Wednesday–Saturday: 1–9 PM</p>'
+                            '<p>Sunday: 1–6 PM</p><p>Closed Tuesday</p>'
+                            '<p>Holiday Happy Hour:</p><p>Sunday: 3–7 PM</p>')
+        with collection_scope(SOURCE):
+            rows = event_rss.parse_detail(SOURCE, event_rss.compact_detail(URL, page), URL)
+        self.assertEqual(len(rows), 26)
+        self.assertEqual([(r['starts_at'], r['ends_at']) for r in rows[:3]], [
+            ('2026-12-05T18:00:00+00:00', '2026-12-06T02:00:00+00:00'),
+            ('2026-12-06T18:00:00+00:00', '2026-12-06T23:00:00+00:00'),
+            ('2026-12-07T18:00:00+00:00', '2026-12-08T02:00:00+00:00')])
+        self.assertFalse(any(r['starts_at'].startswith('2026-12-08') for r in rows))
+
+    def test_every_week_day_exhibition_and_date_specific_closure(self):
+        # Native recurrence from Virginia exhibition 42604. A separate opening
+        # reception mentioned in the description does not recur every week.
+        page = detail(start='2026-10-08', end='2026-12-21', dates='',
+                      clock='10:00 AM to 6:00 PM', recurrence='Recurring every week day')
+        with collection_scope(SOURCE):
+            rows = event_rss.parse_detail(SOURCE, page, URL)
+            closed = event_rss.parse_detail(SOURCE, page.replace(
+                NARRATIVE, '<p>Monday, December 7: Closed</p>'), URL)
+        self.assertEqual(len(rows), 11)
+        self.assertEqual((rows[0]['starts_at'], rows[0]['ends_at']),
+                         ('2026-12-07T15:00:00+00:00', '2026-12-07T23:00:00+00:00'))
+        self.assertEqual(rows[-1]['starts_at'], '2026-12-21T15:00:00+00:00')
+        self.assertEqual([r['starts_at'] for r in closed], [r['starts_at'] for r in rows[1:]])
+
     def test_canonical_slug_alias_and_http_embedded_identity_retain_https_detail(self):
         alias = URL.replace('https:', 'http:').replace('winter-market', 'Winter%20Market')
         body = detail().replace(URL, alias)
