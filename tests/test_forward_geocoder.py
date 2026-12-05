@@ -149,10 +149,32 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual(chosen["results"][0]["location"], payload["results"][0]["location"])
 
 
-    def test_live_postal_locality_difference_preserves_street_and_state(self):
-        r = response()
-        r["results"][0]["address_components"]["city"] = "Durham"
-        self.assertIsNotNone(g.verify(r, ADDRESS))
+    def test_exact_street_in_another_city_requires_publisher_zip_and_precise_building(self):
+        candidate = response()
+        result = candidate["results"][0]
+        c = result["address_components"]
+        c.update(number="675", predirectional="", street="Alberta", suffix="Dr", city="Other city",
+                 state_province="NY", postal_code="14226")
+        address = "675 alberta dr,amherst,ny"
+        for tier in g.ACCEPTED_ACCURACY_TYPES:
+            with self.subTest(tier=tier):
+                result["accuracy_type"] = tier
+                self.assertIsNone(g.verify(candidate, address))
+                self.assertEqual(g.verify(candidate, address + " 14226") is not None,
+                                 tier in {"rooftop", "point"})
+        result["accuracy_type"] = "rooftop"
+        for field, wrong in (("country", "CA"), ("state_province", "NJ"), ("number", "676"),
+                             ("street", "Other"), ("city", ""), ("postal_code", "14221"),
+                             ("postal_code", "ZIP 14226"), ("postal_code", "")):
+            with self.subTest(field=field, wrong=wrong):
+                bad = copy.deepcopy(candidate)
+                bad["results"][0]["address_components"][field] = wrong
+                self.assertIsNone(g.verify(bad, address + " 14226"))
+        c["postal_code"] = "14226-1234"
+        self.assertIsNotNone(g.verify(candidate, address + " 14226"))
+        self.assertIsNone(g.verify(candidate, address + " 14226-1230"))
+        c["city"] = "Amherst"
+        self.assertIsNotNone(g.verify(candidate, address))
 
     def test_postal_city_and_missing_suite_require_the_same_rooftop_and_zip(self):
         payload = response()
@@ -630,6 +652,26 @@ class CountryBoundWorkerTests(unittest.TestCase):
         self.assertTrue(request.full_url.endswith("/rpc/community_collector_geocoder_claim_v2"))
         self.assertEqual(json.loads(request.data), {"p_limit": 1, "p_token": "t" * 64})
         self.assertEqual(transport.call_args.kwargs["timeout"], 12)
+
+    def test_us_city_disagreement_is_recorded_without_an_ambiguous_commit(self):
+        self.claim.update(country_code="US", query_text="675 alberta dr,amherst,ny")
+        self.reserved = reservation()
+        candidate = response()
+        candidate["results"][0]["address_components"].update(
+            number="675", predirectional="", street="Alberta", suffix="Dr", city="Other city",
+            state_province="NY", postal_code="14226")
+        opener = MagicMock(return_value=io.BytesIO(json.dumps(candidate).encode()))
+
+        def geocode(*args, **kwargs):
+            return g.geocode(*args, opener=opener, **kwargs)
+
+        with patch.dict(os.environ, ENV), redirect_stdout(io.StringIO()):
+            result = g.run_batch(max_requests=1, database=self.db, provider=geocode)
+        self.assertEqual((result["attempted"], result["ambiguous"], result["errors"]), (1, 1, 0))
+        self.assertEqual([action for action, _ in self.calls], ["claim", "reserve", "fail"])
+        self.assertEqual(self.calls[-1][1]["reason"], "ambiguous")
+        self.assertEqual(self.calls[-1][1]["diagnostic"]["cause"], "result_mismatch")
+        opener.assert_called_once()
 
     def test_country_binds_claim_reservation_provider_and_submit(self):
         provider = MagicMock(return_value=gb_response())
