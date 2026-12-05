@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urldefrag, urljoin, urlsplit, url
 
 from bs4 import BeautifulSoup
 
-from roomquest import event_rss, jsonld_adapter
+from roomquest import event_rss, event_rss_continuity, jsonld_adapter
 from roomquest.registration_formats import document_kind, source_key
 
 VERSION = 'registered_html_jsonld_v1'
@@ -988,7 +988,7 @@ def _merge_occurrences(records, detail_rows):
             _fail('html_calendar_event_limit')
 
 
-def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total_limit=None):
+def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total_limit=None, previous_rss=()):
     """One parser and traversal for both ordinary and checkpointed collectors.
 
     Yield only the exact next publisher-evidenced URL/Accept pair. The caller
@@ -1008,7 +1008,12 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     contact_links = {}
     payload = yield (url, event_rss.accept(url, LISTING_ACCEPT))
     rss_details = event_rss.listings(url, payload)
+    if previous_rss and rss_details is None:
+        _fail('event_rss_prior_index_unverified')
     if rss_details is not None:
+        from roomquest.preview_worker import MissingPublisherPage
+        carried = event_rss_continuity.supplementary(rss_details, previous_rss)
+        rss_details.update((target, []) for target in carried)
         if len(rss_details) > detail_limit:
             _fail('html_calendar_detail_limit')
         if total_limit is not None and len(rss_details) + 1 > total_limit:
@@ -1016,10 +1021,16 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
         records = {}
         for detail_url, categories in rss_details.items():
             check_deadline()
-            body = yield (detail_url, 'text/html,application/ld+json')
+            try:
+                body = yield (detail_url, 'text/html,application/ld+json')
+            except MissingPublisherPage as exc:
+                if detail_url not in carried or exc.url != detail_url or exc.status not in (404, 410):
+                    raise
+                continue
             check_deadline()
             try:
-                rows = event_rss.parse_detail(source, body, detail_url, categories=categories)
+                rows = event_rss.parse_detail(source, body, detail_url, categories=categories,
+                                              carried=detail_url in carried)
                 _merge_occurrences(records, rows)
             except ValueError as exc:
                 _detail_error(detail_url, exc)
@@ -1145,7 +1156,7 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
 
 
 
-def resume_capture(source, captured_pages, *, deadline_at=None):
+def resume_capture(source, captured_pages, *, deadline_at=None, previous_rss=()):
     """Replay a shared, already authenticated ordered fetch-only prefix once.
 
     Returns (stream, next_request, records). When next_request is not None,
@@ -1168,22 +1179,20 @@ def resume_capture(source, captured_pages, *, deadline_at=None):
         _fail('html_calendar_capture_invalid')
     size = 0
     for page in captured_pages:
-        if (not isinstance(page, dict) or set(page) != {'url', 'body'}
-                or not isinstance(page['url'], str) or not isinstance(page['body'], str)):
-            _fail('html_calendar_capture_invalid')
+        event_rss_continuity.page_response(page)
         body_size = len(page['body'].encode('utf-8'))
         size += body_size
         if body_size > MAX_HTML_BYTES or size > MAX_EXPANDED:
             _fail('html_calendar_capture_limit')
     stream = _request_stream(source, url, deadline_at=deadline_at,
-                             page_limit=MAX_TASKS, detail_limit=MAX_TASKS, total_limit=MAX_TASKS)
+                             page_limit=MAX_TASKS, detail_limit=MAX_TASKS, total_limit=MAX_TASKS, previous_rss=previous_rss)
     request = next(stream)
     for i, page in enumerate(captured_pages):
         _deadline_check(deadline_at)
         if page['url'] != request[0]:
             _fail('html_calendar_capture_order_conflict')
         try:
-            request = stream.send(page['body'])
+            request = event_rss_continuity.advance(stream, event_rss_continuity.page_response(page))
         except StopIteration as finished:
             if i + 1 != len(captured_pages):
                 _fail('html_calendar_capture_order_conflict')
@@ -1199,13 +1208,21 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
     from roomquest import forestry_england
     if forestry_england.owns_url(url):
         return forestry_england.collect(source, fetch, deadline_at=deadline_at, listing=payload)
-    stream = _request_stream(source, url, deadline_at=deadline_at,
+    from roomquest.collection_window import collection_window
+    from roomquest.preview_worker import MissingPublisherPage
+    previous = event_rss_continuity.claimed_items(source, collection_window().start.date())
+    stream = _request_stream(source, url, deadline_at=deadline_at, previous_rss=previous,
                              page_limit=MAX_LISTING_PAGES, detail_limit=MAX_DETAILS)
     request = next(stream)
     while True:
         try:
-            request = stream.send(payload)
+            request = event_rss_continuity.advance(stream, payload)
         except StopIteration as finished:
             return finished.value
         _deadline_check(deadline_at)
-        payload = fetch(*request)
+        try:
+            payload = fetch(*request)
+        except MissingPublisherPage as exc:
+            if exc.url != request[0] or exc.url not in previous:
+                raise
+            payload = exc

@@ -350,10 +350,20 @@ def _printed_daily_recurrence(narrative):
     return False
 
 
-def parse_detail(source, payload, url, *, categories=()):
+def parse_detail(source, payload, url, *, categories=(), carried=False):
     facts = _detail_facts(url, payload)
     if facts is None:
+        if carried:
+            explicit = [node for node in html_calendar._document(payload) if html_calendar._event(node)
+                        and _item_identity(node.get('url') or node.get('@id'), url) == _item_identity(url, url)]
+            if len(explicit) != 1:
+                raise ValueError('event_rss_prior_detail_unverified')
+            if str(explicit[0].get('eventStatus', '')).endswith(('EventCancelled', 'EventPostponed')):
+                return []
         rows = html_calendar._detail(source, payload, url)
+        if carried and not rows:
+            # An unreadable page is not evidence of a withdrawn event.
+            raise ValueError('event_rss_prior_detail_unverified')
         if categories:
             for row in rows:
                 facts = row.get('collector_event_content_v1', {}).get('facts', {})
@@ -370,6 +380,8 @@ def parse_detail(source, payload, url, *, categories=()):
     location = event['location']
     zone = _venue_zone(data, location)
     if not zone:
+        if carried:
+            raise ValueError('event_rss_prior_detail_unverified')
         return []
     start = date.fromisoformat(event['startDate'])
     end = date.fromisoformat(event['endDate']) if event.get('endDate') else None
@@ -403,6 +415,8 @@ def parse_detail(source, payload, url, *, categories=()):
             end = extension.verified_end
     days = _days(start, end, recurrence, window, dates)
     if not days:
+        if carried and days is None and (not end or end >= window):
+            raise ValueError('event_rss_prior_detail_unverified')
         return []
     postal = _venue_postal(location)
     city = plain(postal.get('addressLocality')) if isinstance(postal, dict) else ''
@@ -443,6 +457,8 @@ def parse_detail(source, payload, url, *, categories=()):
         if hours is None:
             hours = _schedule_hours(day, labels['time'], detail_text,
                                     weekly=plain(recurrence).casefold().startswith('recurring weekly on '))
+            if carried and not hours:
+                raise ValueError('event_rss_prior_detail_unverified')
         if venue_hours and hours == venue_hours:
             hours = [(opens, None) for opens, _ in hours]
             schedule_facts.setdefault('publisher_details', {})['organizer_url'] = venue_closing.evidence

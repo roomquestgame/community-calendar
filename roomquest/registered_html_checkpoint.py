@@ -3,12 +3,12 @@
 The same registered HTML parser handles intake and refresh. No network,
 credentials, source writes, stage receipts or publication are owned here.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 from hashlib import sha256
 from time import monotonic
 from urllib.parse import urlsplit
 
-from roomquest import event_rss
+from roomquest import event_rss, event_rss_continuity
 from roomquest import feedzilla_pagination_checkpoint as progress
 from roomquest import national_feed_checkpoint as codec
 from roomquest.registered_html_calendar import _detail_error, resume_capture, _registered_url
@@ -126,7 +126,7 @@ def _source(source):
 
 def _decode(source, checkpoint, context, *, at=None):
     state = codec.decode(source, checkpoint, at=at)
-    if (set(state) != {'started_at', 'events', 'context', 'progress', 'pages'}
+    if (set(state) - {'previous_rss'} != {'started_at', 'events', 'context', 'progress', 'pages'}
             or state['events'] != [] or not isinstance(state['context'], str)):
         raise ValueError('html_calendar_capture_invalid')
     if state['context'] != context:
@@ -163,11 +163,17 @@ def _decode(source, checkpoint, context, *, at=None):
             or checkpoint['record_count'] != 0 or checkpoint['stage_cursor'] != 0
             or (checkpoint['phase'] == 'stage') != plan['terminal_verified']):
         raise ValueError('html_calendar_capture_invalid')
+    previous = state.get('previous_rss', [])
+    if not isinstance(previous, list) or len(previous) > 120:
+        raise ValueError('html_calendar_capture_invalid')
+    opening = plan['window_start']
+    restored = event_rss_continuity.previous_items(source['feed_url'],
+        [{'url': url, 'through': opening} for url in previous], date.fromisoformat(opening))
+    if restored != previous:
+        raise ValueError('html_calendar_capture_invalid')
     for page, receipt in zip(pages, plan['receipts']):
-        if (not isinstance(page, dict) or set(page) != {'url', 'body'}
-                or not isinstance(page['body'], str)
-                or page['url'] != receipt['url']
-                or sha256(page['body'].encode()).hexdigest() != receipt['sha256']):
+        if (event_rss_continuity.page_digest(page) != receipt['sha256']
+                or page['url'] != receipt['url']):
             raise ValueError('html_calendar_capture_invalid')
     return state
 
@@ -190,6 +196,8 @@ def _active_rss_state(source, checkpoint, *, at):
         raise ValueError('html_calendar_capture_context_changed')
     try:
         details = event_rss.manifest(url, pages[0]['body'])
+        if details is not None:
+            details += event_rss_continuity.supplementary(details, state.get('previous_rss', []))
     except ValueError as exc:
         raise ValueError('html_calendar_capture_context_changed') from exc
     # RSS schedules the next detail only after the preceding response is
@@ -247,8 +255,21 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         state = {'started_at': plan['started_at'], 'events': [],
                  'context': context, 'progress': plan, 'pages': []}
     plan = state['progress']
+    if not checkpoint or plan['terminal_verified']:
+        prior = event_rss_continuity.claimed_items(source, date.fromisoformat(plan['window_start']))
+        if not checkpoint and prior:
+            state['previous_rss'] = prior
+        elif plan['terminal_verified'] and prior:
+            # A registration or an older HTML capture can have a valid terminal
+            # index without reading newly admitted carryovers. A fresh complete
+            # traversal is required before it can certify the source again.
+            live_index = event_rss.manifest(url, state['pages'][0]['body'])
+            if live_index is None or set(event_rss_continuity.supplementary(live_index, prior)) - set(plan['tasks']):
+                raise ValueError('html_calendar_capture_context_changed')
+    previous = state.get('previous_rss', [])
     try:
-        stream, request, rows = resume_capture(source, state['pages'], deadline_at=deadline_at)
+        stream, request, rows = resume_capture(source, state['pages'], deadline_at=deadline_at,
+                                              previous_rss=previous)
     except (ValueError, KeyError, TypeError, OverflowError) as exc:
         if active_rss_replay and str(exc) != 'collection_deadline':
             raise ValueError('html_calendar_capture_context_changed') from exc
@@ -266,6 +287,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
 
     pages = state['pages']
     rss_capture = bool(pages and event_rss.manifest(url, pages[0]['body']) is not None)
+    from roomquest.preview_worker import MissingPublisherPage
     requests = 0
     while request is not None and requests < max_requests:
         # A known RSS prefix from a previous claim is not new work. A failed
@@ -287,14 +309,19 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
                 event_rss.log_transport_error(target, 'index' if target == url else 'detail', exc)
             transient = reason in ('publisher_pacing_deferred', 'source_fetch_deadline',
                                    'publisher_rate_limited')
-            if can_yield and (transient or (rss_capture and reason == 'source_network_error')):
+            if isinstance(exc, MissingPublisherPage) and target in previous and exc.url == target:
+                # The stream separately requires this item to be absent from the
+                # current index before it accepts an exact negative receipt.
+                body = exc
+            elif can_yield and (transient or (rss_capture and reason == 'source_network_error')):
                 break
-            raise
-        if not isinstance(body, str):
+            else:
+                raise
+        if not isinstance(body, (str, MissingPublisherPage)):
             raise ValueError('html_calendar_payload_invalid')
         if target == url:
             rss_capture = event_rss.manifest(url, body) is not None
-        elif rss_capture:
+        elif rss_capture and isinstance(body, str):
             # Replay the exact parser input. Omit repeated site navigation and
             # scripts from the bounded checkpoint before interpreting the detail.
             try:
@@ -305,7 +332,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         # The ordinary traversal establishes the next exact request before
         # the receipt advances. A failed or truncated response is never saved.
         try:
-            next_request = stream.send(body)
+            next_request = event_rss_continuity.advance(stream, body)
         except StopIteration as done:
             next_request, rows = None, done.value
         except ValueError as exc:
@@ -316,7 +343,8 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         # the strict replay-equivalent typed collection evidence, not unrelated
         # JavaScript. This stays inside the same checkpoint and traversal.
         from roomquest.wix_custom_collection import compact_capture
-        stored_body = compact_capture(body)
+        stored_page = {'url': target, 'body': compact_capture(body)} if isinstance(body, str) else {
+            'url': target, 'body': '', 'http_status': body.status}
         if (next_request is not None
                 and urlsplit(next_request[0]).hostname not in plan['allowed_hosts']):
             from roomquest.registered_html_spektrix import verified_api_host
@@ -327,11 +355,11 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
                 raise ValueError('html_calendar_capture_invalid')
             plan = progress.extend_verified_hosts(
                 plan, [api_host], scope_verified=True, at=at)
-        plan = progress.advance(plan, target, sha256(stored_body.encode()).hexdigest(),
+        plan = progress.advance(plan, target, event_rss_continuity.page_digest(stored_page),
                                 next_link=next_request[0] if next_request else None,
                                 next_link_scope_verified=next_request is not None,
                                 terminal=next_request is None, at=at)
-        state['pages'].append({'url': target, 'body': stored_body})
+        state['pages'].append(stored_page)
         state['progress'] = plan
         request = next_request
         requests += 1
@@ -365,6 +393,9 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
                      deadline_at, listing=None, saved=None):
     if category not in ('registration', 'html') or not isinstance(ticket, str) or not ticket:
         raise ValueError('fetch_checkpoint_context_missing')
+    if category == 'registration':
+        source = {k: v for k, v in source.items() if k not in
+                  ('event_rss_previous_items_v1', 'event_rss_previous_items_overflow_v1')}
     _source(source)
     saved = read(source, category, ticket, rpc) if saved is None else saved
     rotating = False
