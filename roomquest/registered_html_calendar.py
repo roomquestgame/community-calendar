@@ -15,11 +15,12 @@ from urllib.parse import parse_qsl, urlencode, urldefrag, urljoin, urlsplit, url
 
 from bs4 import BeautifulSoup
 
-from roomquest import jsonld_adapter
+from roomquest import event_rss, jsonld_adapter
 from roomquest.registration_formats import document_kind, source_key
 
 VERSION = 'registered_html_jsonld_v1'
 CAPABILITY = 'registered_html_calendar_version'
+LISTING_ACCEPT = 'text/html,application/xhtml+xml'
 MAX_HTML_BYTES = 3_000_000
 MAX_DETAILS = 40
 # Listing traversal stays all-or-nothing: a page beyond this cap remains a
@@ -287,6 +288,12 @@ def _listing_shape(url, soup, links, *, collection_url=None):
 
 def supports_listing(url, body):
     """Read-only scope evidence; final acceptance still runs every detail."""
+    try:
+        rss_details = event_rss.manifest(url, body)
+    except ValueError:
+        return False
+    if rss_details is not None:
+        return len(rss_details) >= 2
     from roomquest import forestry_england
     if forestry_england.owns_url(url):
         return forestry_england.supports_listing(url, body)
@@ -964,6 +971,23 @@ def _deadline_check(deadline_at):
         _fail('collection_deadline')
 
 
+def _detail_error(url, exc):
+    reason = str(exc)
+    print(json.dumps({'event': 'registered_html_calendar_detail_error', 'url': url,
+                      'reason': reason if re.fullmatch(r'[a-z][a-z0-9_]{1,70}', reason)
+                      else 'html_calendar_detail_invalid'}, sort_keys=True), flush=True)
+
+
+def _merge_occurrences(records, detail_rows):
+    for row in detail_rows:
+        key = (row['id'], row['starts_at'])
+        if key in records and records[key] != row:
+            _fail('conflicting_event_occurrence')
+        records[key] = row
+        if len(records) > MAX_EVENTS:
+            _fail('html_calendar_event_limit')
+
+
 def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total_limit=None):
     """One parser and traversal for both ordinary and checkpointed collectors.
 
@@ -982,7 +1006,26 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     required_pages = set()
     current = url
     contact_links = {}
-    payload = yield (url, 'text/html,application/xhtml+xml')
+    payload = yield (url, event_rss.accept(url, LISTING_ACCEPT))
+    rss_details = event_rss.listings(url, payload)
+    if rss_details is not None:
+        if len(rss_details) > detail_limit:
+            _fail('html_calendar_detail_limit')
+        if total_limit is not None and len(rss_details) + 1 > total_limit:
+            _fail('html_calendar_request_limit')
+        records = {}
+        for detail_url, categories in rss_details.items():
+            check_deadline()
+            body = yield (detail_url, 'text/html,application/ld+json')
+            check_deadline()
+            try:
+                rows = event_rss.parse_detail(source, body, detail_url, categories=categories)
+                _merge_occurrences(records, rows)
+            except ValueError as exc:
+                _detail_error(detail_url, exc)
+                raise
+        return sorted(records.values(), key=lambda row: (row['starts_at'], row['id']))
+
     # Retain only the first bounded listing response. Publisher calendars often
     # carry their own venue address in the shared header/footer even when they
     # do not expose a uniquely labelled Contact/Visit link. Binding still uses
@@ -1076,17 +1119,9 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
             detail_rows = _detail(source, body, detail_url,
                                   listing_evidence=detail_evidence.get(_url_key(detail_url)))
         except ValueError as error:
-            print(json.dumps({'event': 'registered_html_calendar_detail_error',
-                              'reason': str(error), 'url': detail_url},
-                             sort_keys=True), flush=True)
+            _detail_error(detail_url, error)
             raise
-        for row in detail_rows:
-            key = (row['id'], row['starts_at'])
-            if key in records and records[key] != row:
-                _fail('conflicting_event_occurrence')
-            records[key] = row
-            if len(records) > MAX_EVENTS:
-                _fail('html_calendar_event_limit')
+        _merge_occurrences(records, detail_rows)
         check_deadline()
     rows = sorted(records.values(), key=lambda row: (row['starts_at'], row['id']))
     if any(not str(row.get('venue_address') or '').strip() for row in rows):
@@ -1160,7 +1195,7 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
     """Complete one bounded registered listing; never return a partial prefix."""
     url = _registered_url(source)
     _deadline_check(deadline_at)
-    payload = listing if listing is not None else fetch(url, 'text/html,application/xhtml+xml')
+    payload = listing if listing is not None else fetch(url, event_rss.accept(url, LISTING_ACCEPT))
     from roomquest import forestry_england
     if forestry_england.owns_url(url):
         return forestry_england.collect(source, fetch, deadline_at=deadline_at, listing=payload)

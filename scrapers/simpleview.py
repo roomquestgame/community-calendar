@@ -2,11 +2,9 @@
 """
 Scraper for sites running the Simpleview CMS tourism/events platform.
 
-The RSS feed at <base>/event/rss/ lists upcoming events.  Each RSS item
-carries category tags (which may include town names) and a <pubDate> that
-is the event's END date at 23:59:59 — NOT a publication date.  We use it
-only as a cheap past-filter hint (if pubDate is in the past the event has
-already ended).
+The RSS feed at <base>/event/rss/ lists event links and category tags
+that may include town names. Use the dates on each linked event page:
+publishers can give every item in a feed the same RSS pubDate.
 
 Each item's detail page embeds schema.org Event JSON-LD with date-only
 startDate / endDate values and a location object.  We parse those for
@@ -43,7 +41,6 @@ import re
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
 from typing import Any, Optional
 from urllib.parse import urlparse
 from urllib.request import urlopen, Request
@@ -104,11 +101,7 @@ class SimpleviewScraper(BaseScraper):
     # ------------------------------------------------------------------
 
     def _discover_items(self) -> list[dict]:
-        """Fetch RSS and return list of {url, categories} dicts.
-
-        Filters out items whose pubDate (= event end date) is in the past,
-        and optionally filters by town category.
-        """
+        """Read RSS event links, optionally filtering by town category."""
         rss_url = f"{self.base_url}/event/rss/"
         content = self._fetch(rss_url)
         if not content:
@@ -121,9 +114,7 @@ class SimpleviewScraper(BaseScraper):
             self.logger.error(f"Failed to parse RSS: {exc}")
             return []
 
-        now_utc = datetime.now(timezone.utc)
         items = []
-        skipped_past = 0
         skipped_town = 0
 
         for item in root.findall('.//item'):
@@ -131,18 +122,6 @@ class SimpleviewScraper(BaseScraper):
             if link_el is None or not link_el.text:
                 continue
             url = link_el.text.strip()
-
-            # pubDate is the event END date (23:59:59).  If it's in the past
-            # the event has ended — skip without fetching the detail page.
-            pub_el = item.find('pubDate')
-            if pub_el is not None and pub_el.text:
-                try:
-                    pub_dt = parsedate_to_datetime(pub_el.text)
-                    if pub_dt < now_utc:
-                        skipped_past += 1
-                        continue
-                except (ValueError, TypeError):
-                    pass  # malformed date — include and let detail page decide
 
             # Categories: used for town filtering.
             categories = []
@@ -160,7 +139,7 @@ class SimpleviewScraper(BaseScraper):
 
         self.logger.info(
             f"RSS: {len(items)} items kept "
-            f"(skipped {skipped_past} past, {skipped_town} town-filtered)"
+            f"(skipped {skipped_town} town-filtered)"
         )
         return items
 
@@ -197,15 +176,13 @@ class SimpleviewScraper(BaseScraper):
             self.logger.debug(f"Bad startDate '{start_str}' at {url}")
             return None
 
-        # Past-event guard (works for both date and datetime).
-        if _is_past(dtstart):
-            return None
-
         dtend: Optional[date] = None
+        last_active = dtstart
         end_str = data.get('endDate', '')
         if end_str:
             try:
                 dtend_raw = _parse_date_or_datetime(end_str)
+                last_active = dtend_raw
                 # Simpleview endDate is the last day (inclusive).
                 # iCal DATE-type DTEND must be exclusive → add 1 day.
                 if isinstance(dtend_raw, date) and not isinstance(dtend_raw, datetime):
@@ -214,6 +191,9 @@ class SimpleviewScraper(BaseScraper):
                     dtend = dtend_raw
             except ValueError:
                 pass
+
+        if _is_past(last_active, self.timezone):
+            return None
 
         location = parse_location(data.get('location'), self.default_location)
 
@@ -269,13 +249,15 @@ def _parse_date_or_datetime(s: str):
     return date.fromisoformat(s)
 
 
-def _is_past(dt) -> bool:
+def _is_past(dt, timezone_name) -> bool:
     """True if dt (date or datetime) is strictly in the past."""
-    today = datetime.now(timezone.utc).date()
+    zone = ZoneInfo(timezone_name)
+    now = datetime.now(zone)
     if isinstance(dt, datetime):
-        return dt.astimezone(timezone.utc) < datetime.now(timezone.utc)
-    # date object
-    return dt < today
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=zone)
+        return dt.astimezone(timezone.utc) < now.astimezone(timezone.utc)
+    return dt < now.date()
 
 
 # ------------------------------------------------------------------

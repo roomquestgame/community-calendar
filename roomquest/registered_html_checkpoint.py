@@ -8,9 +8,10 @@ from hashlib import sha256
 from time import monotonic
 from urllib.parse import urlsplit
 
+from roomquest import event_rss
 from roomquest import feedzilla_pagination_checkpoint as progress
 from roomquest import national_feed_checkpoint as codec
-from roomquest.registered_html_calendar import resume_capture, _registered_url
+from roomquest.registered_html_calendar import _detail_error, resume_capture, _registered_url
 from roomquest.registered_native_content import validate_record
 from roomquest.publisher_pacing import pacing_rpc_fields
 
@@ -220,6 +221,8 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
             or (request is not None and request[0] != expected)):
         raise ValueError('html_calendar_capture_invalid')
 
+    pages = state['pages']
+    rss_capture = bool(pages and event_rss.manifest(url, pages[0]['body']) is not None)
     requests = 0
     while request is not None and requests < max_requests:
         if deadline_at is not None and monotonic() >= deadline_at - 1:
@@ -242,6 +245,16 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
             raise
         if not isinstance(body, str):
             raise ValueError('html_calendar_payload_invalid')
+        if target == url:
+            rss_capture = event_rss.manifest(url, body) is not None
+        elif rss_capture:
+            # Replay the exact parser input. Omit repeated site navigation and
+            # scripts from the bounded checkpoint before interpreting the detail.
+            try:
+                body = event_rss.compact_detail(target, body)
+            except ValueError as exc:
+                _detail_error(target, exc)
+                raise
         # The ordinary traversal establishes the next exact request before
         # the receipt advances. A failed or truncated response is never saved.
         try:

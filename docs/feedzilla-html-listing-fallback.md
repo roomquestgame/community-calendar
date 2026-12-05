@@ -48,3 +48,19 @@ Official publisher references inspected:
 - https://museumofthehome.org.uk/whats-on/victorian-britain-at-christmas/
 - https://www.oxfordhouse.org.uk/event/friday-jazz-november-2/
 - https://www.omnibus-clapham.org/whatson/julius-caesar-remixed
+
+## December 4 · Virginia Tourism RSS
+
+Feedzilla receipt 4925 exposed a URL classification bug. The publisher's
+`/event/rss/` response contained 30 distinct event links, but the registration
+worker interpreted `rss` as an event slug. The collection reader now verifies
+RSS item links before it classifies an individual event URL. Linked detail
+pages supply dates, times and venues through the existing resumable collector.
+The RSS publication timestamp is unsuitable for expiring listings. Every item
+in the December 4 sample had the same timestamp, including exhibitions
+continuing into January.
+
+Recheck the original receipt after deployment. Compare source preview,
+staging and publication counts separately. The publisher sitemap listed 924
+event IDs when the RSS sample was taken, so a complete RSS pull establishes
+coverage of that feed's own items.
