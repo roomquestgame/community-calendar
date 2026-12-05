@@ -118,13 +118,13 @@ _PROSE_ADDRESS = re.compile(
 _VENUE_INTRO = re.compile(r"(?:\bat\s+|\b(?:venue|location)\s*:\s*)([^,;:\n]{2,160})\s*,\s*$", re.I)
 
 
-def complete_us_street(line):
-    """Parse one complete address line with no venue prefix or inferred state."""
+def complete_us_street(line, *, allow_venue_prefix=False):
+    """Parse one complete US street and locality without inferring a state."""
     parts = _parts(line)
     if not parts:
         return None
     prefix, street, city, state, postal = parts
-    if prefix or state not in _STATES:
+    if (prefix and not allow_venue_prefix) or state not in _STATES:
         return None
     return f'{street}, {city}, {state}' + (f' {postal}' if postal else '')
 

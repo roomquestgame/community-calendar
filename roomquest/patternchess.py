@@ -10,6 +10,7 @@ from icalendar import Calendar
 from roomquest.collection_window import collection_window
 from roomquest.event_content import original_event_content
 from roomquest.event_description import description
+from roomquest.ical_venue_address import complete_us_street
 from roomquest.mapsee_adapter import plain, record, timestamp
 from roomquest.registered_native_content import attach, enabled
 from roomquest.registration_formats import source_key
@@ -118,6 +119,22 @@ def _place(item, component, narrative):
     return advertised, '', city or club_city
 
 
+def _publisher_street(venue, address, item):
+    # Some club calendars append their locality to an already complete address.
+    # Strip that repetition only when the event's literal LOCATION, directory
+    # street and both city/state pairs corroborate it. Keep LOCATION as the name.
+    if address and address == venue:
+        club_street = plain(item.get('club_address'))
+        city, state = plain(item.get('club_city')), plain(item.get('club_state'))
+        if city and state and address.endswith(f'{club_street}, {city}, {state}'):
+            canonical = complete_us_street(club_street, allow_venue_prefix=True)
+            if canonical:
+                _, postal_city, postal_region = canonical.rsplit(', ', 2)
+                if postal_city.casefold() == city.casefold() and postal_region.split()[0] == state.upper():
+                    return canonical
+    return complete_us_street(address, allow_venue_prefix=True) or address
+
+
 def _occurrence(item, occurrence, calendar, source, window, narrative):
     day = date.fromisoformat(occurrence['date'])
     if not window.start.date() - timedelta(days=1) <= day <= window.end.date() + timedelta(days=1):
@@ -163,7 +180,8 @@ def _occurrence(item, occurrence, calendar, source, window, narrative):
     if not window.start <= start < window.end:
         return None
     label = plain(component.get('SUMMARY')) if is_series else title
-    row = record(label, start, None, venue, address, city, url, uid, 'Chess')
+    street = _publisher_street(venue, address, item)
+    row = record(label, start, None, venue, street, city, url, uid, 'Chess')
     if row:
         row['timezone'] = str(start.tzinfo)
         row['publisher_categories'] = ['Chess']
