@@ -247,7 +247,7 @@ def _date_overrides(narrative, days):
             continue
         # Ignore descriptions after the displayed opening or range.
         raw = re.split(r'\s+[-–—]\s+(?=[A-Za-z])', value, maxsplit=1)[0]
-        clocks = _hours(re.sub(r'\s+until\s+', ' to ', raw, flags=re.I))
+        clocks = _published_hours(re.sub(r'\s+until\s+', ' to ', raw.rstrip(' :'), flags=re.I))
         if clocks:
             if day not in overrides:
                 overrides[day] = clocks
