@@ -315,7 +315,9 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
                 # The stream separately requires this item to be absent from the
                 # current index before it accepts an exact negative receipt.
                 body = exc
-            elif can_yield and (transient or (rss_capture and reason == 'source_network_error')):
+            elif (can_yield and transient) or (requests > 0 and reason == 'source_network_error'):
+                # Save newly verified pages. A network error on the first
+                # request of a claim must still consume a transport retry.
                 break
             else:
                 raise

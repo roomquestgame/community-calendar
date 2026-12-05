@@ -205,6 +205,38 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'robots_denied'):
             capture.collect_chunk(admitted(),denied,checkpoint=first['checkpoint'])
 
+    def test_network_error_preserves_new_pages_and_retries_the_failed_url(self):
+        pages, order = fixture(2, 2)
+        first = capture.collect_chunk(admitted(), lambda url, accept: pages[url], max_requests=1)
+        calls = []
+
+        def fetch(url, accept):
+            calls.append(url)
+            if url == order[2] and calls.count(url) == 1:
+                raise ValueError('source_network_error')
+            return pages[url]
+
+        partial = capture.collect_chunk(admitted(), fetch, checkpoint=first['checkpoint'])
+        self.assertEqual(partial['requests'], 1)
+        self.assertIsNone(partial['events'])
+        self.assertEqual(partial['checkpoint']['cursor'], 2)
+        final = capture.collect_chunk(admitted(), fetch, checkpoint=partial['checkpoint'])
+        self.assertTrue(final['complete'])
+        self.assertEqual(len(final['events']), 4)
+        self.assertEqual(calls, [order[1], order[2], *order[2:]])
+
+    def test_network_error_without_new_pages_reaches_transport_retry(self):
+        pages, order = fixture(2, 2)
+        first = capture.collect_chunk(admitted(), lambda url, accept: pages[url], max_requests=1)
+        for prior, expected_url in [(None, order[0]), (first['checkpoint'], order[1])]:
+            with self.subTest(expected_url=expected_url):
+                def fetch(url, accept):
+                    self.assertEqual(url, expected_url)
+                    raise ValueError('source_network_error')
+
+                with self.assertRaisesRegex(ValueError, 'source_network_error'):
+                    capture.collect_chunk(admitted(), fetch, checkpoint=prior)
+
     def test_no_capability_or_wrong_revision(self):
         with self.assertRaisesRegex(ValueError,'not_admitted'):
             capture.collect_chunk(source(),lambda u,a:self.fail('network called'))
