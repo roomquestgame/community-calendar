@@ -121,6 +121,17 @@ class EventRssTests(TestCase):
         self.assertEqual(rows[-1]['starts_at'], '2026-12-21T15:00:00+00:00')
         self.assertEqual([r['starts_at'] for r in closed], [r['starts_at'] for r in rows[1:]])
 
+    def test_fairfax_market_uses_dated_shorthand_hours_for_each_session(self):
+        page = detail(dates='12/05/2026, 12/11/2026, 12/13/2026', clock='12:00 PM to 6:00 PM')
+        page = page.replace(NARRATIVE, '<p>Sat, Dec. 5: 12-6 p.m:</p>'
+                            '<p>Fri, Dec. 11: 5-8 p.m:</p><p>Sun, Dec. 13: 12-5 p.m:</p>')
+        with collection_scope(SOURCE):
+            rows = event_rss.parse_detail(SOURCE, event_rss.compact_detail(URL, page), URL)
+        self.assertEqual([(r['starts_at'], r['ends_at']) for r in rows], [
+            ('2026-12-05T17:00:00+00:00', '2026-12-05T23:00:00+00:00'),
+            ('2026-12-11T22:00:00+00:00', '2026-12-12T01:00:00+00:00'),
+            ('2026-12-13T17:00:00+00:00', '2026-12-13T22:00:00+00:00')])
+
     def test_canonical_slug_alias_and_http_embedded_identity_retain_https_detail(self):
         alias = URL.replace('https:', 'http:').replace('winter-market', 'Winter%20Market')
         body = detail().replace(URL, alias)
