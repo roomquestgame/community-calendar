@@ -84,3 +84,7 @@ routine GitHub test workflow is required.
 Endpoint v2 and explicit `country=GB` remain correct. This diagnostic release is
 not a successful geocode, a published event, or additional Cambridge coverage.
 
+
+## US street names that include a street type, December 5, 2026
+
+For a numbered street such as 333 Court Street, the provider request can use the spelling from a current approved staged event. The existing address key continues to identify the wait and the cache. A lease binds the literal query to the budget reservation. Both the collector and database compare the name and terminal street type independently, including the publisher’s ZIP when present. The resolved evidence records the query actually used.
