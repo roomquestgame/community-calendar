@@ -13,6 +13,7 @@ from roomquest.feedzilla_pagination_checkpoint import MAX_TASKS
 from roomquest.mapsee_adapter import address, plain, record
 from roomquest import registered_html_calendar as html_calendar
 from roomquest.registered_native_content import attach, retain_html_schedule
+from roomquest.reviewed_series_schedules import SCHEDULES
 from roomquest.visit_atlantic_city import DAYS, _days, _hours, _schedule_hours
 
 RSS_PATH = re.compile(r'/(?:events?/(?:rss|feed)|(?:events?|calendar)\.rss)/?$', re.I)
@@ -388,11 +389,22 @@ def parse_detail(source, payload, url, *, categories=()):
         recurrence = ''
     if plain(recurrence).casefold() in ('recurring every week day', 'recurring every weekday'):
         recurrence = 'Recurring weekly on Monday, Tuesday, Wednesday, Thursday, Friday'
+    item_id = ITEM_PATH.fullmatch(urlsplit(url).path)[1]
+    venue = plain(location.get('name') or data.get('location'))
+    title = plain(event['name'])
+    reviewed = SCHEDULES.get((source.get('feed_url'), item_id, title, venue, start))
+    published_end = end
+    extension = reviewed.extension if reviewed else None
+    if extension and end == extension.published_end and plain(recurrence).casefold() == 'recurring daily':
+        # Extend only the reviewed range. New date lists, hours or bounds
+        # are fresh publisher evidence, even if the series identity matches.
+        published_range = f'{start:%B} {start.day}, {start.year} - {end:%B} {end.day}, {end.year}'
+        if dates == published_range and _hours(labels['time']) == _hours(extension.published_clock):
+            end = extension.verified_end
     days = _days(start, end, recurrence, window, dates)
     if not days:
         return []
     postal = _venue_postal(location)
-    venue = plain(location.get('name') or data.get('location'))
     city = plain(postal.get('addressLocality')) if isinstance(postal, dict) else ''
     street = address(postal)
     geo = location.get('geo') or {}
@@ -409,11 +421,19 @@ def parse_detail(source, payload, url, *, categories=()):
     cats = [plain(c.get('catName')) for c in data.get('categories') or []
             if isinstance(c, dict) and c.get('catName')]
     cats = list(dict.fromkeys([*cats, *categories]))
-    item_id = ITEM_PATH.fullmatch(urlsplit(url).path)[1]
     overrides = _date_overrides(detail_text, days)
     weekday_hours = _weekday_overrides(detail_text)
     rows = []
     for day in days:
+        if reviewed and day in reviewed.closed:
+            continue
+        session = reviewed.sessions.get(day) if reviewed else None
+        day_title = session.title if session else title
+        schedule_details = {}
+        if session:
+            schedule_details = {'schedule_evidence_url': session.evidence, 'audience': session.audience}
+        elif end != published_end and day > published_end:
+            schedule_details = {'schedule_evidence_url': extension.evidence}
         hours = overrides.get(day, weekday_hours.get(day.weekday()))
         if hours is None:
             hours = _schedule_hours(day, labels['time'], detail_text,
@@ -425,16 +445,19 @@ def parse_detail(source, payload, url, *, categories=()):
                 # A single explicitly bounded date cannot also certify a
                 # next-day closing time. Keep the verified opening alone.
                 ends = None if end == start else ends + timedelta(days=1)
-            row = record(event['name'], starts.isoformat(), ends.isoformat() if ends else None,
+            row = record(day_title, starts.isoformat(), ends.isoformat() if ends else None,
                          venue, street, city, url, item_id, ', '.join(cats),
                          lat, lng, zone, publisher_geo=publisher_geo, retain_until_end=True)
             if row:
                 row['timezone'] = zone
                 row['publisher_categories'] = cats
-                retain_html_schedule(row, plain(event['name']), starts, ends, local_clock=True,
+                retain_html_schedule(row, day_title, starts, ends, local_clock=True,
                                      venue_name=venue, venue_address=street, venue_city=city,
                                      source_timezone=zone, publisher_categories=cats,
                                      source_latitude=row.get('lat'), source_longitude=row.get('lng'))
+                if schedule_details:
+                    row['publisher_details'] = schedule_details.copy()
+                    row['collector_event_content_v1']['facts']['publisher_details'] = schedule_details.copy()
                 attach(row, source, description_value=narrative, image_value=event.get('image'),
                        evidence_url=url)
                 rows.append(row)
