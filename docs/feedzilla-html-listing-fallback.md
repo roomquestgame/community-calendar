@@ -94,3 +94,9 @@ the registration window. Explicit weekday series remain eligible. One
 single-date concert supplied contradictory ending information, so only its
 published start was retained. Staging and publication counts come from the
 current source snapshot and its verified venue decisions.
+
+In that snapshot, the Art Works page supplied a named, linked venue with its
+own street, city, ZIP and map point but omitted the state. Its 20 occurrences
+can retain that publisher point. The Lewis Ginter Botanical Garden page
+repeated the exact same numbered street line twice. Its 31 occurrences now
+send the single street line through the normal address verifier.
