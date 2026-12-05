@@ -386,6 +386,16 @@ def parse_detail(payload, item, *, source):
                 'source_image_url': row.get('image_url'),
             },
         }
+        price_fields = node.select('.field--name-field-event-price-donation')
+        if len(price_fields) == 1:
+            field = price_fields[0]
+            label = field.find(class_='field__label')
+            if label is not None:
+                label.decompose()
+            cost = ' '.join(field.stripped_strings)
+            cost = ' '.join(cost.split())
+            if 0 < len(cost) <= 400:
+                row['collector_event_content_v1']['facts']['cost_text'] = cost
     return [row], 'included'
 
 
