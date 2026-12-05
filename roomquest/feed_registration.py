@@ -512,6 +512,18 @@ def register(ticket):
                         return result, body
                     except (ValueError, KeyError, TypeError) as exc:
                         return extraction_hold(family, exc), body
+                from roomquest import patternchess
+                if target == patternchess.URL:
+                    try:
+                        records = patternchess.collect(patternchess.registration_source(), fetch)
+                        if records:
+                            return {'p_outcome': 'verified', 'p_endpoint': target, 'p_type': 'jsonld',
+                                    'p_reason': patternchess.VERSION}, None
+                        return review('no_extractable_events', 'jsonld'), None
+                    except PreviewError:
+                        raise
+                    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+                        return extraction_hold('jsonld', exc), None
                 if failte_ireland.is_source(target):
                     body = fetch(target, failte_ireland.ACCEPT)
                     try:

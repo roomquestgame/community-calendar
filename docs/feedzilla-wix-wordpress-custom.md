@@ -325,3 +325,7 @@ not successful runtime collections.
 - `roomquest/registered_html_calendar.py` (bounded HTML + explicit detail)
 - `roomquest/feedzilla_pagination_checkpoint.py` (shared uncommitted
   DB-integration interface in companion PR #483)
+
+### PatternChess national tournament calendar
+
+Feedzilla classifies the exact [US competition API](https://events.patternchess.com/api/events?country=US) as a native registered JSON source with receipt reason `registered_patternchess_api_v1`. Registration and refresh run the same bounded, paginated snapshot. The publisher's companion calendar supplies timezone-aware starts keyed by its occurrence UID, including individual dated series rounds. The API supplies event-level venue and description evidence. Club-directory coordinates never replace an event location. Date-only listings need a verified organizer start bound to the same occurrence. Schedule, status or venue drift invalidates the review. Each event links to PatternChess Events and retains its publisher ID, Chess category, and schedule provenance. The existing Boylston subscription continues independently.
