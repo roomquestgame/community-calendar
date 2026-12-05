@@ -71,6 +71,14 @@ class PreviewError(ValueError):
     """Expected, safely reportable source failure."""
 
 
+class MissingPublisherPage(PreviewError):
+    """A 404/410 on the exact requested resource, before any redirect."""
+    def __init__(self, url, status):
+        self.url = url
+        self.status = status
+        super().__init__(f'publisher_http_{status}')
+
+
 class StagingStatementTimeout(PreviewError):
     """PostgreSQL explicitly cancelled and rolled back this staging request."""
 
@@ -1164,6 +1172,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                 if response.status_code != 200:
                     code = response.status_code
                     response.close()
+                    if code in (404, 410) and current == url:
+                        raise MissingPublisherPage(url, code)
                     raise PreviewError("publisher_http_" + str(code))
                 if ((liberty_action is not None or liberty_token is not None)
                         and response.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
