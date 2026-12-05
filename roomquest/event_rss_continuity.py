@@ -3,7 +3,7 @@ from datetime import date
 from hashlib import sha256
 from urllib.parse import unquote, urlsplit
 
-from roomquest import event_rss
+from roomquest import event_rss, reviewed_rss_items
 
 
 def previous_items(feed, hints, as_of):
@@ -44,6 +44,12 @@ def claimed_items(source, as_of):
     if source.get('event_rss_previous_items_overflow_v1'):
         raise ValueError('event_rss_prior_item_limit')
     return previous_items(source['feed_url'], source.get('event_rss_previous_items_v1', []), as_of)
+
+
+def capture_items(source, previous, opening):
+    # The saved source-history prefix keeps its order across parser releases.
+    # Append only the edition-reviewed URLs active on the capture's opening day.
+    return [*previous, *supplementary(previous, reviewed_rss_items.discovery(source, opening))]
 
 
 def supplementary(fresh, previous):

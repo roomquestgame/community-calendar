@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urldefrag, urljoin, urlsplit, url
 
 from bs4 import BeautifulSoup
 
-from roomquest import event_rss, event_rss_continuity, jsonld_adapter
+from roomquest import event_rss, event_rss_continuity, jsonld_adapter, reviewed_rss_items
 from roomquest.registration_formats import document_kind, source_key
 
 VERSION = 'registered_html_jsonld_v1'
@@ -1035,6 +1035,7 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
             except ValueError as exc:
                 _detail_error(detail_url, exc)
                 raise
+        records = reviewed_rss_items.remove_duplicate_aliases(source, records)
         return sorted(records.values(), key=lambda row: (row['starts_at'], row['id']))
 
     # Retain only the first bounded listing response. Publisher calendars often
@@ -1210,9 +1211,12 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
         return forestry_england.collect(source, fetch, deadline_at=deadline_at, listing=payload)
     from roomquest.collection_window import collection_window
     from roomquest.preview_worker import MissingPublisherPage
-    previous = event_rss_continuity.claimed_items(source, collection_window().start.date())
-    stream = _request_stream(source, url, deadline_at=deadline_at, previous_rss=previous,
-                             page_limit=MAX_LISTING_PAGES, detail_limit=MAX_DETAILS)
+    opening = collection_window().start.date()
+    previous = event_rss_continuity.claimed_items(source, opening)
+    targets = event_rss_continuity.capture_items(source, previous, opening)
+    stream = _request_stream(source, url, deadline_at=deadline_at, previous_rss=targets,
+                             page_limit=MAX_LISTING_PAGES,
+                             detail_limit=MAX_DETAILS + len(reviewed_rss_items.discovery(source, opening)))
     request = next(stream)
     while True:
         try:
@@ -1223,6 +1227,6 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
         try:
             payload = fetch(*request)
         except MissingPublisherPage as exc:
-            if exc.url != request[0] or exc.url not in previous:
+            if exc.url != request[0] or exc.url not in targets:
                 raise
             payload = exc

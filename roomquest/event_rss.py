@@ -12,6 +12,7 @@ from roomquest.event_description import description
 from roomquest.feedzilla_pagination_checkpoint import MAX_TASKS
 from roomquest.mapsee_adapter import address, plain, record
 from roomquest import registered_html_calendar as html_calendar
+from roomquest import reviewed_rss_items
 from roomquest.registered_native_content import attach, retain_html_schedule
 from roomquest.reviewed_series_schedules import SCHEDULES
 from roomquest.visit_atlantic_city import DAYS, _days, _hours, _schedule_hours
@@ -351,15 +352,20 @@ def _printed_daily_recurrence(narrative):
 
 
 def parse_detail(source, payload, url, *, categories=(), carried=False):
+    item_id = _item_identity(url, url)
+    pilot = reviewed_rss_items.item_for(source, item_id)
     facts = _detail_facts(url, payload)
     if facts is None:
-        if carried:
+        if carried or pilot is not None:
             explicit = [node for node in html_calendar._document(payload) if html_calendar._event(node)
                         and _item_identity(node.get('url') or node.get('@id'), url) == _item_identity(url, url)]
             if len(explicit) != 1:
-                raise ValueError('event_rss_prior_detail_unverified')
+                raise ValueError('reviewed_rss_detail_unverified' if pilot is not None else
+                                 'event_rss_prior_detail_unverified')
             if str(explicit[0].get('eventStatus', '')).endswith(('EventCancelled', 'EventPostponed')):
                 return []
+            if pilot is not None:
+                raise ValueError('reviewed_rss_detail_unverified')
         rows = html_calendar._detail(source, payload, url)
         if carried and not rows:
             # An unreadable page is not evidence of a withdrawn event.
@@ -377,6 +383,8 @@ def parse_detail(source, payload, url, *, categories=(), carried=False):
             or str(event.get('eventStatus', '')).endswith(('EventCancelled', 'EventPostponed'))
             or str(event.get('eventAttendanceMode', '')).endswith('OnlineEventAttendanceMode')):
         return []
+    if pilot is not None and not reviewed_rss_items.new_edition(pilot, event):
+        return reviewed_rss_items.project(pilot, source, event, data, labels, url, item_id, categories)
     location = event['location']
     zone = _venue_zone(data, location)
     if not zone:

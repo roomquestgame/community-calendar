@@ -197,7 +197,9 @@ def _active_rss_state(source, checkpoint, *, at):
     try:
         details = event_rss.manifest(url, pages[0]['body'])
         if details is not None:
-            details += event_rss_continuity.supplementary(details, state.get('previous_rss', []))
+            prior = event_rss_continuity.capture_items(
+                source, state.get('previous_rss', []), date.fromisoformat(plan['window_start']))
+            details += event_rss_continuity.supplementary(details, prior)
     except ValueError as exc:
         raise ValueError('html_calendar_capture_context_changed') from exc
     # RSS schedules the next detail only after the preceding response is
@@ -255,18 +257,18 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         state = {'started_at': plan['started_at'], 'events': [],
                  'context': context, 'progress': plan, 'pages': []}
     plan = state['progress']
+    opening = date.fromisoformat(plan['window_start'])
     if not checkpoint or plan['terminal_verified']:
-        prior = event_rss_continuity.claimed_items(source, date.fromisoformat(plan['window_start']))
+        prior = event_rss_continuity.claimed_items(source, opening)
         if not checkpoint and prior:
             state['previous_rss'] = prior
-        elif plan['terminal_verified'] and prior:
-            # A registration or an older HTML capture can have a valid terminal
-            # index without reading newly admitted carryovers. A fresh complete
-            # traversal is required before it can certify the source again.
+        required = event_rss_continuity.capture_items(source, prior, opening)
+        if plan['terminal_verified'] and required:
+            # A prior terminal capture cannot certify links it never fetched.
             live_index = event_rss.manifest(url, state['pages'][0]['body'])
-            if live_index is None or set(event_rss_continuity.supplementary(live_index, prior)) - set(plan['tasks']):
+            if live_index is None or set(event_rss_continuity.supplementary(live_index, required)) - set(plan['tasks']):
                 raise ValueError('html_calendar_capture_context_changed')
-    previous = state.get('previous_rss', [])
+    previous = event_rss_continuity.capture_items(source, state.get('previous_rss', []), opening)
     try:
         stream, request, rows = resume_capture(source, state['pages'], deadline_at=deadline_at,
                                               previous_rss=previous)
