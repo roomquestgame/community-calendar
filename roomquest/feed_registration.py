@@ -6,8 +6,8 @@ from time import monotonic
 from urllib.parse import parse_qs, urldefrag, urljoin, urlsplit
 
 from icalendar import Calendar
-from roomquest import localist_registration, provider_registration, openactive, wildlife_trusts, failte_ireland
-from roomquest.registration_formats import collection_evidence, document_kind, probe, scoped_endpoint
+from roomquest import event_rss, localist_registration, provider_registration, openactive, wildlife_trusts, failte_ireland
+from roomquest.registration_formats import collection_evidence, document_kind, extraction_hold, probe, scoped_endpoint
 
 from roomquest.preview_worker import PreviewError, fetch_publisher, public_source_url, supabase_rpc
 from roomquest.publisher_pacing import capture_publisher_pacing
@@ -163,6 +163,16 @@ def review(reason, collector=None):
 
 
 def classify(url, payload, hint=None, endpoint_only=False, venue_website=False):
+    # Some calendars publish their whole feed at /event/rss/. The manifest
+    # proves collection scope; the existing detail traversal proves the events.
+    try:
+        rss_details = event_rss.manifest(url, payload)
+    except ValueError as exc:
+        return extraction_hold('html', exc)
+    if rss_details is not None:
+        if len(rss_details) < 2:
+            return review('collection_scope_unverified', 'html')
+        return review('event_rss_detail_check_required', 'html')
     if is_event_export(url) or re.search(r'/api/2/events/[^/]+', urlsplit(url).path):
         return review('single_event_page')
     body = payload.lstrip('\ufeff \t\r\n')
@@ -517,8 +527,12 @@ def register(ticket):
                         return extraction_hold('jsonld', exc), body
                 adapter = provider_registration.family(target)
                 body = None if adapter else fetch_publisher(
-                    target, ACCEPT, respect_robots=True, deadline_at=deadline,
+                    target, event_rss.accept(target, ACCEPT), respect_robots=True, deadline_at=deadline,
                     **initial_options)
+                if (adapter is None and event_rss.RSS_PATH.search(urlsplit(target).path)
+                        and document_kind(body) == 'xml'):
+                    # Embedded item descriptions are not provider landing pages.
+                    return classify(target, body, candidate.get('type_hint'), endpoint_only, venue_website), body
                 adapter = adapter or provider_registration.family(target, body)
                 if adapter:
                     if adapter in ('event_discovery', 'tickera'):
@@ -657,13 +671,12 @@ def register(ticket):
                     result = recovered
             if (type(candidate.get('registered_html_calendar_version')) is int
                     and candidate['registered_html_calendar_version'] == 1
-                    and body and body.lstrip().lstrip(chr(0xfeff)).lstrip().startswith('<')
-                    and document_kind(body) != 'xml'
-                    and result.get('p_outcome') == 'review'
-                    and result.get('p_reason') in {
-                        'html_adapter_needed', 'no_reusable_calendar',
-                        'collection_scope_unverified',
-                    }):
+                    and body and result.get('p_outcome') == 'review'
+                    and (result.get('p_reason') == 'event_rss_detail_check_required'
+                         or (body.lstrip().lstrip(chr(0xfeff)).lstrip().startswith('<')
+                             and document_kind(body) != 'xml'
+                             and result.get('p_reason') in {'html_adapter_needed',
+                                 'no_reusable_calendar', 'collection_scope_unverified'}))):
                 from roomquest import registered_event_search
                 if (durable and url != candidate['url']
                         and scoped_endpoint(candidate['url'], url)

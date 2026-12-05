@@ -1,0 +1,317 @@
+"""Event RSS collections with publisher-owned schedules on their linked pages."""
+from datetime import date, datetime, timedelta
+from html import escape
+import json
+import re
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from roomquest.collection_window import collection_window
+from roomquest.event_description import description
+from roomquest.feedzilla_pagination_checkpoint import MAX_TASKS
+from roomquest.mapsee_adapter import address, plain, record
+from roomquest import registered_html_calendar as html_calendar
+from roomquest.registered_native_content import attach, retain_html_schedule
+from roomquest.visit_atlantic_city import _days, _hours, _schedule_hours
+
+RSS_PATH = re.compile(r'/(?:events?/(?:rss|feed)|(?:events?|calendar)\.rss)/?$', re.I)
+ITEM_PATH = re.compile(r'/event/[^/?#]+/([1-9]\d*)/?$', re.I)
+ATOM = '{http://www.w3.org/2005/Atom}'
+DATE = r'\d{1,2}/\d{1,2}/\d{4}'
+
+
+def accept(url, fallback):
+    if RSS_PATH.search(urlsplit(url).path):
+        return 'application/rss+xml,application/xml,text/xml,' + fallback
+    return fallback
+
+
+def listings(url, body):
+    """Return the whole verified feed's links; None leaves other formats to intake."""
+    parts = urlsplit(url)
+    if (not RSS_PATH.search(parts.path) or parts.query or parts.fragment
+            or not isinstance(body, str) or not re.search(r'<rss[\s>]', body[:4096])):
+        return None
+    if len(body.encode()) > html_calendar.MAX_HTML_BYTES:
+        raise ValueError('html_calendar_payload_limit')
+    try:
+        root = ElementTree.fromstring(body.lstrip('\ufeff \r\n\t'))
+    except ElementTree.ParseError:
+        return None
+    channel = root.find('channel')
+    if root.tag != 'rss' or channel is None or len(root.findall('channel')) != 1:
+        return None
+    if not re.search(r'\bevents?\b', channel.findtext('title', ''), re.I):
+        return None
+    if any('next' in node.get('rel', '').casefold().split()
+           for node in channel.findall(ATOM + 'link')):
+        raise ValueError('html_calendar_pagination_needed')
+    ids = {}
+    entries = {}
+    for item in channel.findall('item'):
+        link = html_calendar._public_url(item.findtext('link'), url)
+        if not link or not item.findtext('title', '').strip():
+            return None
+        match = ITEM_PATH.fullmatch(urlsplit(link).path)
+        if not match or urlsplit(link).query:
+            return None
+        key = match[1]
+        if key in ids and html_calendar._url_key(ids[key]) != html_calendar._url_key(link):
+            raise ValueError('html_calendar_detail_identity_conflict')
+        ids.setdefault(key, link)
+        tags = entries.setdefault(ids[key], [])
+        for category in item.findall('category'):
+            label = plain(category.text)
+            if label and label not in tags:
+                tags.append(label)
+        if len(entries) + 1 > MAX_TASKS:
+            raise ValueError('html_calendar_detail_limit')
+    return entries
+
+
+def manifest(url, body):
+    entries = listings(url, body)
+    return list(entries) if entries is not None else None
+
+
+def _variables(payload, name):
+    decoder = json.JSONDecoder()
+    for marker in re.finditer(r'\bvar\s+' + name + r'\s*=\s*', payload):
+        try:
+            value, _ = decoder.raw_decode(payload, marker.end())
+        except ValueError:
+            continue
+        yield value
+
+
+def _label(soup, name):
+    # Simpleview lists these fields in the event facts, separate from prose.
+    values = set()
+    for node in soup.select('li, dt'):
+        if node.find(['ul', 'ol']):
+            continue
+        label = ' '.join(node.stripped_strings)
+        prefix = name.casefold() + ':'
+        if label.casefold().startswith(prefix):
+            value = label[len(prefix):].strip()
+            if not value and node.name == 'dt' and (dd := node.find_next_sibling('dd')):
+                value = dd.get_text(' ', strip=True)
+            if value:
+                values.add(value)
+    return values
+
+
+def _item_identity(link, url):
+    if not isinstance(link, str) or not link:
+        return None
+    parsed = urlsplit(urljoin(url, link))
+    if parsed.scheme not in ('http', 'https') or parsed.netloc.casefold() != urlsplit(url).netloc.casefold():
+        return None
+    path = ITEM_PATH.fullmatch(parsed.path)
+    return path[1] if path else None
+
+
+def _date_label(value):
+    """Compare equivalent short/long dates without guessing a year."""
+    if re.fullmatch(rf'{DATE}(?:,\s*{DATE})*', value):
+        return sorted(datetime.strptime(day.strip(), '%m/%d/%Y').date()
+                      for day in value.split(','))
+    for fmt in ('%B %d, %Y', '%A, %B %d, %Y'):
+        try:
+            return [datetime.strptime(value, fmt).date()]
+        except ValueError:
+            continue
+    return None
+
+
+def _detail_facts(url, payload):
+    """Keep the matching Event and Simpleview fields needed for verified replay."""
+    soup = html_calendar._html(payload)
+    item_id = _item_identity(url, url)
+    if not item_id:
+        raise ValueError('html_calendar_detail_identity_conflict')
+    if any(_item_identity(n.get('href'), url) != item_id
+           for n in soup.select('link[rel~="canonical"]')):
+        raise ValueError('html_calendar_detail_identity_conflict')
+    matched = [node for node in html_calendar._document(payload) if html_calendar._event(node)
+               and _item_identity(node.get('url') or node.get('@id'), url) == item_id]
+    if len(matched) != 1 or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(matched[0].get('startDate'))):
+        return None
+    event = matched[0]
+    if not isinstance(event.get('location'), dict) or not event.get('name'):
+        return None
+    data = [v for v in _variables(payload, 'data') if isinstance(v, dict)
+            and str(v.get('recid')) == item_id]
+    if len(data) > 1 or (data and plain(data[0].get('title')) != plain(event.get('name'))):
+        raise ValueError('html_calendar_detail_identity_conflict')
+    data = data[0] if data else {}
+    data = {k: data[k] for k in ('title', 'recid', 'description', 'recurrence', 'categories',
+                                 'expired', 'past', 'timezone', 'location') if k in data}
+    labels = {}
+    for key, label in (('time', 'Time'), ('dates', 'Dates')):
+        published = {v.strip() for v in _variables(payload, key) if isinstance(v, str) and v.strip()}
+        displayed = _label(soup, label)
+        # Simpleview may format the same date in words for its human display.
+        # The visible field is also valid when the CMS omits JS template fields.
+        values = published or displayed
+        if len(values) > 1 or len(displayed) > 1:
+            raise ValueError('event_rss_schedule_conflict')
+        if published and displayed and published != displayed:
+            interpret = _date_label if key == 'dates' else _hours
+            internal, visible = interpret(next(iter(published))), interpret(next(iter(displayed)))
+            if internal and visible and internal != visible:
+                raise ValueError('event_rss_schedule_conflict')
+        value = next(iter(values), '')
+        if key == 'dates' and (days := _date_label(value)):
+            value = ', '.join(day.strftime('%m/%d/%Y') for day in days)
+        labels[key] = value
+    return event, data, labels
+
+
+def compact_detail(url, payload):
+    """Strip destination-wide layout from large Simpleview pages for checkpoint replay."""
+    facts = _detail_facts(url, payload)
+    if facts is None:
+        return payload
+    event, data, labels = facts
+
+    def encoded(value):
+        return json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
+    return (f'<link rel="canonical" href="{escape(url, quote=True)}">'
+            f'<script type="application/ld+json">{encoded(event)}</script>'
+            f'<script>var data = {encoded(data)}; var time = {encoded(labels["time"])}; '
+            f'var dates = {encoded(labels["dates"])};</script>')
+
+
+def _venue_zone(data, location):
+    postal = location.get('address') or {}
+    if not isinstance(postal, dict):
+        postal = {}
+    country = postal.get('addressCountry')
+    if isinstance(country, dict):
+        country = country.get('name')
+    # A state wholly within a single zone can establish the clock even for a
+    # listing missing a map pin. Never assign a publisher-wide zone by default.
+    if plain(postal.get('addressRegion')).casefold() in {'va', 'virginia'} and plain(country).casefold() in (
+            '', 'us', 'usa', 'united states', 'united states of america'):
+        return 'America/New_York'
+    zone = data.get('timezone')
+    if isinstance(zone, str) and '/' in zone:
+        try:
+            return ZoneInfo(zone).key
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    from roomquest.coordinate_timezone import resolve
+    geo = location.get('geo')
+    if isinstance(geo, dict):
+        return resolve(geo.get('latitude'), geo.get('longitude'))
+    return None
+
+
+def _date_overrides(narrative, days):
+    """A schedule line can override the generic Time field for a specific day."""
+    # Example: "Friday, December 11: 5:00 PM to 8:00 PM". A standalone
+    # date heading can introduce an opening time on the next line. Unrelated
+    # times in the narrative cannot change other occurrences.
+    months = r'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?'
+    heading = re.compile(r'^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?('
+                         + months + r')\.?\s+(\d{1,2})(?:st|nd|rd|th)?'
+                         r'(?:,?\s+(20\d{2}))?\s*[:–—-]?\s*(.*)$', re.I)
+    by_day = {(day.month, day.day): day for day in days}
+    lines = narrative.splitlines()
+    overrides = {}
+    for i, line in enumerate(lines):
+        match = heading.fullmatch(line.strip())
+        if not match:
+            continue
+        month = datetime.strptime(match[1][:3], '%b').month
+        day = by_day.get((month, int(match[2])))
+        if not day or (match[3] and day.year != int(match[3])):
+            continue
+        value = match[4].strip() or (lines[i + 1].strip() if i + 1 < len(lines) else '')
+        if re.match(r'^(?:closed|cancel(?:l)?ed|postponed)\b', value, re.I):
+            overrides[day] = []
+            continue
+        # Ignore descriptions after the displayed opening or range.
+        raw = re.split(r'\s+[-–—]\s+(?=[A-Za-z])', value, maxsplit=1)[0]
+        clocks = _hours(re.sub(r'\s+until\s+', ' to ', raw, flags=re.I))
+        if clocks:
+            if day not in overrides:
+                overrides[day] = clocks
+            elif overrides[day] != clocks:
+                overrides[day] = []  # Contradictory date-specific hours.
+    return overrides
+
+
+def parse_detail(source, payload, url, *, categories=()):
+    facts = _detail_facts(url, payload)
+    if facts is None:
+        rows = html_calendar._detail(source, payload, url)
+        if categories:
+            for row in rows:
+                facts = row.get('collector_event_content_v1', {}).get('facts', {})
+                tags = list(dict.fromkeys([*(facts.get('publisher_categories') or []), *categories]))
+                row['publisher_categories'] = facts['publisher_categories'] = tags
+                if not row.get('category'):
+                    row['category'] = ', '.join(tags)[:80]
+        return rows
+    event, data, labels = facts
+    if (data.get('expired') is True or data.get('past') is True
+            or str(event.get('eventStatus', '')).endswith(('EventCancelled', 'EventPostponed'))
+            or str(event.get('eventAttendanceMode', '')).endswith('OnlineEventAttendanceMode')):
+        return []
+    location = event['location']
+    zone = _venue_zone(data, location)
+    if not zone:
+        return []
+    start = date.fromisoformat(event['startDate'])
+    end = date.fromisoformat(event['endDate']) if event.get('endDate') else None
+    if end and end < start:
+        raise ValueError('event_rss_invalid_date_range')
+    window = collection_window().start.astimezone(ZoneInfo(zone)).date()
+    dates = labels['dates']
+    recurrence = data.get('recurrence') or ''
+    if dates.casefold().startswith('recurring '):
+        recurrence = dates
+    days = _days(start, end, recurrence, window, dates)
+    if not days:
+        return []
+    narrative = data.get('description') or event.get('description') or ''
+    detail_text = description(narrative)
+    postal = location.get('address') or {}
+    venue = plain(location.get('name') or data.get('location'))
+    city = plain(postal.get('addressLocality')) if isinstance(postal, dict) else ''
+    street = address(postal)
+    geo = location.get('geo') or {}
+    geo = geo if isinstance(geo, dict) else {}
+    cats = [plain(c.get('catName')) for c in data.get('categories') or []
+            if isinstance(c, dict) and c.get('catName')]
+    cats = list(dict.fromkeys([*cats, *categories]))
+    item_id = ITEM_PATH.fullmatch(urlsplit(url).path)[1]
+    overrides = _date_overrides(detail_text, days)
+    rows = []
+    for day in days:
+        hours = overrides.get(day)
+        if hours is None:
+            hours = _schedule_hours(day, labels['time'], detail_text,
+                                    weekly=plain(recurrence).casefold().startswith('recurring weekly on '))
+        for opens, closes in hours:
+            starts = datetime.combine(day, opens)
+            ends = datetime.combine(day, closes) if closes else None
+            if ends and ends < starts:
+                ends += timedelta(days=1)
+            row = record(event['name'], starts.isoformat(), ends.isoformat() if ends else None,
+                         venue, street, city, url, item_id, ', '.join(cats),
+                         geo.get('latitude'), geo.get('longitude'), zone, retain_until_end=True)
+            if row:
+                row['timezone'] = zone
+                row['publisher_categories'] = cats
+                retain_html_schedule(row, plain(event['name']), starts, ends, local_clock=True,
+                                     venue_name=venue, venue_address=street, venue_city=city,
+                                     source_timezone=zone, publisher_categories=cats,
+                                     source_latitude=row.get('lat'), source_longitude=row.get('lng'))
+                attach(row, source, description_value=narrative, image_value=event.get('image'),
+                       evidence_url=url)
+                rows.append(row)
+    return rows
