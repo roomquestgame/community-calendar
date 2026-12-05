@@ -1,4 +1,4 @@
-"""Retain bounded physical street evidence from registered-calendar LOCATION."""
+"""Retain bounded physical street evidence from a registered calendar occurrence."""
 
 import re
 from collections import defaultdict
@@ -110,6 +110,44 @@ def _parts(raw):
     return venue, street.strip(), city.strip(), state, postal or ''
 
 
+# Require a complete publisher street/locality. Other numbers in a description
+# (dates, prices, phone numbers) are not location evidence.
+_PROSE_ADDRESS = re.compile(
+    rf"(?<![\w-])(?P<street>{_STREET}\b{_SUFFIX}\.?)\s*,\s*"
+    rf"(?P<city>{_CITY})\s*,\s*(?P<state>{US_STATES})\b(?:\s+(?P<zip>{_ZIP}))?", re.I)
+_VENUE_INTRO = re.compile(r"(?:\bat\s+|\b(?:venue|location)\s*:\s*)([^,;:\n]{2,160})\s*,\s*$", re.I)
+
+
+def occurrence_street(venue, narrative):
+    """Match a street explicitly introduced by the occurrence's named venue."""
+    from roomquest.venue_resolver import words
+
+    if not venue or _UNUSABLE.search(venue) or not isinstance(narrative, str) or not narrative:
+        return None
+    matches = list(_PROSE_ADDRESS.finditer(narrative))
+    if not matches or len({words(match.group()) for match in matches}) != 1:
+        return None
+    expected = words(venue)
+    if not expected:
+        return None
+    for match in matches:
+        city, state = match['city'].strip(), match['state'].upper()
+        prefix = narrative[max(0, match.start() - 200):match.start()]
+        intro = _VENUE_INTRO.search(prefix)
+        if not intro:
+            continue
+        if re.search(r'\b(?:park(?:ing)?|tickets?|register|mail|pick[ -]?up)\s*$', prefix[:intro.start()], re.I):
+            continue
+        name = words(intro[1])
+        # The publisher may append the town to the venue name in LOCATION
+        # while spelling it separately in this street address.
+        if name != expected and not (len(name.split()) >= 2 and name + ' ' + words(city) == expected):
+            continue
+        address = f"{match['street'].strip()}, {city}, {state}"
+        return address + (f" {match['zip']}" if match['zip'] else ''), city
+    return None
+
+
 def extract_civicplus_venue_addresses(rows):
     """Extract the postal suffix from CivicPlus's combined venue and address."""
     from roomquest.mapsee_adapter import plain
@@ -160,7 +198,15 @@ def extract_venue_addresses(rows):
 
     for row in rows:
         raw = row.get('venue_name') or ''
-        if not parsed.get(raw) or row.get('venue_address') not in (None, '', raw):
+        if row.get('venue_address') not in (None, '', raw):
+            continue
+        if not parsed.get(raw):
+            if (row.get('lat') is None and row.get('lng') is None
+                    and row.get('attendance_mode') in (None, 'in_person')
+                    and not _UNUSABLE.search(row.get('title') or '')):
+                result = occurrence_street(raw, row.get('description'))
+                if result and (not row.get('venue_city') or row['venue_city'].casefold() == result[1].casefold()):
+                    row['venue_address'], row['venue_city'] = result
             continue
         street, city, state, postal, identity = parsed[raw]
         if state not in _STATES:

@@ -677,3 +677,24 @@ def test_real_chambermaster_identical_200_body_reuses_validated_detail(monkeypat
         result, _, calls = run_chamber(monkeypatch, src, respond)
     assert result["staged"] == 0 and len(calls) == 2
     assert all("If-None-Match" not in headers for _, headers in calls)
+
+
+def test_recovered_ical_occurrence_street_stages_once_then_bulk_renews():
+    from roomquest.ical_venue_address import extract_venue_addresses
+
+    before = [event(7, venue_name='Beacon Studio', venue_address='', venue_city='', lat=None, lng=None,
+                    description='Join us at Beacon Studio, 23 Main Street, Eastville, VA 24521.'),
+              event(8)]
+    src = source('ical')
+    src['source_key'] = 'municipal_' + 'a' * 24
+    corrected = deepcopy(before)
+    extract_venue_addresses(corrected)
+    assert corrected[0]['venue_address'] == '23 Main Street, Eastville, VA 24521'
+
+    changed, db = process(accepted_baseline(src, before), corrected)
+    assert changed['staged'] == 1
+    assert db.changed[0]['event']['id'] == '7'
+    again, db = process(accepted_baseline(src, corrected), corrected)
+    assert again['publication_required'] is False
+    assert again['staged'] == 0
+    assert db.completions[0]['p_receipt']['events'][0]['id'] == '7'

@@ -188,8 +188,23 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
             br.replace_with(", ")
         for tag in soup.select("script,style,nav"):
             tag.decompose()
-        text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-        for match in ADDRESS.finditer(text):
+        if claim.get("provider") == "feedzilla_venue_v1" and url == claim.get("evidence_hint"):
+            # A cited directory may list its own office in the footer. Only
+            # read addresses displayed beside the claimed venue's exact name.
+            matches = []
+            for heading in soup.select("h1,h2,h3"):
+                if words(heading.get_text(" ", strip=True)) != words(expected):
+                    continue
+                for block in heading.find_next_siblings(limit=4):
+                    line = re.sub(r"\s+", " ", block.get_text(" ", strip=True))
+                    match = ADDRESS.fullmatch(line) if len(line) <= 200 else None
+                    if not match:
+                        break
+                    matches.append(match)
+        else:
+            text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+            matches = ADDRESS.finditer(text)
+        for match in matches:
             # Publisher typography between street and city is a separator,
             # not part of the city name supplied to the shared geocoder.
             address = (f"{match['street'].strip()}, {match['city'].strip()}, "
@@ -246,6 +261,10 @@ def fetch_page(url: str, *, deadline_at=None) -> str:
 def resolve(claim: dict, *, fetcher=None, clock=None, deadline=None) -> dict | None:
     clock = clock or monotonic
     deadline = deadline if deadline is not None else clock() + 12
+    # Triggered leases carry the registered page inside the DB-issued venue identity.
+    identity = claim.get("location_identity") or {}
+    if claim.get("provider") == "feedzilla_venue_v1" and not claim.get("evidence_hint") and identity.get("registration_evidence_url"):
+        claim = {**claim, "evidence_hint": identity["registration_evidence_url"]}
     if claim.get("provider") == "event_discovery":
         # One exact event page uses the existing 15-second claim allowance.
         # This admits a publisher crawl delay without adding requests, a fresh

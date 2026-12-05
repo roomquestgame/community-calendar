@@ -140,3 +140,47 @@ def test_venue_owned_open_play_uses_independent_location_and_hours():
     assert rows[0]["occurrence_venue_evidence"]["method"] == "publisher_open_play_schedule"
     assert rows[0]["venue_address"] == publisher["address"]
     assert [r.get("venue_name") for r in rows[1:]] == [None, None, "Away Venue"]
+
+
+def test_registered_ical_linked_named_street_binds_title_instant_venue_and_event_url():
+    source = {'source_key': 'municipal_' + 'a' * 24, 'kind': 'ical', 'platform_adapter': 'ical',
+              'feed_url': HOME + 'events.ics'}
+    detail = HOME + 'events/open-studio'
+    native = row(venue_name='Civic Arts Studio Raleigh', venue_address='', event_url=detail)
+    entry = {**event(name=native['venue_name']), 'url': detail}
+    address = '23 Main St, Raleigh, NC 27601'
+
+    def checked(publisher_event, *, narrative=None, original=None):
+        item = dict(original or native)
+        body = html(publisher_event) + '<footer>901 Court Street, Other City, NC 27501</footer>'
+        if narrative:
+            body += '<div class="tribe-events-single-event-description">' + narrative + '</div>'
+        requests = []
+        def fetch(url, accept, **options):
+            requests.append(url)
+            assert options['allowed_hosts'] == ('organizer.example.org',)
+            return body
+        enrich(source, [item], rpc=lambda *args, **kwargs: [], fetch=fetch, deadline=5, clock=lambda: 0)
+        return item, requests
+
+    narrative = 'The session takes place at Civic Arts Studio, ' + address
+    found, requests = checked(entry, narrative=narrative)
+    assert requests == [detail]
+    assert found['venue_address'] == address
+    assert found['venue_name'] == native['venue_name']
+    assert found['occurrence_venue_evidence']['url'] == detail
+    structured = {**entry, 'location': {**entry['location'], 'address': {
+        'streetAddress': '23 Main St', 'addressLocality': 'Raleigh', 'addressRegion': 'NC'}}}
+    assert checked(structured)[0]['venue_address'] == '23 Main St, Raleigh, NC'
+    for invalid in [
+        {**entry, 'name': 'Other Event'},
+        {**entry, 'startDate': '2026-12-06T20:30:00+00:00'},
+        {**entry, 'location': {'@type': 'Place', 'name': 'Other Studio'}},
+        {**entry, 'eventAttendanceMode': 'https://schema.org/OnlineEventAttendanceMode'},
+        {**entry, 'url': HOME + 'other-event'},
+    ]:
+        assert checked(invalid, narrative=narrative)[0]['venue_address'] == ''
+    assert checked(entry)[0]['venue_address'] == ''
+    for value in (source['feed_url'], HOME, 'https://other.example.org/event'):
+        untouched = {**native, 'event_url': value}
+        assert checked(entry, original=untouched) == (untouched, [])
