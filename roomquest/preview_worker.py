@@ -4237,8 +4237,12 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
             raise PreviewError("unregistered_jsonld_source")
         deadline = min(monotonic() + 20, deadline_at - 8 if deadline_at is not None else float("inf"))
         try:
-            from roomquest import eventon, failte_ireland
-            if failte_ireland.is_source(source['feed_url']):
+            from roomquest import eventon, failte_ireland, patternchess
+            if source['feed_url'] == patternchess.URL:
+                records = patternchess.collect(source, lambda url, accept: fetch_publisher(
+                    url, accept, respect_robots=True, deadline_at=deadline,
+                    allowed_hosts=(patternchess.HOST,)))
+            elif failte_ireland.is_source(source['feed_url']):
                 records = failte_ireland.collect(source, lambda url, accept: fetch_publisher(
                     url, accept, respect_robots=True, deadline_at=deadline,
                     allowed_hosts=(failte_ireland.HOST,)), deadline_at=deadline)
