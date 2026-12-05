@@ -77,6 +77,31 @@ def test_wildlife_uses_real_detail_clock_not_rss_noon_and_preserves_venue_and_te
     assert fetched == [wildlife.BCN + '/rss.xml', DETAIL]
 
 
+def test_wildlife_booking_cost_is_original_content_and_does_not_change_the_occurrence():
+    def collect(cost):
+        field = ('<div class="field--name-field-event-price-donation">'
+                 '<h3 class="field__label">Price</h3>' + cost + '</div>') if cost else ''
+        html = detail_for(DETAIL).replace('</article></body>', field + '</article></body>')
+        def fetch(url, accept):
+            return html if url == DETAIL else rss()
+
+        result = wildlife.collect_chunk(WT_SOURCE, fetch, now=NOW)
+        return result['events'][0]
+
+    paid = collect('£30')
+    original = paid['collector_event_content_v1']['facts']
+    assert original['cost_text'] == '£30'
+    assert '£30' not in paid['description']
+    assert paid == collect('£30')
+    for cost in ['£35', 'Free', 'Free for members; £30 for other visitors', '']:
+        changed = collect(cost)
+        assert (paid['id'], paid['starts_at']) == (changed['id'], changed['starts_at'])
+        facts = changed['collector_event_content_v1']['facts']
+        assert facts.get('cost_text') == (cost or None)
+        assert {k: v for k, v in original.items() if k != 'cost_text'} == {
+            k: v for k, v in facts.items() if k != 'cost_text'}
+
+
 def test_wildlife_regional_source_requires_complete_accounted_manifest(monkeypatch):
     fetch, fetched = publisher(19)
     checkpoint = None
