@@ -23,6 +23,30 @@ def page(data):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_first_party_initialism_needs_publisher_corroboration_and_one_location(self):
+        claim = {**CLAIM, "publisher_name": "Elm Street Art Museum", "venue_name": "ESAM",
+                 "event_url": "https://museum.example/events/painting",
+                 "publisher_url": "https://museum.example/"}
+        block = '<h2>Location</h2><div>12 Center St.<br>Durham, North Carolina<br>27701</div>'
+        html = '<h1>Elm Street Art Museum</h1><p>Welcome to ESAM.</p>' + block
+        home = claim["publisher_url"]
+        self.assertEqual(v.extract_candidates(html, home, claim), [{
+            "address": "12 Center St., Durham, NC 27701", "evidence_url": home,
+            "evidence_name": "ESAM", "method": "venue_contact"}])
+        for negative, url, fields in [
+            (html.replace("Welcome to ESAM.", "Welcome."), home, {}),
+            (html.replace("Elm Street Art Museum", "Admissions"), home, {}),
+            (html, claim["event_url"], {}),
+            (html, home, {"event_url": "https://other.example/painting"}),
+            (html + '<a>Our locations</a>', home, {}),
+            (html + block.replace("12 Center", "250 West"), home, {}),
+            (html.replace("Location", "Mailing address"), home, {}),
+            (html, home, {"venue_name": "Conference Line"}),
+            (html, home, {"provider": "spektrix"}),
+        ]:
+            with self.subTest(url=url, fields=fields, html=negative):
+                self.assertEqual(v.extract_candidates(negative, url, {**claim, **fields}), [])
+
     def test_spektrix_gb_named_street_uses_the_existing_resolver(self):
         claim = {**CLAIM, 'provider': 'spektrix', 'venue_name': 'Battersea Arts Centre'}
         html = '<h2>Battersea Arts Centre</h2><h3>Lavender Hill<br>London, SW11 5TN</h3>'

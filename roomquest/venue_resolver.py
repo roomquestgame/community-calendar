@@ -122,6 +122,40 @@ def gb_contact_addresses(soup, expected):
     return sorted(found)
 
 
+def publisher_initialism_address(soup, url, claim):
+    """Resolve a venue's own short name only on its first-party, single-site homepage."""
+    short = (claim.get("venue_name") or "").strip()
+    full = words(claim.get("publisher_name"))
+    if (claim.get("provider") or not re.fullmatch(r"[A-Z]{3,8}", short) or not full
+            or short.lower() != "".join(word[0] for word in full.split())
+            or not re.search(r"\b(church|temple|mosque|synagogue|library|museum|theater|theatre|brewery|gallery|country club|concert hall|arts center)$", full)
+            or url.rstrip("/") != (claim.get("publisher_url") or "").rstrip("/")
+            or urlparse(url).path not in ("", "/") or urlparse(url).query
+            or urlparse(url).hostname != urlparse(claim.get("event_url") or "").hostname):
+        return None
+    if not any(words(tag.get_text(" ", strip=True)) == full for tag in soup.select("h1,title")):
+        return None
+    # An initialism generated from our registration is only a candidate. The
+    # publisher must actually use it on the page and identify a single location.
+    if not re.search(rf"\b{short}\b", soup.get_text(" ", strip=True)):
+        return None
+    labels = [words(t.get_text(" ", strip=True)) for t in soup.select("h1,h2,h3,h4,a")]
+    if any(re.fullmatch(r"(?:our |all |find (?:a |our )?)?(?:locations|campuses|branches)", label)
+           for label in labels):
+        return None
+    headings = [h for h in soup.select("h2,h3,h4")
+                if words(h.get_text(" ", strip=True)) in ("location", "our location", "street address")]
+    if len(headings) != 1:
+        return None
+    block = headings[0].find_next_sibling()
+    if block is None:
+        return None
+    parts = [s.strip() for s in block.stripped_strings
+             if words(s) not in ("view on google maps", "get directions", "map", "directions")]
+    from roomquest.ical_venue_address import complete_us_street
+    return complete_us_street(", ".join(parts))
+
+
 def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
     """Require matched place identity or the exact claimed event's location metadata."""
     if claim.get('provider') == 'event_discovery':
@@ -131,6 +165,10 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
     soup = BeautifulSoup(html, "html.parser")
     candidates = []
     expected = claim["venue_name"]
+    initialism_address = publisher_initialism_address(soup, url, claim)
+    if initialism_address:
+        candidates.append({"address": initialism_address, "evidence_url": url,
+                           "evidence_name": expected, "method": "venue_contact"})
     spektrix = (claim.get('provider') == 'spektrix'
                 or (claim.get('research_scope') or {}).get('country') == 'GB')
 
