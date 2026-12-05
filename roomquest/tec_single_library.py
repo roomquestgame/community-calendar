@@ -48,16 +48,40 @@ def hosts_here(row):
     return not _OTHER_AT.search(remaining)
 
 
+def homepage_identifies_library(soup, site, name):
+    # Registered category claims carry the feed URL, but omit its display label.
+    # Require matching first-party page branding in addition to the exact
+    # structured owner and visitor address. A generic "Public Library" cannot
+    # establish that a third-party or partner organization owns the homepage.
+    canonical = {tag.get("href") for tag in soup.select('link[rel~="canonical"]')}
+    if canonical != {site}:
+        return False
+    labels = [tag.get("content", "") for tag in soup.select('meta[property="og:site_name"]')]
+    if soup.title:
+        labels.append(soup.title.get_text(" ", strip=True))
+    owner = words(name).split()
+    generic = {"the", "public", "library", "county", "city", "regional", "community",
+               "memorial", "town", "village", "district", "central", "main", "of"}
+    for label in labels:
+        tokens = words(label).split()
+        if ("library" not in tokens or not any(len(t) > 2 and t not in generic for t in tokens)
+                or tokens != owner[-len(tokens):]):
+            return False
+    return bool(labels)
+
+
 def single_library_place(homepage, site, publisher, places):
     """Require one owner Library record and an independently visible visitor address."""
     if len(places) != 1 or len(homepage) > 750_000:
         return None
     place, = places
     name, street, city, state, postal = place
-    if (words(name) != words(publisher) or "library" not in words(name).split()
+    if ((publisher and words(name) != words(publisher)) or "library" not in words(name).split()
             or _BRANCH_NAV.search(name)):
         return None
     soup = BeautifulSoup(homepage, "html.parser")
+    if not publisher and not homepage_identifies_library(soup, site, name):
+        return None
     if any(_BRANCH_NAV.search(link.get_text(" ", strip=True) + " " + words(link.get("href", "").split("?", 1)[0]))
            for link in soup.select("a[href],h1,h2,h3,h4,h5,h6")):
         return None
