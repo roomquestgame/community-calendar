@@ -53,7 +53,9 @@ def test_pagination_round_identity_native_date_and_location(monkeypatch):
     assert [row['id'] for row in rows] == ['88@events.patternchess.com', '99-r2@events.patternchess.com']
     for row in rows:
         validate_record(row, SOURCE)
-        assert row['venue_name'] == 'Library' and row['venue_address'].endswith('90000, USA')
+        assert row['venue_name'] == 'Library'
+        assert row['venue_address'] == '100 Main Street, Town, CA 90000'
+        assert 'Library, 100 Main Street, Town, CA 90000, USA' in row['description']
         assert row['lat'] is None and row['lng'] is None
         assert row['starts_at'] == '2026-12-20T00:00:00+00:00' and row['ends_at'] is None
         assert row['publisher_categories'] == ['Chess']
@@ -117,9 +119,41 @@ def test_identical_club_location_and_publisher_price_survive_native_projection()
     with collection_scope(SOURCE):
         rows = provider.collect(SOURCE, Mock(side_effect=[page([event]), ics]))
     row, = rows
-    assert row['venue_name'] == row['venue_address'] == office
+    assert row['venue_name'] == office
+    assert row['venue_address'] == '35 Kingston St. Unit 1, Boston, MA'
     assert row['id'] == '88@events.patternchess.com'
     assert row['description'].startswith('Entry fee: $20 for members, $35 for nonmembers.')
     assert 'Free entry for GMs and IMs.' in row['description']
     assert row['collector_event_content_v1']['facts']['cost_text'] == event['entry_fee']
     validate_record(row, SOURCE)
+
+
+@pytest.mark.parametrize('club,street,city,state,expected', [
+    ('Marshall Chess Club', '23 West 10th Street, New York, NY 10011',
+     'New York', 'NY', '23 West 10th Street, New York, NY 10011'),
+    ('JP Chess Foundation', '659 Centre St, Boston, MA 02130',
+     'Boston', 'MA', '659 Centre St, Boston, MA 02130'),
+    ('Chittenden County Chess Club', 'South Burlington Public Library, 180 Market St, South Burlington, VT',
+     'South Burlington', 'VT', '180 Market St, South Burlington, VT'),
+])
+def test_club_location_keeps_literal_venue_and_extracts_corroborated_street(club, street, city, state, expected):
+    event = item(club_address=street, club_city=city, club_state=state)
+    advertised = f'{club}, {street}, {city}, {state}'
+    venue, address, _ = provider._place(event, {'LOCATION': advertised}, '')
+    assert venue == advertised
+    assert provider._publisher_street(venue, address, event) == expected
+
+
+def test_independent_event_street_supersedes_home_and_preserves_raw_clock_evidence():
+    event = item(club_city='Philadelphia', club_state='PA', event_city='Exton')
+    raw = 'Tri – Bridges Chess Club, 666 Exton Commons, Exton, PA, 19341, United States'
+    venue, address, city = provider._place(event, {'LOCATION': 'Club, Philadelphia, PA'},
+                                           f'Location: {raw}. Register in advance.')
+    assert (venue, address, city) == ('Tri – Bridges Chess Club', raw, 'Exton')
+    assert provider._publisher_street(venue, address, event) == '666 Exton Commons, Exton, PA 19341'
+
+
+def test_distinct_publisher_localities_are_never_collapsed():
+    event = item(club_city='Boston', club_state='MA', club_address='23 Main St, Cambridge, MA 02139')
+    raw = 'Club, 23 Main St, Cambridge, MA 02139, Boston, MA'
+    assert provider._publisher_street(raw, raw, event) == raw
