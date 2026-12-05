@@ -4,6 +4,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from roomquest import wordpress_visible_event as wp
+from roomquest.collection_window import collection_scope
 from roomquest.registration_formats import source_key
 from roomquest.registered_native_content import CAPABILITY
 
@@ -108,6 +109,13 @@ PROGRAM_CARD = {"title": "Comedy RAW (Free)", "date": "2026-12-16", "clock": "19
                 "venue_name": "The Camden Head", "address": "2 Camden Walk, London, N1 8DY"}
 
 
+@pytest.fixture
+def december_program_window():
+    with collection_scope({"collection_window": {"version": 1, "start": "2026-12-01T00:00:00Z",
+                                                 "end": "2027-01-30T00:00:00Z"}}):
+        yield
+
+
 def program_detail(age="This is an 18+ event", title="Comedy RAW (Free)", canonical=PROGRAM_URL):
     # The publisher's actual second JSON-LD block is malformed and contains
     # an unrelated US template address. It must never supply event facts.
@@ -121,7 +129,7 @@ def program_detail(age="This is an 18+ event", title="Comedy RAW (Free)", canoni
                  '</div></div></div><footer>Other shows are free for children.</footer>')
 
 
-def test_program_detail_records_the_published_admission_age_and_canonical_venue():
+def test_program_detail_records_the_published_admission_age_and_canonical_venue(december_program_window):
     from roomquest.registered_html_calendar import _detail
     [row] = _detail(source(), str(program_detail()), PROGRAM_URL.rstrip("/"), listing_evidence=PROGRAM_CARD)
     assert row["event_url"] == PROGRAM_URL
@@ -136,7 +144,7 @@ def test_program_detail_records_the_published_admission_age_and_canonical_venue(
     assert "image_url" not in row and not facts.get("source_image_url")
 
 
-def test_program_detail_keeps_an_unlabelled_number_and_leaves_unstated_admission_unknown():
+def test_program_detail_keeps_an_unlabelled_number_and_leaves_unstated_admission_unknown(december_program_window):
     [row] = wp.read(source(), program_detail(age="18", title="Evening Comedy"), PROGRAM_URL,
                     listing={**PROGRAM_CARD, "title": "Evening Comedy"})
     assert row["description"].endswith("18") and "18+" not in row["description"]
