@@ -912,6 +912,74 @@
           "json_ld_checks": "One Event node, expected title and local start, each known local end, and populated venue name and street address. Each session records its public URL."
         }
       }
+    },
+    "guest_map": {
+      "distinct_venue_queries": 14,
+      "expected_starts": 52,
+      "matched_public_ids_and_starts": 52,
+      "plain_venue_bounds_matches": 44,
+      "public_category_and_venue_bounds_matches": 8,
+      "filtered_venue": "Three Notch’d Brewing Company – Richmond",
+      "filter": "Hang Out",
+      "note": "The unfiltered Richmond lookup timed out. Repeating with the public Hang Out category returned all eight matching trivia visits. Every completed lookup returned HTTP 200 and exhausted its first results page.",
+      "venue_checks": [
+        {
+          "venue": "DuCard Vineyards",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Great Country Farms",
+          "matched_starts": 11
+        },
+        {
+          "venue": "The Floyd Country Store",
+          "matched_starts": 9
+        },
+        {
+          "venue": "Salamander Middleburg",
+          "matched_starts": 4
+        },
+        {
+          "venue": "Piedmont Arts",
+          "matched_starts": 4
+        },
+        {
+          "venue": "Three Notch’d Brewing Company – Richmond",
+          "matched_starts": 8
+        },
+        {
+          "venue": "Hardware Hills Vineyard",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Steven F. Udvar-Hazy Center",
+          "matched_starts": 1
+        },
+        {
+          "venue": "JW Marriott Reston Station",
+          "matched_starts": 8
+        },
+        {
+          "venue": "Hidenwood Presbyterian Church",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Briedé Family Vineyard",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Hofheimer Building Event Venue",
+          "matched_starts": 1
+        },
+        {
+          "venue": "The Paramount Theater",
+          "matched_starts": 1
+        },
+        {
+          "venue": "Downtown Smithfield, 319 Main Street, Smithfield, VA, 23430, United States",
+          "matched_starts": 1
+        }
+      ]
     }
   }
 }
