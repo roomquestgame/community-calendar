@@ -254,7 +254,8 @@ class ReviewedSeriesTests(TestCase):
         event = {'@type': 'Event', 'url': url, 'name': fields['name'], 'startDate': fields['start'],
                  'endDate': fields['end'], 'location': {'name': fields['venue'],
                                                          'address': {'addressRegion': 'VA'}}}
-        data = {'title': fields['name'], 'recid': fields['id'], 'recurrence': 'Recurring daily'}
+        data = {'title': fields['name'], 'recid': fields['id'],
+                'recurrence': fields.get('recurrence', 'Recurring daily')}
         body = (f'<script type="application/ld+json">{json.dumps(event)}</script>'
                 f'<script>var data = {json.dumps(data)}; var dates = {json.dumps(fields["dates"])};'
                 f' var time = {json.dumps(fields["clock"])};</script>')
@@ -303,3 +304,39 @@ class ReviewedSeriesTests(TestCase):
         for day in ('2026-12-29', '2026-12-31', '2027-01-01'):
             self.assertEqual(rows[day]['title'], self.garden['name'])
             self.assertNotIn('audience', rows[day]['collector_event_content_v1']['facts'])
+
+    def test_exhibition_gallery_and_farm_follow_their_own_holiday_closures(self):
+        library = self.parse({
+            'id': 34055, 'name': 'Envisioning Revolution: Virginians in Action',
+            'venue': 'Library of Virginia', 'start': '2026-06-13', 'end': '2026-12-31',
+            'dates': 'June 13, 2026 - December 31, 2026', 'clock': '8:30 AM to 5:00 PM',
+            'recurrence': 'Recurring weekly on Monday, Tuesday, Wednesday, Thursday, Friday, Saturday',
+        })
+        self.assertFalse({'2026-12-05', '2026-12-24', '2026-12-25', '2026-12-26'} & library.keys())
+        self.assertTrue({'2026-12-12', '2026-12-19', '2026-12-31'} <= library.keys())
+        farm = self.parse({
+            'id': 18164, 'name': 'Farm Brew Fridays: Cider & Music', 'venue': 'Stable Craft Brewing',
+            'start': '2024-01-19', 'end': None, 'dates': '', 'clock': '4:00 PM to 10:00 PM',
+            'recurrence': 'Recurring weekly on Friday',
+        })
+        self.assertNotIn('2026-12-25', farm)
+        self.assertEqual(farm['2027-01-01']['starts_at'], '2027-01-01T21:00:00+00:00')
+        self.assertEqual(farm['2027-01-01']['ends_at'], '2027-01-02T03:00:00+00:00')
+
+    def test_reserved_tea_keeps_its_published_start_without_a_venue_closing_time(self):
+        tea = {'id': 42986, 'name': 'Dickens of a Time Holiday Tea & Tour',
+               'venue': 'Belle Grove Plantation Bed & Breakfast', 'start': '2026-12-01',
+               'end': '2026-12-30', 'dates': 'December 1, 2026 - December 30, 2026',
+               'clock': '11:00 AM to 4:00 PM'}
+        rows = self.parse(tea)
+        self.assertFalse({'2026-12-24', '2026-12-25'} & rows.keys())
+        self.assertTrue({'2026-12-23', '2026-12-26', '2026-12-30'} <= rows.keys())
+        for day, row in rows.items():
+            self.assertEqual(row['starts_at'], day + 'T16:00:00+00:00')
+            self.assertIsNone(row.get('ends_at'))
+            self.assertIn('organizer_url', row['collector_event_content_v1']['facts']['publisher_details'])
+        for change in ({'clock': '11:00 AM to 12:30 PM'}, {'end': '2026-12-29'},
+                       {'venue': 'Another venue'}):
+            with self.subTest(change=change):
+                updated = self.parse(tea, **change)['2026-12-23']
+                self.assertIsNotNone(updated.get('ends_at'))

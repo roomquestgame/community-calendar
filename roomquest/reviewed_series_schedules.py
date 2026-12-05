@@ -24,6 +24,14 @@ class DatedSession:
 
 
 @dataclass(frozen=True)
+class VenueClosingTime:
+    """A reviewed clock range whose end belongs to the venue, not the session."""
+    published_end_date: date
+    published_clock: str
+    evidence: str
+
+
+@dataclass(frozen=True)
 class SeriesSchedule:
     closed: frozenset[date]
     closure_evidence: str
@@ -31,10 +39,31 @@ class SeriesSchedule:
     # New publisher bounds or hours require their own review.
     extension: EndExtension | None = None
     sessions: dict[date, DatedSession] = field(default_factory=dict)
+    venue_closing_time: VenueClosingTime | None = None
 
 
 _VIRGINIA = 'https://www.virginia.org/event/rss/'
 SCHEDULES = {
+    (_VIRGINIA, '18164', 'Farm Brew Fridays: Cider & Music', 'Stable Craft Brewing',
+     date(2024, 1, 19)): SeriesSchedule(
+        closed=frozenset((date(2026, 12, 25),)),
+        closure_evidence='https://stablecraftbrewing.com/visit',
+    ),
+    (_VIRGINIA, '34055', 'Envisioning Revolution: Virginians in Action',
+     'Library of Virginia', date(2026, 6, 13)): SeriesSchedule(
+        closed=frozenset((date(2026, 12, 5), date(2026, 12, 24),
+                          date(2026, 12, 25), date(2026, 12, 26))),
+        closure_evidence='https://www.lva.virginia.gov/use/plan',
+    ),
+    (_VIRGINIA, '42986', 'Dickens of a Time Holiday Tea & Tour',
+     'Belle Grove Plantation Bed & Breakfast', date(2026, 12, 1)): SeriesSchedule(
+        closed=frozenset((date(2026, 12, 24), date(2026, 12, 25))),
+        closure_evidence='https://bellegroveplantation.com/calendar/',
+        venue_closing_time=VenueClosingTime(
+            date(2026, 12, 30), '11:00 AM to 4:00 PM',
+            'https://bellegroveplantation.com/calendar/dickens-of-a-time-tea-and-tours/',
+        ),
+    ),
     (_VIRGINIA, '37680', '"Give Me Liberty: Virginia & the Forging of a Nation" Special Exhibition',
      'American Revolution Museum at Yorktown', date(2026, 7, 1)): SeriesSchedule(
         closed=frozenset((date(2026, 11, 26), date(2026, 12, 25), date(2027, 1, 1))),

@@ -423,6 +423,10 @@ def parse_detail(source, payload, url, *, categories=()):
     cats = list(dict.fromkeys([*cats, *categories]))
     overrides = _date_overrides(detail_text, days)
     weekday_hours = _weekday_overrides(detail_text)
+    venue_closing = reviewed.venue_closing_time if reviewed else None
+    venue_hours = []
+    if venue_closing and end == venue_closing.published_end_date and labels['time'] == venue_closing.published_clock:
+        venue_hours = _hours(venue_closing.published_clock)
     rows = []
     for day in days:
         if reviewed and day in reviewed.closed:
@@ -439,6 +443,9 @@ def parse_detail(source, payload, url, *, categories=()):
         if hours is None:
             hours = _schedule_hours(day, labels['time'], detail_text,
                                     weekly=plain(recurrence).casefold().startswith('recurring weekly on '))
+        if venue_hours and hours == venue_hours:
+            hours = [(opens, None) for opens, _ in hours]
+            schedule_facts.setdefault('publisher_details', {})['organizer_url'] = venue_closing.evidence
         for opens, closes in hours:
             starts = datetime.combine(day, opens)
             ends = datetime.combine(day, closes) if closes else None
