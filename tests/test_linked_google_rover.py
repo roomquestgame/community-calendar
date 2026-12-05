@@ -18,7 +18,7 @@ SECOND = GOOGLE + "calendar/ical/second%40group.calendar.google.com/public/basic
 
 
 class LinkedGoogleRoverTests(unittest.TestCase):
-    def run_discovery(self, pages, origin="discovery"):
+    def run_discovery(self, pages, origin="discovery", venue=None):
         calls = []
 
         def fetch(url, accept, **options):
@@ -33,6 +33,8 @@ class LinkedGoogleRoverTests(unittest.TestCase):
 
         lead = {"origin": origin, "name": "Regional Volleyball Center",
                 "address": "10 Sample Road, Durham, NC", "website": ROOT, "event_url": ROOT}
+        if venue:
+            lead.update(venue)
         return discover(lead, fetch), calls
 
     def test_multiple_distinct_publisher_linked_calendars(self):
@@ -65,3 +67,45 @@ class LinkedGoogleRoverTests(unittest.TestCase):
         self.assertEqual(result["p_website_url"], facility)
         self.assertEqual(result["p_reason"], "activenet_collection_unsupported")
         self.assertIsNone(result["p_feed_url"])
+
+    def test_branch_calendar_verifies_only_the_matching_store(self):
+        omaha = ROOT + "the-game-shoppe-omaha-events/"
+        bellevue = ROOT + "the-game-shoppe-bellevue-events/"
+        nav = (f'<nav><a href="{bellevue}">The Game Shoppe Bellevue Events</a>'
+               f'<a href="{omaha}">The Game Shoppe Omaha Events</a></nav>')
+        embed = urlsafe_b64encode(b"first@group.calendar.google.com").decode().rstrip("=")
+        site = {'name': 'The Game Shoppe', 'address': '4014 N 144th St, Omaha, NE 68116, USA'}
+        footer = '<footer>The Game Shoppe, 4014 N 144th St, Omaha, NE 68116</footer>'
+        heading = '<h1>The Game Shoppe Omaha Events</h1>'
+        address = '<p>Directions: <a>4014 N 144th St, Omaha, NE 68116</a></p>'
+        frame = f'<iframe src="{GOOGLE}calendar/embed?src={embed}"></iframe>'
+        pages = {
+            ROOT: nav + footer + f'<a href="{omaha}">Omaha Store Events</a>',
+            omaha: nav + heading + f'<main>{address}{frame}</main>' + footer,
+            bellevue: f'<iframe src="{GOOGLE}calendar/embed?src=second%40group.calendar.google.com"></iframe>',
+            FIRST: ICS, SECOND: ICS,
+        }
+        result, calls = self.run_discovery(pages, venue=site)
+        self.assertEqual(calls, [ROOT, omaha, FIRST])
+        self.assertEqual(result['p_website_url'], omaha)
+        self.assertEqual(result['p_feed_urls'], [FIRST])
+        self.assertEqual(result['p_proof'], 'name_and_street')
+        self.assertEqual(result['p_reason'], 'publisher_linked_google_ical')
+
+        for description, page in {
+            'sibling address': heading + '<main>1406 Harlan Dr, Bellevue' + frame + '</main>' + footer,
+            'sibling heading': '<h1>The Game Shoppe Bellevue Events</h1>' + address + frame,
+            'calendar from footer': heading + address + '<footer>' + frame + '</footer>',
+        }.items():
+            with self.subTest(description):
+                result, calls = self.run_discovery({**pages, omaha: page}, venue=site)
+                self.assertNotIn('p_feed_urls', result)
+                self.assertNotIn(bellevue, calls)
+                self.assertNotIn(FIRST, calls)
+                self.assertNotIn(SECOND, calls)
+        other = ROOT + "another-omaha-schedule/"
+        result, calls = self.run_discovery({
+            **pages, ROOT: pages[ROOT] + f'<a href="{other}">Omaha Store Schedule</a>',
+        }, venue=site)
+        self.assertNotIn('p_feed_urls', result)
+        self.assertEqual(calls, [ROOT])
