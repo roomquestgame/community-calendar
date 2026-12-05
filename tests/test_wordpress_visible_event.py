@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from bs4 import BeautifulSoup
 
 from roomquest import wordpress_visible_event as wp
@@ -100,3 +101,58 @@ def test_unbounded_visible_recurrence_is_an_explicit_non_discrete_exclusion():
     soup = shell('<header><h1>Garden Trail<div class="date-range">'
                  'EVERY SAT &amp; SUN, 12-6PM</div></h1></header>')
     assert wp.read(source(), soup, FEED + "trail/") == []
+
+
+PROGRAM_URL = FEED + "event-detail/raw-wednesday/"
+PROGRAM_CARD = {"title": "Comedy RAW (Free)", "date": "2026-12-16", "clock": "19:30",
+                "venue_name": "The Camden Head", "address": "2 Camden Walk, London, N1 8DY"}
+
+
+def program_detail(age="This is an 18+ event", title="Comedy RAW (Free)", canonical=PROGRAM_URL):
+    # The publisher's actual second JSON-LD block is malformed and contains
+    # an unrelated US template address. It must never supply event facts.
+    return shell(f'<link rel="canonical" href="{canonical}">'
+                 '<script type="application/ld+json">{"@type":"Event","name":Bad,'
+                 '"streetAddress":"100 West Snickerpark Dr"}</script>'
+                 '<div class="event-detail-box"><div class="event-detail-content">'
+                 f'<h1>{title}</h1><h2 class="date">Wednesday 16th December 2026, '
+                 '7:30pm to 9:00pm - The Camden Head</h2><div class="event-description">'
+                 f'<p>7:00 PM - Doors open</p><p>Presented by Angel Comedy</p><p>{age}</p>'
+                 '</div></div></div><footer>Other shows are free for children.</footer>')
+
+
+def test_program_detail_records_the_published_admission_age_and_canonical_venue():
+    from roomquest.registered_html_calendar import _detail
+    [row] = _detail(source(), str(program_detail()), PROGRAM_URL.rstrip("/"), listing_evidence=PROGRAM_CARD)
+    assert row["event_url"] == PROGRAM_URL
+    assert row["starts_at"] == "2026-12-16T19:30:00+00:00"
+    assert row["ends_at"] == "2026-12-16T21:00:00+00:00"
+    assert row["venue_address"] == PROGRAM_CARD["address"]
+    facts = row["collector_event_content_v1"]["facts"]
+    assert (facts["cost_text"], facts["venue_name"], facts["venue_address"]) == (
+        "Free", PROGRAM_CARD["venue_name"], PROGRAM_CARD["address"])
+    assert "This is an 18+ event" in row["description"] and "children" not in row["description"]
+    assert row["registered_native_content"]["evidence_url"] == PROGRAM_URL
+    assert "image_url" not in row and not facts.get("source_image_url")
+
+
+def test_program_detail_keeps_an_unlabelled_number_and_leaves_unstated_admission_unknown():
+    [row] = wp.read(source(), program_detail(age="18", title="Evening Comedy"), PROGRAM_URL,
+                    listing={**PROGRAM_CARD, "title": "Evening Comedy"})
+    assert row["description"].endswith("18") and "18+" not in row["description"]
+    assert "cost_text" not in row["collector_event_content_v1"]["facts"]
+
+
+@pytest.mark.parametrize("override", [{"title": "Other show"}, {"date": "2026-12-15"},
+                                      {"clock": "19:00"}, {"venue_name": "The Bill Murray"}])
+def test_program_detail_rejects_another_listed_occurrence(override):
+    with pytest.raises(ValueError, match="venue_program_detail_unverified"):
+        wp.read(source(), program_detail(), PROGRAM_URL, listing={**PROGRAM_CARD, **override})
+
+
+def test_program_detail_rejects_another_canonical_and_invalid_weekday():
+    with pytest.raises(ValueError, match="identity_conflict"):
+        wp.read(source(), program_detail(canonical=FEED + "another/"), PROGRAM_URL, listing=PROGRAM_CARD)
+    wrong_day = BeautifulSoup(str(program_detail()).replace("Wednesday 16th", "Monday 16th"), "html.parser")
+    with pytest.raises(ValueError, match="venue_program_detail_unverified"):
+        wp.read(source(), wrong_day, PROGRAM_URL, listing=PROGRAM_CARD)
