@@ -375,9 +375,14 @@ def verify_html_calendar(listing_url, listing_body, deadline, *, continuation=No
               CAPABILITY: 1, HTML_CAPABILITY: 1}
 
     def fetch_detail(target, accept):
-        return fetch_publisher(target, accept, respect_robots=True,
-                               deadline_at=deadline,
-                               allowed_hosts=(urlsplit(listing_url).hostname,))
+        try:
+            return fetch_publisher(target, accept, respect_robots=True,
+                                   deadline_at=deadline,
+                                   allowed_hosts=(urlsplit(listing_url).hostname,))
+        except PreviewError as exc:
+            if event_rss.RSS_PATH.search(urlsplit(listing_url).path):
+                event_rss.log_transport_error(target, 'detail', exc)
+            raise
 
     try:
         if continuation is not None and not forestry_england.owns_url(listing_url):
@@ -425,6 +430,10 @@ def _checkpoint_registration(candidate, ticket, pacing, deadline, *, listing=Non
     except PreviewError:
         raise
     except (ValueError, KeyError, TypeError, OverflowError) as exc:
+        if str(exc) == 'collection_deadline' and event_rss.RSS_PATH.search(urlsplit(url).path):
+            # The claim budget expired before the next complete detail. Use
+            # the same retry result as a deadline enforced during its fetch.
+            raise PreviewError('source_fetch_deadline') from exc
         if str(exc) in ('fetch_checkpoint_context_missing', 'fetch_checkpoint_invalid_response',
                         'publisher_wait_requires_review'):
             raise PreviewError(str(exc)) from exc
@@ -538,9 +547,15 @@ def register(ticket):
                     except (ValueError, KeyError, TypeError, OverflowError) as exc:
                         return extraction_hold('jsonld', exc), body
                 adapter = provider_registration.family(target)
-                body = None if adapter else fetch_publisher(
-                    target, event_rss.accept(target, ACCEPT), respect_robots=True, deadline_at=deadline,
-                    **initial_options)
+                body = None
+                if not adapter:
+                    try:
+                        body = fetch_publisher(target, event_rss.accept(target, ACCEPT),
+                            respect_robots=True, deadline_at=deadline, **initial_options)
+                    except PreviewError as exc:
+                        if event_rss.RSS_PATH.search(urlsplit(target).path):
+                            event_rss.log_transport_error(target, 'index', exc)
+                        raise
                 if (adapter is None and event_rss.RSS_PATH.search(urlsplit(target).path)
                         and document_kind(body) == 'xml'):
                     # Embedded item descriptions are not provider landing pages.

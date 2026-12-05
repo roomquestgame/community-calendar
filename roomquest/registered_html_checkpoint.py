@@ -225,8 +225,11 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
     rss_capture = bool(pages and event_rss.manifest(url, pages[0]['body']) is not None)
     requests = 0
     while request is not None and requests < max_requests:
+        # A known RSS prefix from a previous claim is not new work. A failed
+        # first detail on resume must reach the normal transport retry policy.
+        can_yield = requests > 0 if rss_capture else bool(plan['cursor'])
         if deadline_at is not None and monotonic() >= deadline_at - 1:
-            if plan['cursor']:
+            if can_yield:
                 break
             raise ValueError('collection_deadline')
         target, accept = request
@@ -236,11 +239,12 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
             else:
                 body = fetch(target, accept)
         except ValueError as exc:
-            # A finite transport pacing/deadline wait is a continuation, not
-            # permission to ignore a publisher denial or another error.
-            if plan['cursor'] and str(exc) in ('publisher_pacing_deferred',
-                                                'source_fetch_deadline',
-                                                'publisher_rate_limited'):
+            reason = str(exc)
+            if rss_capture or (target == url and event_rss.RSS_PATH.search(urlsplit(url).path)):
+                event_rss.log_transport_error(target, 'index' if target == url else 'detail', exc)
+            transient = reason in ('publisher_pacing_deferred', 'source_fetch_deadline',
+                                   'publisher_rate_limited')
+            if can_yield and (transient or (rss_capture and reason == 'source_network_error')):
                 break
             raise
         if not isinstance(body, str):
@@ -262,7 +266,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         except StopIteration as done:
             next_request, rows = None, done.value
         except ValueError as exc:
-            if plan['cursor'] and str(exc) == 'collection_deadline':
+            if can_yield and str(exc) == 'collection_deadline':
                 break
             raise
         # Wix repeats its full application shell on every CMS detail. Persist
