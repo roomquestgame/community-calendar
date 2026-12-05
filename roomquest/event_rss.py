@@ -429,11 +429,12 @@ def parse_detail(source, payload, url, *, categories=()):
             continue
         session = reviewed.sessions.get(day) if reviewed else None
         day_title = session.title if session else title
-        schedule_details = {}
+        schedule_facts = {}
         if session:
-            schedule_details = {'schedule_evidence_url': session.evidence, 'audience': session.audience}
+            schedule_facts = {'audience': [session.audience],
+                              'publisher_details': {'publisher_occurrence_url': session.evidence}}
         elif end != published_end and day > published_end:
-            schedule_details = {'schedule_evidence_url': extension.evidence}
+            schedule_facts = {'publisher_details': {'organizer_url': extension.evidence}}
         hours = overrides.get(day, weekday_hours.get(day.weekday()))
         if hours is None:
             hours = _schedule_hours(day, labels['time'], detail_text,
@@ -454,10 +455,8 @@ def parse_detail(source, payload, url, *, categories=()):
                 retain_html_schedule(row, day_title, starts, ends, local_clock=True,
                                      venue_name=venue, venue_address=street, venue_city=city,
                                      source_timezone=zone, publisher_categories=cats,
-                                     source_latitude=row.get('lat'), source_longitude=row.get('lng'))
-                if schedule_details:
-                    row['publisher_details'] = schedule_details.copy()
-                    row['collector_event_content_v1']['facts']['publisher_details'] = schedule_details.copy()
+                                     source_latitude=row.get('lat'), source_longitude=row.get('lng'),
+                                     **schedule_facts)
                 attach(row, source, description_value=narrative, image_value=event.get('image'),
                        evidence_url=url)
                 rows.append(row)
