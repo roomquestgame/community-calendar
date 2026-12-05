@@ -71,6 +71,22 @@ class PreviewError(ValueError):
     """Expected, safely reportable source failure."""
 
 
+class StagingStatementTimeout(PreviewError):
+    """PostgreSQL explicitly cancelled and rolled back this staging request."""
+
+
+def _staging_statement_timed_out(error):
+    try:
+        raw = error.read(4097)
+        if len(raw) > 4096:
+            return False
+        body = json.loads(raw)
+        return (isinstance(body, dict) and body.get("code") == "57014"
+                and body.get("message") == "canceling statement due to statement timeout")
+    except (ValueError, OSError):
+        return False
+
+
 def _robots_denied(detail):
     """Fail closed with the shared code; carry a bounded diagnostic detail."""
     error = PreviewError("robots_denied")
@@ -4521,6 +4537,9 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
                 raise PreviewError("database_unavailable")
             return json.loads(raw.decode()) if raw else None
     except HTTPError as exc:
+        if (path in {"community_collector_stage_incremental", "community_collector_record_staged_events"}
+                and _staging_statement_timed_out(exc)):
+            raise StagingStatementTimeout("database_unavailable") from exc
         if path == "community_collector_complete_incremental":
             _observe_completion_rejection(exc)
         raise PreviewError("database_unavailable") from exc
@@ -5095,38 +5114,48 @@ def _event_batches(events, *, empty=False, batch_size=STAGING_BATCH_SIZE):
     return batches
 
 
+def _stage_responses(operation, payload, events, *, deadline, observe_phase, empty=False):
+    # Only a confirmed database rollback can be split and retried in this lease.
+    # Keep the successful smaller size for later batches of the same snapshot.
+    max_rows = STAGING_BATCH_SIZE
+    for batch in _event_batches(events, empty=empty):
+        offset = 0
+        while True:
+            part = batch[offset:offset + max_rows]
+            _observe_collection_phase(observe_phase, "stage")
+            if monotonic() > deadline - 4:
+                raise PreviewError("staging_deadline")
+            _observe_collection_phase(observe_phase, "stage", operation=operation)
+            try:
+                result = supabase_rpc(operation, {**payload, "p_events": part})
+            except StagingStatementTimeout:
+                if len(part) < 2:
+                    raise
+                max_rows = max(1, len(part) // 2)
+                continue
+            yield part, result
+            offset += len(part)
+            if offset >= len(batch):
+                break
+
+
 def _stage_legacy_events(source, events, *, native_content, deadline, observe_phase):
-    staged = 0
-    operation = "community_collector_record_staged_events"
-    # Shared staging transactions retain the existing payload byte bound.
-    for batch in _event_batches(events, empty=True):
-        _observe_collection_phase(observe_phase, "stage")
-        if monotonic() > deadline - 4:
-            raise PreviewError("staging_deadline")
-        _observe_collection_phase(observe_phase, "stage", operation=operation)
-        written = supabase_rpc(operation, {
-            "p_source_key": source["source_key"],
-            "p_events": batch,
-            **({"p_registered_native_content_version": 1} if native_content else {})
-        })
-        staged += int(written or 0)
-    return staged
+    payload = {"p_source_key": source["source_key"]}
+    if native_content:
+        payload["p_registered_native_content_version"] = 1
+    results = _stage_responses("community_collector_record_staged_events", payload, events,
+                               deadline=deadline, observe_phase=observe_phase, empty=True)
+    return sum(int(written or 0) for _, written in results)
 
 
 def _stage_incremental_events(snapshot, plan, *, native_content, deadline, observe_phase):
     staged = 0
-    operation = "community_collector_stage_incremental"
-    for batch in _event_batches(plan["changed"]):
-        _observe_collection_phase(observe_phase, "stage")
-        if monotonic() > deadline - 4:
-            raise PreviewError("staging_deadline")
-        _observe_collection_phase(observe_phase, "stage", operation=operation)
-        result = supabase_rpc(operation, {
-            **snapshot.collection_context, "p_source_key": snapshot.source_key,
-            "p_policy_context": snapshot.policy_context, "p_context_hash": snapshot.context_hash,
-            "p_events": batch,
-            **({"p_registered_native_content_version": 1} if native_content else {})
-        })
+    payload = {**snapshot.collection_context, "p_source_key": snapshot.source_key,
+               "p_policy_context": snapshot.policy_context, "p_context_hash": snapshot.context_hash}
+    if native_content:
+        payload["p_registered_native_content_version"] = 1
+    for batch, result in _stage_responses("community_collector_stage_incremental", payload, plan["changed"],
+                                          deadline=deadline, observe_phase=observe_phase):
         if (isinstance(result, dict) and result.get("accepted") is False
                 and result.get("requires_full") is True):
             # This response prepares the same lease for a complete legacy
