@@ -302,7 +302,7 @@ def _gb_address_matches(item: dict, address: str) -> bool:
 def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
     """Trust provider-ranked coordinates while preventing wrong-state/area pins.
 
-    Exact addresses remain valid across postal-city names. For approximate
+    An exact building and publisher ZIP may explain a postal-city alias. For approximate
     street matches, the city must agree, but house number/unit detail may be
     absent or interpolated. Geocodio's 'place' means an approximate city pin.
     """
@@ -332,8 +332,9 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
                 and str(components.get("number") or "").lower() == expected_street.split(" ", 1)[0]):
             return False
 
-    # Preserve the old exact-address path and its caller-supplied ZIP check.
-    if result_street == expected_street:
+    # The submitter requires city evidence even for a literal street match.
+    # A different postal city must satisfy the building-level checks below.
+    if result_street == expected_street and result_city == expected_city:
         return not (expected_postal and result_postal and expected_postal != result_postal)
 
     kind = item.get("accuracy_type")
@@ -356,11 +357,13 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
     if result_city != expected_city:
         # A rooftop in the publisher's ZIP can use a postal city label and
         # omit the suite. Require the complete physical building identity.
+        raw_zip = str(components.get("zip") or "").strip() or str(components.get("postal_code") or "").strip()
         return bool(
             kind in {"rooftop", "point"}
             and expected_postal
-            and result_postal[:5] == expected_postal[:5]
-            and ("-" not in expected_postal or result_postal == expected_postal)
+            and re.fullmatch(r"[0-9]{5}(?:-[0-9]{4})?", raw_zip)
+            and raw_zip[:5] == expected_postal[:5]
+            and ("-" not in expected_postal or raw_zip == expected_postal)
             and provider_core
             and provider_core == expected_core
             and result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0]
