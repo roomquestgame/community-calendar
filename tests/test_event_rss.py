@@ -276,8 +276,8 @@ class ReviewedSeriesTests(TestCase):
             self.assertEqual(row['id'], '37680')
             self.assertEqual(row['starts_at'], f'2027-01-{day}T14:00:00+00:00')
             self.assertEqual(row['ends_at'], f'2027-01-{day}T22:00:00+00:00')
-            self.assertIn('jyfmuseums.org', row['publisher_details']['schedule_evidence_url'])
-        self.assertNotIn('publisher_details', rows['2027-01-27'])
+            self.assertIn('jyfmuseums.org', row['collector_event_content_v1']['facts']['publisher_details']['organizer_url'])
+        self.assertNotIn('publisher_details', rows['2027-01-27']['collector_event_content_v1']['facts'])
 
     def test_changed_bounds_clocks_explicit_dates_and_other_identities_do_not_extend(self):
         for changed in ({'end': '2027-01-26'}, {'clock': '10:00 AM to 5:00 PM'},
@@ -297,10 +297,9 @@ class ReviewedSeriesTests(TestCase):
         self.assertEqual(special['id'], '42494')
         self.assertEqual(special['title'], 'GardenFest for Grownups (adults only)')
         self.assertEqual(special['collector_event_content_v1']['facts']['title'], special['title'])
-        self.assertEqual(special['collector_event_content_v1']['facts']['publisher_details'],
-                         special['publisher_details'])
-        self.assertEqual(special['publisher_details']['schedule_evidence_url'], 'https://my.lewisginter.org/6746/6788')
-        self.assertIn('Confirm the minimum age', special['publisher_details']['audience'])
+        facts = special['collector_event_content_v1']['facts']
+        self.assertEqual(facts['publisher_details'], {'publisher_occurrence_url': 'https://my.lewisginter.org/6746/6788'})
+        self.assertEqual(facts['audience'], ['Adults only. Confirm the minimum age with the garden before booking.'])
         for day in ('2026-12-29', '2026-12-31', '2027-01-01'):
             self.assertEqual(rows[day]['title'], self.garden['name'])
-            self.assertNotIn('publisher_details', rows[day])
+            self.assertNotIn('audience', rows[day]['collector_event_content_v1']['facts'])
