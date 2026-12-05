@@ -111,13 +111,35 @@ class NumberedStreetComparisonTests(unittest.TestCase):
                    "twenty first", "twenty-one", "first american", "main 1st", "northfirst")
         for value in invalid:
             with self.subTest(value=value):
-                self.assertIsNone(g._nyc_numbered_street_key(f"{value} st"))
+                self.assertIsNone(g._numbered_street_key(f"{value} st", allow_cardinals=True))
         for value in ("115th road", "115th rd", "route 115", "115th avenue extended",
                       "158 e 115th st", "e 115th st apt 1", "e 115th st,bronx,ny"):
             with self.subTest(value=value):
-                self.assertIsNone(g._nyc_numbered_street_key(value))
+                self.assertIsNone(g._numbered_street_key(value, allow_cardinals=True))
         self.assertFalse(g.address_matches(candidate(street="First American", direction=""),
                                            "158 1 american st,new york,ny"))
+
+    def test_us_spelled_and_numeric_ordinals_keep_the_same_building_and_locality(self):
+        query = "194 Second Street, Amherst, VA 24521"
+        row = candidate("194", "2nd", direction="", city="Amherst", state="VA", postal="24521")
+        self.assertTrue(g.address_matches(row, query))
+        self.assertTrue(g._result_diagnostic({"results": [row]}, query, "US", 200)["street_match"])
+        components = row["address_components"]
+        for field, value in (("number", "195"), ("number", ""), ("street", "2"),
+                             ("street", "two"), ("street", "2th"), ("street", "3rd"),
+                             ("street", "Second Stage"), ("predirectional", "W"),
+                             ("postdirectional", "W"), ("suffix", "Ave"), ("city", "Lynchburg"),
+                             ("state_province", "NC"), ("postal_code", "24522")):
+            with self.subTest(field=field, value=value):
+                wrong = {**row, "address_components": {**components, field: value}}
+                self.assertFalse(g.address_matches(wrong, query))
+        wrong_house = {**row, "accuracy_type": "range_interpolation",
+                       "address_components": {**components, "number": "195"}}
+        self.assertFalse(g.address_matches(wrong_house, query))
+        for word, ordinal in (("First", "1st"), ("Eleventh", "11th"), ("Twentieth", "20th")):
+            with self.subTest(word=word):
+                spelled = candidate("31", word, direction="N", suffix="Ave", city="Lincoln", state="NE")
+                self.assertTrue(g.address_matches(spelled, f"31 north {ordinal} Avenue,Lincoln,NE"))
 
     def test_existing_precision_rules_and_unchanged_exact_comparison_remain(self):
         row = candidate(number="160", kind="range_interpolation")

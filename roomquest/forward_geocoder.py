@@ -189,28 +189,24 @@ def _street_without_number_and_unit(value: str) -> str:
     )
 
 
-_NUMBERED_STREET_WORDS = {
-    word: number
-    for number, words in enumerate((
-        ("one", "first"), ("two", "second"), ("three", "third"),
-        ("four", "fourth"), ("five", "fifth"), ("six", "sixth"),
-        ("seven", "seventh"), ("eight", "eighth"), ("nine", "ninth"),
-        ("ten", "tenth"), ("eleven", "eleventh"), ("twelve", "twelfth"),
-        ("thirteen", "thirteenth"), ("fourteen", "fourteenth"),
-        ("fifteen", "fifteenth"), ("sixteen", "sixteenth"),
-        ("seventeen", "seventeenth"), ("eighteen", "eighteenth"),
-        ("nineteen", "nineteenth"), ("twenty", "twentieth"),
-    ), 1)
-    for word in words
-}
+_STREET_NUMBER_NAMES = (
+    ("one", "first"), ("two", "second"), ("three", "third"),
+    ("four", "fourth"), ("five", "fifth"), ("six", "sixth"),
+    ("seven", "seventh"), ("eight", "eighth"), ("nine", "ninth"),
+    ("ten", "tenth"), ("eleven", "eleventh"), ("twelve", "twelfth"),
+    ("thirteen", "thirteenth"), ("fourteen", "fourteenth"),
+    ("fifteen", "fifteenth"), ("sixteen", "sixteenth"),
+    ("seventeen", "seventeenth"), ("eighteen", "eighteenth"),
+    ("nineteen", "nineteenth"), ("twenty", "twentieth"),
+)
+_ORDINAL_STREETS = {ordinal: i for i, (_, ordinal) in enumerate(_STREET_NUMBER_NAMES, 1)}
+_NY_CARDINAL_STREETS = {cardinal: i for i, (cardinal, _) in enumerate(_STREET_NUMBER_NAMES, 1)}
 
 
-def _nyc_numbered_street_key(core: str) -> tuple[str, int, str, str] | None:
-    """Compare a whole numbered Street/Avenue, never a house number or name.
+def _numbered_street_key(core: str, *, allow_cardinals: bool) -> tuple[str, int, str, str] | None:
+    """Keep directions and street type when comparing 'Second St' with '2nd St'.
 
-    NYC FacDB supplies ``115 STREET`` where Geocodio may say ``115th St``.
-    Only this bounded complete street shape and valid English ordinals are
-    equivalent. Direction and street type remain separate identity fields.
+    NY also uses bare cardinals such as '115 STREET' in its facility directory.
     """
     match = re.fullmatch(
         r"(?:(n|s|e|w) )?([1-9][0-9]{0,3}(?:st|nd|rd|th)?|[a-z]+) "
@@ -223,10 +219,13 @@ def _nyc_numbered_street_key(core: str) -> tuple[str, int, str, str] | None:
         number = int(numeric.group(1))
         expected = ("th" if 10 < number % 100 < 14 else
                     {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th"))
-        if numeric.group(2) not in (None, expected):
+        suffix = numeric.group(2)
+        if suffix != expected and not (allow_cardinals and suffix is None):
             return None
     else:
-        number = _NUMBERED_STREET_WORDS.get(token)
+        number = _ORDINAL_STREETS.get(token)
+        if number is None and allow_cardinals:
+            number = _NY_CARDINAL_STREETS.get(token)
         if number is None:
             return None
     return before or "", number, kind, after or ""
@@ -235,10 +234,9 @@ def _nyc_numbered_street_key(core: str) -> tuple[str, int, str, str] | None:
 def _street_words_match(actual: str, expected: str, state: str) -> bool:
     if actual == expected:
         return True
-    if state != "ny":
-        return False
-    actual_key = _nyc_numbered_street_key(actual)
-    return actual_key is not None and actual_key == _nyc_numbered_street_key(expected)
+    allow_cardinals = state == "ny"
+    actual_key = _numbered_street_key(actual, allow_cardinals=allow_cardinals)
+    return actual_key is not None and actual_key == _numbered_street_key(expected, allow_cardinals=allow_cardinals)
 
 
 def _gb_address_matches(item: dict, address: str) -> bool:
@@ -331,10 +329,12 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
             and expected_postal != result_postal):
         # The new lexical equivalence must not discard a supplied ZIP conflict.
         return False
+    require_house_number = (kind in {"rooftop", "point"}
+                            or (expected_state != "ny" and provider_core != expected_core))
     return bool(
         provider_core
         and _street_words_match(provider_core, expected_core, expected_state)
-        and (kind not in {"rooftop", "point"}
+        and (not require_house_number
              or result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0])
     )
 
