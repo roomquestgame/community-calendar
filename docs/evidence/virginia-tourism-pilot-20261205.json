@@ -1,0 +1,786 @@
+{
+  "reviewed_local_date": "2026-12-05",
+  "timezone": "America/New_York",
+  "start_date_inclusive": "2026-12-05",
+  "end_date_inclusive": "2027-02-02",
+  "source": {
+    "registration_id": 4925,
+    "source_id": 8672,
+    "rss_url": "https://www.virginia.org/event/rss/",
+    "discovery_url": "https://www.virginia.org/sitemap.xml"
+  },
+  "sample_manifest": "virginia-tourism-sitemap-sample-20261205.csv",
+  "summary": {
+    "reviewed_programs": 19,
+    "reviewed_virginia_detail_programs": 16,
+    "projected_virginia_detail_starts": 51,
+    "projected_new_local_starts_across_sources": 52,
+    "projected_overnight_events": 2,
+    "existing_rss_programs": 1,
+    "existing_rss_starts": 2,
+    "held_programs": 1,
+    "regional_ical_programs": 1,
+    "projected_regional_ical_starts": 1
+  },
+  "schedule_notes": "Session dates, starts and ends are local. A missing end means the organizer supplied only the start. An explicit end_date belongs to the same overnight occurrence. The Virginia detail and separate Smithfield regional calendar projections together count the 52 potential new starts.",
+  "programs": [
+    {
+      "id": "41753",
+      "sample_rank": 1,
+      "status": "reviewed_virginia_detail",
+      "title": "Upfront Inc. Presents: Colin Mochrie & Brad Sherwood—The ‘From Whose Line is it Anyway?’ Tour",
+      "publisher_url": "https://www.virginia.org/event/upfront-inc-presents%3a-colin-mochrie-%26-brad-sherwood%e2%80%94the-%e2%80%98from-whose-line-is-it-anyway%3f%e2%80%99-tour/41753/",
+      "venue": "The Paramount Theater",
+      "street": "215 East Main Street",
+      "city": "Charlottesville",
+      "state": "VA",
+      "postal_code": "22902",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://theparamount.net/event/colin-and-brad-27/"
+      ],
+      "sessions": [
+        {
+          "date": "2027-01-29",
+          "start": "19:30",
+          "end": null
+        }
+      ],
+      "review_notes": "Single dated performance; no performance end published. The January 28 Baltimore show is distinct."
+    },
+    {
+      "id": "40073",
+      "sample_rank": 4,
+      "status": "reviewed_virginia_detail",
+      "title": "Music Bingo at Hardware Hills Vineyard",
+      "publisher_url": "https://www.virginia.org/event/music-bingo-night-at-hardware-hills-vineyard-october/40073/",
+      "venue": "Hardware Hills Vineyard",
+      "street": "5199 W River Road",
+      "city": "Scottsville",
+      "state": "VA",
+      "postal_code": "24590",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.hardwarehills.com/event-details/music-bingo-with-sara-1-7"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-10",
+          "start": "18:30",
+          "end": "20:30"
+        }
+      ],
+      "review_notes": "Organizer confirms December 10. Tourism title retained an obsolete October label. No January session established by the dated organizer calendar.",
+      "related_details": [
+        {
+          "id": "38259",
+          "relationship": "possible_alias",
+          "reason": "Similar title and same vineyard in the sitemap. The alternate detail could not be verified. Any matching visit requires date/time corroboration.",
+          "publisher_url": "https://www.virginia.org/event/music-bingo-night-at-hardware-hills-vineyard/38259/"
+        }
+      ]
+    },
+    {
+      "id": "39391",
+      "sample_rank": 5,
+      "status": "reviewed_virginia_detail",
+      "title": "Music in the Mountains with Pat Anderson",
+      "publisher_url": "https://www.virginia.org/event/music-with-pat-anderson-at-ducard-vineyards/39391/",
+      "venue": "DuCard Vineyards",
+      "street": "40 Gibson Hollow Lane",
+      "city": "Etlan",
+      "state": "VA",
+      "postal_code": "22719",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://ducardvineyards.com/events/music-in-the-mountains-with-pat-anderson-2/"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "start": "14:00",
+          "end": "17:00"
+        }
+      ],
+      "review_notes": "Organizer date and clock times for the named performer."
+    },
+    {
+      "id": "43177",
+      "sample_rank": 6,
+      "status": "reviewed_virginia_detail",
+      "title": "Mixology: The Art of Warmth: Hot Drinks for the Soul",
+      "publisher_url": "https://www.virginia.org/event/mixology%3a-the-art-of-warmth%3a-hot-drinks-for-the-soul/43177/",
+      "venue": "Cooking Studio at Salamander Middleburg",
+      "street": "500 North Pendleton Street",
+      "city": "Middleburg",
+      "state": "VA",
+      "postal_code": "20117",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.salamanderresort.com/activities/event-calendar/mixology-the-art-of-warmth-hot-drinks-for-the-soul"
+      ],
+      "sessions": [
+        {
+          "date": "2027-01-15",
+          "start": "17:00",
+          "end": "18:00"
+        }
+      ],
+      "review_notes": "Organizer gives doors 16:45, experience begins 17:00, ends 18:00."
+    },
+    {
+      "id": "37919",
+      "sample_rank": 8,
+      "status": "reviewed_virginia_detail",
+      "title": "Brian Baxter at Briedé Family Vineyard",
+      "publisher_url": "https://www.virginia.org/event/bryan-baxter-at-bried%c3%a9-family-vineyard/37919/",
+      "venue": "Briedé Family Vineyard",
+      "street": "450 Green Spring Road",
+      "city": "Winchester",
+      "state": "VA",
+      "postal_code": "22603",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.briedevineyards.com/"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-19",
+          "start": "14:00",
+          "end": "17:00"
+        }
+      ],
+      "review_notes": "Venue calendar spells the name Brian; Wix event 06dd2bd1-1e3a-4367-be65-e5dc0ea37b00 supplies local date, start, end and full place. Tourism 42119 is the same booking.",
+      "related_details": [
+        {
+          "id": "42119",
+          "relationship": "same_performance",
+          "reason": "2026-12-19 14:00, same performer and winery. The two detail titles spell the performer’s first name differently.",
+          "publisher_url": "https://www.virginia.org/event/brian-baxter-at-bried%c3%a9-family-vineyard-dec-19th/42119/"
+        }
+      ]
+    },
+    {
+      "id": "3117",
+      "sample_rank": 11,
+      "status": "reviewed_virginia_detail",
+      "title": "Sunday Music Jams",
+      "publisher_url": "https://www.virginia.org/event/sunday-music-jams/3117/",
+      "venue": "The Floyd Country Store",
+      "street": "206 South Locust Street",
+      "city": "Floyd",
+      "state": "VA",
+      "postal_code": "24091",
+      "evidence_basis": "four individually dated organizer events and five Sundays from the organizer’s weekly schedule",
+      "evidence_urls": [
+        "https://www.floydcountrystore.com/music/sunday-music-jam"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "start": "13:30",
+          "end": "17:30",
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-45"
+        },
+        {
+          "date": "2026-12-13",
+          "start": "13:30",
+          "end": "17:30",
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-46"
+        },
+        {
+          "date": "2026-12-20",
+          "start": "13:30",
+          "end": "17:30",
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-47"
+        },
+        {
+          "date": "2026-12-27",
+          "start": "13:30",
+          "end": "17:30",
+          "evidence": "https://www.floydcountrystore.com/event/sunday-music-jams-48"
+        },
+        {
+          "date": "2027-01-03",
+          "start": "13:30",
+          "end": "17:30"
+        },
+        {
+          "date": "2027-01-10",
+          "start": "13:30",
+          "end": "17:30"
+        },
+        {
+          "date": "2027-01-17",
+          "start": "13:30",
+          "end": "17:30"
+        },
+        {
+          "date": "2027-01-24",
+          "start": "13:30",
+          "end": "17:30"
+        },
+        {
+          "date": "2027-01-31",
+          "start": "13:30",
+          "end": "17:30"
+        }
+      ],
+      "review_notes": "Organizer confirms every Sunday, old-time jam 13:30–15:30 then bluegrass 16:00–17:30. The four December dates also have individual organizer event pages. The five January dates use the weekly organizer program within the state listing dates. Tourism 39979 is the same program.",
+      "related_details": [
+        {
+          "id": "39979",
+          "relationship": "same_series",
+          "reason": "Both listings give Sunday 13:30–17:30 at 206 South Locust Street and identify the same two public jams. The explicitly dated alternate spans all nine reviewed Sundays.",
+          "publisher_url": "https://www.virginia.org/event/sunday-music-jams-at-the-floyd-country-store/39979/"
+        }
+      ]
+    },
+    {
+      "id": "42854",
+      "sample_rank": 14,
+      "status": "reviewed_virginia_detail",
+      "title": "Christmas Canticles",
+      "publisher_url": "https://www.virginia.org/event/christmas-canticles/42854/",
+      "venue": "Hidenwood Presbyterian Church",
+      "street": "414 Hiden Boulevard",
+      "city": "Newport News",
+      "state": "VA",
+      "postal_code": "23606",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.vachoralsociety.org/event-details/virginia-choral-society-vcs-presents-christmas-canticles-dec-12-2026"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-12",
+          "start": "16:00",
+          "end": "17:30"
+        }
+      ],
+      "review_notes": "Organizer ticket is specific to Newport News. December 13 at King of Glory Lutheran Church (tourism ID 42855) is a separate performance.",
+      "related_details": [
+        {
+          "id": "42855",
+          "relationship": "distinct_performance",
+          "reason": "December 13 at King of Glory Lutheran Church, a different performance from December 12 in Newport News.",
+          "publisher_url": "https://www.virginia.org/event/vcs-presents-christmas-canticles/42855/"
+        }
+      ]
+    },
+    {
+      "id": "43020",
+      "sample_rank": 15,
+      "status": "reviewed_virginia_detail",
+      "title": "Afternoon Tea at JW Marriott Reston Station",
+      "publisher_url": "https://www.virginia.org/event/afternoon-tea/43020/",
+      "venue": "JW Marriott Reston Station",
+      "street": "11350 Reston Station Boulevard",
+      "city": "Reston",
+      "state": "VA",
+      "postal_code": "20190",
+      "evidence_basis": "bounded Saturday series published by the venue and the hotel",
+      "evidence_urls": [
+        "https://event.marriott.com/wasrj-jw-marriott-reston-station/events/reston/afternoon-tea-13494644",
+        "https://www.thesimonrestonstation.com/event/afternoon-tea-at-jw-marriott-reston-station/"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-12",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2026-12-19",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2026-12-26",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2027-01-02",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2027-01-09",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2027-01-16",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2027-01-23",
+          "start": "14:00",
+          "end": "16:00"
+        },
+        {
+          "date": "2027-01-30",
+          "start": "14:00",
+          "end": "16:00"
+        }
+      ],
+      "review_notes": "Marriott event calendar specifies the hotel at 11350 Reston Station Boulevard and 14:00–16:00. The Simon confirms Saturdays beginning December 12 within this window.",
+      "related_details": [
+        {
+          "id": "42398",
+          "relationship": "distinct_program",
+          "reason": "Afternoon Tea at Harrimans in Middleburg.",
+          "publisher_url": "https://www.virginia.org/event/afternoon-tea-at-harrimans/42398/"
+        },
+        {
+          "id": "43166",
+          "relationship": "distinct_program",
+          "reason": "Holiday Afternoon Tea at Harrimans in Middleburg.",
+          "publisher_url": "https://www.virginia.org/event/holiday-afternoon-tea-at-harrimans/43166/"
+        }
+      ]
+    },
+    {
+      "id": "42648",
+      "sample_rank": 18,
+      "status": "reviewed_virginia_detail",
+      "title": "Great Country Christmas",
+      "publisher_url": "https://www.virginia.org/event/great-country-christmas/42648/",
+      "venue": "Great Country Farms",
+      "street": "34355 Snickersville Turnpike",
+      "city": "Bluemont",
+      "state": "VA",
+      "postal_code": "20135",
+      "evidence_basis": "individually listed evening sessions on the organizer’s admission page",
+      "evidence_urls": [
+        "https://greatcountryfarms.ticketspice.com/great-country-christmas",
+        "https://greatcountryfarms.com/contact/",
+        "https://greatcountryfarms.com/wp-content/uploads/2025/08/2025-GCF-Map-Attractions.pdf"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-06",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-11",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-12",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-13",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-18",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-19",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-20",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-21",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-22",
+          "start": "17:00",
+          "end": "20:00"
+        },
+        {
+          "date": "2026-12-23",
+          "start": "17:00",
+          "end": "20:00"
+        }
+      ],
+      "review_notes": "Organizer ticket specifically for the evening light trail lists 5–8 pm and every date including December 21–23; those three dates extend the state listing through December 20. Exclude separate breakfast and daytime tickets. All evenings use the same farm entrance. The organizer directs visitors to 34355 Snickersville Turnpike and labels 18780 Foggy Bottom Road as a mailing address. General admission includes the Light Loop, Farm Market and timed activities."
+    },
+    {
+      "id": "30524",
+      "sample_rank": 19,
+      "status": "reuse_existing_rss",
+      "title": "Champagne Saturday Class at Briedé Family Vineyards",
+      "publisher_url": "https://www.virginia.org/event/champagne-saturday/30524/",
+      "venue": "Briedé Family Vineyard",
+      "street": "450 Green Spring Road",
+      "city": "Winchester",
+      "state": "VA",
+      "postal_code": "22603",
+      "evidence_basis": "existing RSS series corroborated by an organizer ticket and same-day regional/state calendars",
+      "evidence_urls": [
+        "https://briedevineyards.orderport.net/product-details/0624/january-2-2027-champagne-saturday",
+        "https://www.briedevineyards.com/",
+        "https://www.virginiawine.org/events/champagne-saturday-class-at-briede-family-vineyards-7",
+        "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "start": "12:00",
+          "end": "13:00",
+          "evidence": "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/"
+        },
+        {
+          "date": "2027-01-02",
+          "start": "12:00",
+          "end": "13:00"
+        }
+      ],
+      "review_notes": "Already live in the same Virginia RSS source, ID 30524, for December 5 and January 2, noon–13:00. Do not introduce a new detail route or suppress either existing row. January 2 has an organizer ticket and organizer Wix event f538d2ac-b8cb-4b94-834a-b88ab794d601. December 5 is corroborated by Virginia Wine and same-day Tourism alternate 42094.",
+      "existing_public_urls": [
+        "https://eventquest.ai/e/47079256-8bf5-474e-b73b-8b9b7b1d387c",
+        "https://eventquest.ai/e/f06499fa-ec9e-4deb-9ee7-b9f838e2ee37"
+      ],
+      "related_details": [
+        {
+          "id": "42094",
+          "relationship": "same_performance",
+          "reason": "December 5 only. The January 2 visit remains under the existing 30524 series.",
+          "publisher_url": "https://www.virginia.org/event/champagne-saturday-class-at-bried%c3%a9-family-vineyards-december/42094/"
+        }
+      ]
+    },
+    {
+      "id": "43168",
+      "sample_rank": 24,
+      "status": "reviewed_virginia_detail",
+      "title": "New Year’s Eve Family Dance Party",
+      "publisher_url": "https://www.virginia.org/event/new-year%e2%80%99s-eve-family-dance-party/43168/",
+      "venue": "Salamander Middleburg",
+      "street": "500 N Pendleton St",
+      "city": "Middleburg",
+      "state": "VA",
+      "postal_code": "20117",
+      "room": "Bluemont Room",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.salamanderresort.com/activities/event-calendar/new-years-eve-family-dance-party",
+        "https://www.salamanderresort.com/faq"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-31",
+          "start": "20:00",
+          "end": "00:00",
+          "end_date": "2027-01-01"
+        }
+      ],
+      "review_notes": "One overnight family event in the Bluemont Room. January 1 is the end date only. The separate Grand Salamander Party has its own admission and schedule."
+    },
+    {
+      "id": "21831",
+      "sample_rank": 25,
+      "status": "reviewed_virginia_detail",
+      "title": "Wednesday Trivia Night",
+      "publisher_url": "https://www.virginia.org/event/wednesday-trivia-night/21831/",
+      "venue": "Three Notch’d Brewing Company – Richmond",
+      "street": "2930 W Broad St",
+      "city": "Richmond",
+      "state": "VA",
+      "postal_code": "23230",
+      "evidence_basis": "weekly Wednesday schedule published by the Richmond venue",
+      "evidence_urls": [
+        "https://threenotchdbrewing.com/events/richmond/",
+        "https://threenotchdbrewing.com/locations/"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-09",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2026-12-16",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2026-12-23",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2026-12-30",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2027-01-06",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2027-01-13",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2027-01-20",
+          "start": "18:00",
+          "end": "21:00"
+        },
+        {
+          "date": "2027-01-27",
+          "start": "18:00",
+          "end": "21:00"
+        }
+      ],
+      "review_notes": "Venue publishes every Wednesday 6–9 p.m. at the Richmond location. State tourism has a stale 7 p.m. start. These eight Wednesdays fall inside the December 5–February 2 pilot. Christmas Day and New Year’s Day both fall on Friday; the organizer shows no Wednesday exceptions in this window."
+    },
+    {
+      "id": "2812",
+      "sample_rank": 26,
+      "status": "reviewed_virginia_detail",
+      "title": "Chix with Stix",
+      "publisher_url": "https://www.virginia.org/event/chix-with-stix/2812/",
+      "venue": "Piedmont Arts",
+      "street": "215 Starling Avenue",
+      "city": "Martinsville",
+      "state": "VA",
+      "postal_code": "24112",
+      "evidence_basis": "specific dates on the organizer’s December and January calendars",
+      "evidence_urls": [
+        "https://www.piedmontarts.org/calendar/event.cfm?eID=1122",
+        "https://www.piedmontarts.org/calendar/index.cfm?m=12-01-26",
+        "https://www.piedmontarts.org/calendar/index.cfm?m=01-01-27",
+        "https://www.piedmontarts.org/info/plan-your-visit.cfm"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-08",
+          "start": "10:30",
+          "end": "12:30"
+        },
+        {
+          "date": "2026-12-22",
+          "start": "10:30",
+          "end": "12:30"
+        },
+        {
+          "date": "2027-01-12",
+          "start": "10:30",
+          "end": "12:30"
+        },
+        {
+          "date": "2027-01-26",
+          "start": "10:30",
+          "end": "12:30"
+        }
+      ],
+      "review_notes": "Both the second and fourth Tuesday are explicitly on the December and January organizer calendars. Jan 12 remains on the class calendar during the gallery-level exhibition changeover. Members attend free; nonmembers pay $5."
+    },
+    {
+      "id": "41346",
+      "sample_rank": 29,
+      "status": "reviewed_virginia_detail",
+      "title": "Second Saturday Sun-viewing",
+      "publisher_url": "https://www.virginia.org/event/second-saturday-sun-viewing-december/41346/",
+      "venue": "Steven F. Udvar-Hazy Center",
+      "street": "14390 Air and Space Museum Parkway",
+      "city": "Chantilly",
+      "state": "VA",
+      "postal_code": "20151",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://airandspace.si.edu/event-type/astronomical-observing",
+        "https://airandspace.si.edu/whats-on/events/second-saturday-sun-viewing-8",
+        "https://airandspace.si.edu/visit/udvar-hazy-center/directions"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-12",
+          "start": "11:00",
+          "end": "14:00"
+        }
+      ],
+      "review_notes": "Weather permitting. Only December’s Chantilly program belongs to this listing. The Washington, DC daytime sessions and the evening stargazing event are separate."
+    },
+    {
+      "id": "43143",
+      "sample_rank": 32,
+      "status": "reviewed_virginia_detail",
+      "title": "New Year's Eve Gatsby Gala (Richmond – Harry’s at Hofheimer)",
+      "publisher_url": "https://www.virginia.org/event/new-years-eve-gatsy-gala-(richmond)/43143/",
+      "venue": "Hofheimer Building Event Venue",
+      "street": "2818 West Broad Street",
+      "city": "Richmond",
+      "state": "VA",
+      "postal_code": "23230",
+      "minimum_age": 21,
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.eventbrite.com/e/new-years-eve-gatsby-gala-richmond-harrys-at-hofheimer-tickets-2005398542023"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-31",
+          "start": "20:00",
+          "end": "02:00",
+          "end_date": "2027-01-01"
+        }
+      ],
+      "review_notes": "The organizer After Dark RVA specifies 21+, a six-hour event, 8 p.m. opening and 2 a.m. finish. Use Gatsby, correcting the tourism title “GATSY”. The performers are part of the gala rather than a separate place or date."
+    },
+    {
+      "id": "3537",
+      "sample_rank": 33,
+      "status": "hold",
+      "title": "Portsmouth Restaurant Week",
+      "publisher_url": "https://www.virginia.org/event/portsmouth-restaurant-week/3537/",
+      "venue": null,
+      "street": null,
+      "city": "Portsmouth",
+      "state": "VA",
+      "postal_code": null,
+      "evidence_basis": "organizer date range only; participating restaurants and service times unannounced",
+      "evidence_urls": [
+        "https://www.dineinportsmouth.com/"
+      ],
+      "sessions": [],
+      "review_notes": "Organizer gives January 22–30, 2027. Participating restaurants are still to be announced. Service hours vary by restaurant. Hold for a named participant, location and serving time; exclude January 31 and avoid daily midnight starts/municipal pins.",
+      "confirmed_program_dates_inclusive": [
+        "2027-01-22",
+        "2027-01-30"
+      ]
+    },
+    {
+      "id": "43179",
+      "sample_rank": 36,
+      "status": "reviewed_virginia_detail",
+      "title": "Soar Under the Stars: Full Moon Night Zip Tour: Wolf Moon",
+      "publisher_url": "https://www.virginia.org/event/soar-under-the-stars%3a-full-moon-night-zip-tour%3a-wolf-moon/43179/",
+      "venue": "Salamander Middleburg",
+      "street": "500 N Pendleton St",
+      "city": "Middleburg",
+      "state": "VA",
+      "postal_code": "20117",
+      "room": "Salamander Adventures",
+      "minimum_age": 9,
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.salamanderresort.com/activities/event-calendar/soar-under-the-stars-full-moon-night-zip-tour-wolf-moon",
+        "https://www.salamanderresort.com/faq",
+        "https://www.salamanderresort.com/salamander-adventures/"
+      ],
+      "sessions": [
+        {
+          "date": "2027-01-22",
+          "start": "15:30",
+          "end": "17:30"
+        }
+      ],
+      "review_notes": "Salamander Adventures, ages 9+, reservations required. $159 per guest. The verified venue is the Salamander Middleburg resort; the organizer supplies its main address. The separate December Cold Moon and February Snow Moon have different listings.",
+      "related_details": [
+        {
+          "id": "43167",
+          "relationship": "distinct_performance",
+          "reason": "The December Cold Moon tour.",
+          "publisher_url": "https://www.virginia.org/event/soar-under-the-stars%3a-full-moon-night-zip-tour-cold-moon/43167/"
+        },
+        {
+          "id": "43198",
+          "relationship": "distinct_performance",
+          "reason": "The February Snow Moon tour.",
+          "publisher_url": "https://www.virginia.org/event/soar-under-the-stars%3a-full-moon-night-zip-tour%3a-snow-moon/43198/"
+        }
+      ]
+    },
+    {
+      "id": "42397",
+      "sample_rank": 37,
+      "status": "reviewed_virginia_detail",
+      "title": "Decorate Your Own Gingerbread House - 2:00 PM",
+      "publisher_url": "https://www.virginia.org/event/decorate-your-own-gingerbread-house-2%3a00-pm/42397/",
+      "venue": "Salamander Middleburg",
+      "street": "500 N Pendleton St",
+      "city": "Middleburg",
+      "state": "VA",
+      "postal_code": "20117",
+      "room": "Middleburg Ballroom",
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.salamanderresort.com/activities/event-calendar/decorate-your-own-gingerbread-house-200-pm",
+        "https://www.salamanderresort.com/faq"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "start": "14:00",
+          "end": "16:00"
+        }
+      ],
+      "review_notes": "Middleburg Ballroom, reservations required. $95 per house, maximum two guests per house. The separate 10 a.m. seating is not this event.",
+      "related_details": [
+        {
+          "id": "42396",
+          "relationship": "distinct_performance",
+          "reason": "The earlier 10:00 seating on December 6.",
+          "publisher_url": "https://www.virginia.org/event/decorate-your-own-gingerbread-house-10%3a00-am/42396/"
+        }
+      ]
+    },
+    {
+      "id": "432",
+      "sample_rank": 40,
+      "status": "verified_regional_ical",
+      "title": "Downtown Smithfield Christmas Parade",
+      "publisher_url": "https://www.virginia.org/event/downtown-smithfield-christmas-parade/432/",
+      "venue": "Downtown Smithfield",
+      "street": "319 Main Street",
+      "city": "Smithfield",
+      "state": "VA",
+      "postal_code": "23430",
+      "reviewed_organizer_map_point": {
+        "latitude": 36.980228,
+        "longitude": -76.634377
+      },
+      "evidence_basis": "dated organizer, venue or organizer ticket page",
+      "evidence_urls": [
+        "https://www.genuinesmithfieldva.com/events/christmas-parade/",
+        "https://www.genuinesmithfieldva.com/wp-json/louder-design/v1/event/7253?event_date=2026-12-12",
+        "https://www.genuinesmithfieldva.com/wp-json/wp/v2/events/7253"
+      ],
+      "sessions": [
+        {
+          "date": "2026-12-12",
+          "start": "10:30",
+          "end": "12:00"
+        }
+      ],
+      "review_notes": "The organizer places the parade on Main, Mason and Grace Streets and directs spectators to the sidewalks. The official calendar and its export bind the Downtown Smithfield map landmark to 319 Main Street, also the visitor center. Label the route clearly: the address is a viewing/map reference, not the parade start, indoor venue, or staging area. The separate awards at 228 Main Street are at about 12:30 p.m. Virginia Tourism has replaced the original detail with its December 11, 2027 edition. The verified December 12, 2026 parade uses the separate single-event regional iCalendar, with direct confirmation from the Smithfield organizer.",
+      "upstream_detail_date": "2027-12-11",
+      "transport": {
+        "provider": "MyActiveChild Hampton Roads",
+        "type": "single-event iCalendar",
+        "event_url": "https://hamptonroads.myactivechild.com/event/smithfield-annual-christmas-parade-smithfield/",
+        "feed_url": "https://hamptonroads.myactivechild.com/event/smithfield-annual-christmas-parade-smithfield/?ical=1",
+        "organizer_url": "https://www.genuinesmithfieldva.com/events/christmas-parade/",
+        "crosscheck": "The regional event page links to the Smithfield organizer. Its single VEVENT gives 10:30–12:00 America/New_York and a location within one metre of the organizer’s event-map pin."
+      }
+    }
+  ],
+  "publication_receipt": null
+}
