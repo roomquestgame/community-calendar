@@ -90,6 +90,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(v.extract_candidates(text.replace('Glen Ridge Public Library', 'Other Organization'),
                                              CLAIM["event_url"], claim), [])
 
+    def test_cited_directory_separates_the_listed_venue_from_its_own_footer(self):
+        url = 'https://association.example.org/directory/82'
+        claim = {**CLAIM, 'provider': 'feedzilla_venue_v1', 'evidence_hint': url,
+                 'venue_name': 'Woodland Club'}
+        footer = '<footer>Association office, 99 Main Street, Richmond, VA 23219</footer>'
+        heading = '<h1>Woodland Club</h1>'
+        street = '<div>45 Club Drive, Example City, VA 23924</div>'
+        rows = v.extract_candidates('<section>' + heading + street + '</section>' + footer, url, claim)
+        self.assertEqual([row['address'] for row in rows], ['45 Club Drive, Example City, VA 23924'])
+        self.assertEqual(v.extract_candidates('<section>' + heading + '</section>' + footer, url, claim), [])
+        both = heading + street + '<div>22 Mill Street, Example City, VA 23924</div>'
+        self.assertIsNone(v.resolve(claim, fetcher=lambda _: both, clock=lambda: 0, deadline=20))
+        triggered = {**claim, 'evidence_hint': None, 'location_identity': {'registration_evidence_url': url}}
+        visited = []
+        def fetch(target):
+            visited.append(target)
+            return heading + street + footer
+        self.assertEqual(v.resolve(triggered, fetcher=fetch, clock=lambda: 0, deadline=20)['evidence_url'], url)
+        self.assertEqual(visited, [url])
+
     def test_contact_street_city_separator_preserves_city_identity(self):
         claim = {**CLAIM, 'venue_name': 'Knitting Factory - Boise Boise, ID'}
         for separator in (' - ', ' – ', ' — ', ', '):

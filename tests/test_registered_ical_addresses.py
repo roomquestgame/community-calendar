@@ -90,3 +90,24 @@ def test_civicplus_recovers_only_the_publishers_own_event_link_and_skips_cancell
         result = preview_source(source)
     assert [row['id'] for row in result['p_events']] == ['123']
     assert result['p_events'][0]['event_url'] == 'https://city.example.org/calendar.aspx?EID=123'
+
+
+def test_occurrence_prose_uses_only_the_matching_venue_and_street():
+    native = dict(venue_name='Beacon Studio Eastville', venue_address='',
+                  description='Join us at Beacon Studio, 194 Second Street, Eastville, VA 24521, rain or shine.')
+    positive = native.copy()
+    negative = [
+        {**native, 'venue_name': 'Beacon Study Eastville'},
+        {**native, 'venue_name': ''},
+        {**native, 'venue_city': 'Westville'},
+        {**native, 'description': native['description'] + ' Parking at 901 Court Street, Westville, VA.'},
+        {**native, 'description': native['description'].replace('Join us at', 'Buy tickets at')},
+        {**native, 'description': native['description'].replace('at Beacon Studio,', 'near Beacon Studio,')},
+        {**native, 'attendance_mode': 'online'},
+        {**native, 'lat': 37.1, 'lng': -79.0},
+    ]
+    extract_venue_addresses([positive, *negative])
+    assert positive['venue_name'] == native['venue_name']
+    assert positive['venue_address'] == '194 Second Street, Eastville, VA 24521'
+    assert positive['venue_city'] == 'Eastville'
+    assert all(row['venue_address'] == '' for row in negative)

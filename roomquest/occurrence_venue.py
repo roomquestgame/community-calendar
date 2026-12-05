@@ -1,8 +1,9 @@
-"""Recover a blank venue from a uniquely matched, first-party occurrence."""
+"""Recover a missing venue or address from a matched first-party occurrence."""
 
 from collections import defaultdict
 from datetime import date, datetime, time
 import json
+import re
 from time import monotonic
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -47,8 +48,7 @@ def _host(url):
     return None
 
 
-def _events(html):
-    soup = BeautifulSoup(html[:MAX_HTML], "html.parser")
+def _events(soup):
     for script in soup.select('script[type="application/ld+json"]', limit=30):
         try:
             nodes = json_nodes(json.loads(script.string or script.get_text()))
@@ -66,6 +66,8 @@ def _place(event):
     status = event.get("eventStatus")
     if status and str(status).rsplit("/", 1)[-1] not in {"EventScheduled", "EventRescheduled"}:
         return None
+    if str(event.get("eventAttendanceMode", "")).rsplit("/", 1)[-1] == "OnlineEventAttendanceMode":
+        return None
     location = event.get("location")
     if not isinstance(location, dict):
         return None
@@ -81,11 +83,30 @@ def _place(event):
 
 def candidates(html, identities, url):
     """Keep missing or conflicting matches visible so neither can win by order."""
+    from roomquest.ical_venue_address import occurrence_street
+
     matches = defaultdict(set)
-    for event in _events(html):
+    soup = BeautifulSoup(html[:MAX_HTML], "html.parser")
+    events = list(_events(soup))
+    for event in events:
         key = _identity(event.get("name"), event.get("startDate"))
-        if key in identities:
-            matches[key].add(_place(event))
+        if key not in identities:
+            continue
+        row = identities[key]
+        place = _place(event)
+        if (place and not place[1] and row.get("venue_name") and row.get("event_url") == url
+                and words(place[0]) == words(row["venue_name"])):
+            narrative = event.get("description")
+            if len(events) == 1 and str(event.get("url") or "").rstrip("/") == url.rstrip("/"):
+                # Only a unique event with a matching canonical URL can own
+                # the publisher's visible event description. Exclude site footers.
+                blocks = soup.select('.tribe-events-single-event-description, [itemtype$="Event"] [itemprop="description"]')
+                if len(blocks) == 1:
+                    narrative = blocks[0].get_text(" ", strip=True)
+            found = occurrence_street(place[0], narrative)
+            if found:
+                place = (place[0], found[0])
+        matches[key].add(place)
     return [(key, place, url) for key, places in matches.items() for place in places]
 
 
@@ -134,10 +155,20 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
     """Add venue evidence before staging and leave street/coordinate checks in place."""
     from roomquest.preview_worker import PreviewError, public_source_url
 
+    source_key = source.get("source_key")
+    feed_url = source.get("feed_url") or source.get("url")
+    if not isinstance(source_key, str) or not _host(feed_url):
+        return
+    registered_ical = (source.get("kind") == source.get("platform_adapter") == "ical"
+                       and re.fullmatch(r"municipal_[0-9a-f]{24}", source_key))
     pending = defaultdict(list)
     for row in rows:
-        if (row.get("venue_name") or row.get("venue_address") or row.get("lat") is not None
-                or row.get("lng") is not None):
+        if (row.get("venue_address") or row.get("lat") is not None or row.get("lng") is not None
+                or row.get("attendance_mode") not in (None, "in_person")):
+            continue
+        if row.get("venue_name") and not (registered_ical and _host(row.get("event_url"))
+                and row["event_url"] != feed_url and urlsplit(row["event_url"]).path.strip("/")
+                and not re.search(r"\b(?:online|virtual|webinar|zoom|tbd|unknown)\b", row["venue_name"], re.I)):
             continue
         key = _identity(row.get("title"), row.get("starts_at"))
         if key:
@@ -146,11 +177,6 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
     pending = {key: matches[0] for key, matches in pending.items() if len(matches) == 1}
     if not pending or clock() + MIN_REQUEST_BUDGET >= deadline:
         return
-    source_key = source.get("source_key")
-    feed_url = source.get("feed_url") or source.get("url")
-    if not isinstance(source_key, str) or not _host(feed_url):
-        return
-
     publisher_pages = []
     try:
         evidence = rpc(CONTEXT_RPC, {"p_source_key": source_key}, timeout=1)
@@ -164,12 +190,18 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
         evidence = evidence.get("websites")
     if isinstance(evidence, list):
         publisher_pages.extend(u for u in evidence[:MAX_PAGES] if _host(u))
-    # Non-hosted feeds can also point at an exact event on their own domain.
+    # Keep the original blank-venue work ahead of optional named-venue details.
+    # A named place can only use its own linked occurrence on a publisher host.
     hosts = {_host(feed_url), *(_host(target) for target in publisher_pages)}
-    event_urls = [row.get("event_url") for row in pending.values()]
-    urls = [url for url in event_urls if url != feed_url and _host(url) in hosts
-            and _host(url) is not None]
-    targets = list(dict.fromkeys(urls + publisher_pages))
+    blank = {key: row for key, row in pending.items() if not row.get("venue_name")}
+    named = {key: row for key, row in pending.items() if row.get("venue_name")}
+
+    def detail_urls(records):
+        return [row["event_url"] for row in records.values()
+                if row.get("event_url") != feed_url and _host(row.get("event_url")) in hosts]
+
+    targets = list(dict.fromkeys(detail_urls(blank) + (publisher_pages if blank else [])
+                                 + detail_urls(named)))
     matches = defaultdict(dict)
     open_play = defaultdict(dict)
     recurring = defaultdict(dict)
@@ -189,20 +221,32 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
                          allowed_hosts=(_host(url),), deadline_at=deadline)
         except (OSError, PreviewError):
             continue
-        if url in publisher_pages:
+        if blank and url in publisher_pages:
             targets.extend(link for link in publisher_schedule_links(html, url)
                            if link not in targets)
         for key, place, evidence_url in candidates(html, pending, url):
+            if key in named and named[key].get("event_url") != evidence_url:
+                continue
             matches[key].setdefault(place, evidence_url)
         if isinstance(publisher, dict) and url == publisher.get("website"):
             from roomquest.publisher_open_play import open_play_candidates
             for key, place, evidence_url in open_play_candidates(html, url, publisher, source, pending):
                 open_play[key].setdefault(place, evidence_url)
     for key, row in pending.items():
-        places = matches.get(key) or recurring.get(key) or open_play.get(key)
+        places = matches.get(key)
+        if key in blank:
+            places = places or recurring.get(key) or open_play.get(key)
         if not places or len(places) != 1 or None in places:
             continue
         place, evidence_url = next(iter(places.items()))
+        if key in named:
+            name, address = place
+            if not address or words(name) != words(row["venue_name"]):
+                continue
+            if row.get("venue_city") and words(row["venue_city"]) != words(address.split(",")[1]):
+                continue
+            # The ICS supplies the spelling of the venue; the detail supplies the street.
+            place = (row["venue_name"], address)
         if key in matches:
             method = "event_jsonld_title_time"
         elif key in recurring:
