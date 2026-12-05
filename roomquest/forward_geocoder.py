@@ -116,6 +116,31 @@ def canonical(value: str) -> str:
     return ",".join(re.sub(r"\s+", " ", x.strip()) for x in value.split(","))
 
 
+# When a street type is also a word in the street name, global suffix
+# abbreviation loses evidence ("Court Street" becomes "ct st"). Compare the
+# published name and terminal type separately from the durable address key.
+US_STREET_TYPES = {word: abbreviation for word, abbreviation in WORDS.items()
+                   if word not in {"north", "south", "east", "west"}}
+US_STREET_TYPES.update({"plaza": "plz", "way": "way", "loop": "loop", "pike": "pike"})
+US_TERMINAL_TYPES = {**{short: short for short in US_STREET_TYPES.values()}, **US_STREET_TYPES}
+US_DIRECTIONS = {"north": "n", "south": "s", "east": "e", "west": "w"}
+
+
+def spelled_street_identity(numbered_street: str) -> str | None:
+    """Return a comparison key only when abbreviating a name word loses spelling."""
+    text = numbered_street.lower().replace(".", "").strip()
+    text = re.sub(r"\s+(?:ste|suite|unit|apt|apartment|#)\s+[a-z0-9-]+$", "", text)
+    words = text.split()
+    if len(words) < 3 or not re.fullmatch(r"[0-9]{1,6}(?:[a-z]|-[0-9a-z]+)?", words[0]):
+        return None
+    words = [US_DIRECTIONS.get(word, word) for word in words[1:]]
+    after = [words.pop()] if words[-1] in {"n", "s", "e", "w", "ne", "nw", "se", "sw"} else []
+    suffix = US_TERMINAL_TYPES.get(words.pop())
+    if not suffix or not any(word in US_STREET_TYPES and US_STREET_TYPES[word] != word for word in words):
+        return None
+    return " ".join([*words, suffix, *after])
+
+
 def normalize_gb_postcode(value: str) -> str:
     """Validate a full postcode's shape; never infer one from an outward code."""
     compact = re.sub(r"\s+", "", str(value or "")).upper()
@@ -291,6 +316,21 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
         return False
     if not result_state or result_state != expected_state:
         return False
+
+    literal_street = spelled_street_identity(address.split(",", 1)[0])
+    if literal_street:
+        components = item.get("address_components") or {}
+        provider_words = " ".join(str(components.get(field) or "") for field in
+                                  ("predirectional", "street", "suffix", "postdirectional"))
+        if spelled_street_identity("1 " + provider_words) != literal_street:
+            return False
+        if expected_postal and result_postal and expected_postal != result_postal[:len(expected_postal)]:
+            return False
+        if result_city != expected_city and not (
+                expected_postal and result_postal.startswith(expected_postal)
+                and item.get("accuracy_type") in {"rooftop", "point"}
+                and str(components.get("number") or "").lower() == expected_street.split(" ", 1)[0]):
+            return False
 
     # Preserve the old exact-address path and its caller-supplied ZIP check.
     if result_street == expected_street:

@@ -52,6 +52,30 @@ class ValidationTests(unittest.TestCase):
     def test_real_v2_street_components(self):
         self.assertIsNotNone(g.verify(response(), ADDRESS))
 
+    def test_spelled_name_is_sent_unchanged_and_compared_before_suffix_folding(self):
+        address = "333 court street, brooklyn, ny"
+        data = response()
+        row = data["results"][0]
+        row["address_components"].update(number="333", predirectional="", street="Court", suffix="St",
+                                         city="Brooklyn", state_province="NY", postal_code="11231")
+        opener = MagicMock(return_value=io.BytesIO(json.dumps(data).encode()))
+        bound = {**reservation(), "query_text": address, "country_code": "US"}
+        self.assertIsNotNone(g.geocode(address, "fixture", reservation=bound, opener=opener))
+        query = parse_qs(urlparse(opener.call_args.args[0].full_url).query)
+        self.assertEqual(query["q"], [address])
+        for field, value in (("street", "Ct"), ("street", "Atlantic"), ("suffix", "Rd"),
+                             ("number", "331"), ("state_province", "NJ"), ("city", "Queens")):
+            with self.subTest(field=field):
+                other = copy.deepcopy(data)
+                other["results"][0]["address_components"][field] = value
+                self.assertIsNone(g.verify(other, address))
+        self.assertIsNone(g.verify(data, address + " 11232"))
+        self.assertIsNotNone(g.verify(data, address + " 11231"))
+        self.assertEqual(g.spelled_street_identity("21 Old Court Road NE Suite 4"), "old court rd ne")
+        self.assertEqual(g.spelled_street_identity("5 Terrace St"), "terrace st")
+        self.assertIsNone(g.spelled_street_identity("4 Park Road"))
+        self.assertEqual(g.expected_address_parts("4 Park Road, Brooklyn, NY")[0], "4 park rd")
+
     def test_exact_secondary_address_components_survive_provider_verification(self):
         cases = [
             ("10411 portal rd ste 104,la vista,ne", "10411", "Portal", "Rd", "104"),
@@ -675,7 +699,7 @@ class CountryBoundWorkerTests(unittest.TestCase):
 class WorkerTests(unittest.TestCase):
     def test_production_cron_route_and_execution_budget(self):
         config = json.loads((Path(__file__).parents[1] / "vercel.json").read_text())
-        self.assertIn({"path": "/api/geocode", "schedule": "* * * * *"}, config["crons"])
+        self.assertIn({"path": "/api/geocode", "schedule": "2-59/5 * * * *"}, config["crons"])
         self.assertIn({"src": "/api/geocode", "dest": "/api/geocode.py"}, config["routes"])
         self.assertEqual(config["functions"]["api/geocode.py"]["maxDuration"], 60)
 
