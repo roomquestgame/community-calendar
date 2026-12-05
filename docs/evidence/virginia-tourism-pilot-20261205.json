@@ -475,18 +475,20 @@
           "date": "2026-12-05",
           "start": "12:00",
           "end": "13:00",
-          "evidence": "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/"
+          "evidence": "https://www.virginia.org/event/champagne-saturday-class-at-bried%C3%A9-family-vineyards-december/42094/amp/",
+          "public_url": "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33"
         },
         {
           "date": "2027-01-02",
           "start": "12:00",
-          "end": "13:00"
+          "end": "13:00",
+          "public_url": "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d"
         }
       ],
       "review_notes": "Already live in the same Virginia RSS source, ID 30524, for December 5 and January 2, noon–13:00. Do not introduce a new detail route or suppress either existing row. January 2 has an organizer ticket and organizer Wix event f538d2ac-b8cb-4b94-834a-b88ab794d601. December 5 is corroborated by Virginia Wine and same-day Tourism alternate 42094.",
       "existing_public_urls": [
-        "https://eventquest.ai/e/47079256-8bf5-474e-b73b-8b9b7b1d387c",
-        "https://eventquest.ai/e/f06499fa-ec9e-4deb-9ee7-b9f838e2ee37"
+        "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33",
+        "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d"
       ],
       "related_details": [
         {
@@ -495,6 +497,10 @@
           "reason": "December 5 only. The January 2 visit remains under the existing 30524 series.",
           "publisher_url": "https://www.virginia.org/event/champagne-saturday-class-at-bried%c3%a9-family-vineyards-december/42094/"
         }
+      ],
+      "existing_external_event_ids": [
+        "47079256-8bf5-474e-b73b-8b9b7b1d387c",
+        "f06499fa-ec9e-4deb-9ee7-b9f838e2ee37"
       ]
     },
     {
@@ -910,6 +916,75 @@
           "distinct_share_pages": 51,
           "returned_http_200": 51,
           "json_ld_checks": "One Event node, expected title and local start, each known local end, and populated venue name and street address. Each session records its public URL."
+        }
+      },
+      "final_ordinary_snapshot": {
+        "requested_at": "2026-12-05T13:18:15.183588Z",
+        "snapshot_created_at": "2026-12-05T13:18:39.768247Z",
+        "publication_completed_at": "2026-12-05T13:56:26.708277Z",
+        "date_window_start_inclusive": "2026-12-05",
+        "date_window_end_inclusive": "2027-02-02",
+        "dated_records": 393,
+        "distinct_publisher_ids": 43,
+        "physically_public_records": 367,
+        "physically_public_publisher_ids": 38,
+        "linked_in_final_snapshot": 365,
+        "previously_public_already_in_progress": 2,
+        "already_in_progress_titles": [
+          "Fashions for Evergreens",
+          "Falls Church annual Holiday Gift and Craft Show"
+        ],
+        "not_public_records": 26,
+        "pending_records": 0,
+        "queue_empty": true,
+        "captured_baseline_retained": 342,
+        "public_baseline_identities_retained": 310,
+        "additional_public_reviewed_starts": 51,
+        "additional_public_henway_dates": 6,
+        "entire_source_public_including_other_window": 376,
+        "additional_early_february_from_other_window": 9,
+        "excluded_duplicate": {
+          "publisher_id": "42094",
+          "staged_id": 999494,
+          "hidden_for_review": true,
+          "removed_from_public_browse": true,
+          "retired_share_http": 404,
+          "retired_public_url": "https://eventquest.ai/e/956683f2-0b3e-425c-a3c8-67d7c7d4cc6d"
+        },
+        "champagne_checks": {
+          "checked_at": "2026-12-05T13:57:01.236392+00:00",
+          "results": [
+            {
+              "type": "december",
+              "id": "1831ce65-c6b8-4fe6-8371-630412d81b33",
+              "url": "https://eventquest.ai/e/1831ce65-c6b8-4fe6-8371-630412d81b33",
+              "http": 200,
+              "title": "Champagne Saturday · Dec 5, 2026 12:00 PM EST | EventQuest",
+              "times": [
+                "2026-12-05T17:00:00.000Z",
+                "2026-12-05T18:00:00.000Z"
+              ],
+              "display": "Dec 5, 2026 12:00 PM EST "
+            },
+            {
+              "type": "january",
+              "id": "09f85a8e-9eb5-41d7-8bbb-912aebafc69d",
+              "url": "https://eventquest.ai/e/09f85a8e-9eb5-41d7-8bbb-912aebafc69d",
+              "http": 200,
+              "title": "Champagne Saturday · Jan 2, 2027 12:00 PM EST | EventQuest",
+              "times": [
+                "2027-01-02T17:00:00.000Z",
+                "2027-01-02T18:00:00.000Z"
+              ],
+              "display": "Jan 2, 2027 12:00 PM EST "
+            },
+            {
+              "type": "duplicate",
+              "id": "956683f2-0b3e-425c-a3c8-67d7c7d4cc6d",
+              "url": "https://eventquest.ai/e/956683f2-0b3e-425c-a3c8-67d7c7d4cc6d",
+              "http": 404
+            }
+          ]
         }
       }
     },
