@@ -57,7 +57,7 @@ def test_pagination_round_identity_native_date_and_location(monkeypatch):
         assert row['lat'] is None and row['lng'] is None
         assert row['starts_at'] == '2026-12-20T00:00:00+00:00' and row['ends_at'] is None
         assert row['publisher_categories'] == ['Chess']
-        assert row['collector_event_content_v1']['facts']['publisher_details']['provider'] == 'PatternChess Events'
+        assert row['collector_event_content_v1']['facts']['publisher_details'] == {'organizer_name':'Statewide Chess Association'}
     assert 'from=' not in fetch.call_args_list[0].args[0]
     assert 'page=2' in fetch.call_args_list[1].args[0]
 
@@ -105,3 +105,21 @@ def test_event_city_prevails_over_club_address_and_coordinates():
     venue, address, city = provider._place(event, {'LOCATION':'Club, 12 Elm Street, Morristown, NJ'},
                                            event['description'])
     assert (venue, address, city) == ('', '', 'New York')
+
+
+def test_identical_club_location_and_publisher_price_survive_native_projection():
+    office = 'Boylston Chess Foundation, 35 Kingston St. Unit 1, Boston, MA'
+    event = item(club_name='Boylston Chess Foundation', club_city='Boston',
+                 club_address='35 Kingston St. Unit 1', club_state='MA',
+                 description='Free entry for GMs and IMs.',
+                 entry_fee='$20 for members, $35 for nonmembers.')
+    ics = calendar((88, CLOCK, None)).replace('Statewide Chess Association\\, CA', office.replace(',', '\\,'))
+    with collection_scope(SOURCE):
+        rows = provider.collect(SOURCE, Mock(side_effect=[page([event]), ics]))
+    row, = rows
+    assert row['venue_name'] == row['venue_address'] == office
+    assert row['id'] == '88@events.patternchess.com'
+    assert row['description'].startswith('Entry fee: $20 for members, $35 for nonmembers.')
+    assert 'Free entry for GMs and IMs.' in row['description']
+    assert row['collector_event_content_v1']['facts']['cost_text'] == event['entry_fee']
+    validate_record(row, SOURCE)
