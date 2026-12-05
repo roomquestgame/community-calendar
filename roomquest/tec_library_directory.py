@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
-from roomquest import tec_branch_directions as directions
+from roomquest import tec_branch_directions as directions, tec_single_library
 from roomquest.forward_geocoder import canonical
 from roomquest.venue_resolver import json_nodes, structured_address, words
 
@@ -143,12 +143,16 @@ def enrich(rows, source, fetch):
 
     homepage = page(site)
     places = directory(homepage, site)
+    single = None
+    if any(tec_single_library.hosts_here(row) for row in pending):
+        single = tec_single_library.single_library_place(homepage, site, source.get("publisher_name"), places)
     route_pages = {}
     route_url = None
     for row in pending:
         facts = row["collector_event_content_v1"]["facts"]
         matches = [place for place in places if same_occurrence_place(row, place)
-                   or directions.range_matches(facts, place, street_key)]
+                   or directions.range_matches(facts, place, street_key)
+                   or (place == single and tec_single_library.hosts_here(row))]
         if len(matches) != 1:
             continue
         name, street, city, state, postal = matches[0]
