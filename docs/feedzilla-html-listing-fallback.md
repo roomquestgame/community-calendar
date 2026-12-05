@@ -81,3 +81,8 @@ recalculates the schedules from the saved publisher evidence. For example,
 Reservoir Distillery's event page lists Tuesdays as closed and gives Sundays
 shorter hours, and the John F. Sauers exhibition lists weekday hours. Keep
 the publisher's explicit schedule when expanding a recurring event.
+
+The Fairfax Holiday Market's dated hours use a single trailing meridiem,
+including a Friday 5–8 p.m. and Sunday noon–5 p.m. The Campbell Archaeology
+Center's April ribbon cutting carries a daily CMS flag but no end date or
+published repeating schedule. It contributes no December occurrences.

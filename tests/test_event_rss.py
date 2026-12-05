@@ -132,6 +132,23 @@ class EventRssTests(TestCase):
             ('2026-12-11T22:00:00+00:00', '2026-12-12T01:00:00+00:00'),
             ('2026-12-13T17:00:00+00:00', '2026-12-13T22:00:00+00:00')])
 
+    def test_unbounded_hidden_recurrence_keeps_only_the_published_start(self):
+        # Virginia #39213 advertises an April 25 ribbon cutting, while a CMS
+        # flag says daily with no end date and no visible Dates field.
+        with collection_scope(SOURCE):
+            for start, expected in [('2026-04-25', []), ('2026-12-12', ['2026-12-12T14:00:00+00:00'])]:
+                page = detail(start=start, end=None, dates='', clock='9:00 AM to 10:00 AM',
+                              recurrence='Recurring daily')
+                rows = event_rss.parse_detail(SOURCE, event_rss.compact_detail(URL, page), URL)
+                self.assertEqual([r['starts_at'] for r in rows], expected)
+            for visible_dates, text in [('', 'Join us every Wednesday at 9 AM.'),
+                                        ('Recurring weekly on Wednesday', 'The market meets downtown.')]:
+                page = detail(start='2026-04-25', end=None, dates=visible_dates,
+                              clock='9:00 AM to 10:00 AM', recurrence='Recurring weekly on Wednesday')
+                rows = event_rss.parse_detail(SOURCE, page.replace(NARRATIVE, text), URL)
+                self.assertEqual(rows[0]['starts_at'], '2026-12-09T14:00:00+00:00')
+                self.assertEqual(len(rows), 8)
+
     def test_canonical_slug_alias_and_http_embedded_identity_retain_https_detail(self):
         alias = URL.replace('https:', 'http:').replace('winter-market', 'Winter%20Market')
         body = detail().replace(URL, alias)

@@ -303,6 +303,27 @@ def _weekday_overrides(narrative):
     return hours
 
 
+def _printed_recurrence(recurrence, narrative):
+    rule = plain(recurrence).casefold().removeprefix('recurring ')
+    labels = {rule}
+    if rule == 'daily':
+        labels.add('every day')
+    elif rule in ('every week day', 'every weekday'):
+        labels.update(('every week day', 'every weekday'))
+    elif rule.startswith('weekly on '):
+        labels.add('every ' + rule.removeprefix('weekly on '))
+    # A timetable line or a statement about the event can corroborate the
+    # repetition. Opening hours of a shop or venue are separate information.
+    for line in narrative.splitlines():
+        line = line.strip().casefold().strip('.')
+        for label in labels - {''}:
+            if line in (label, 'recurring ' + label) or re.search(
+                    r'\b(?:this event (?:takes place|is held)|this (?:series|event) (?:recurs|runs)|'
+                    r'join us)\s+' + re.escape(label) + r'\b', line):
+                return True
+    return False
+
+
 def parse_detail(source, payload, url, *, categories=()):
     facts = _detail_facts(url, payload)
     if facts is None:
@@ -331,15 +352,19 @@ def parse_detail(source, payload, url, *, categories=()):
     window = collection_window().start.astimezone(ZoneInfo(zone)).date()
     dates = labels['dates']
     recurrence = data.get('recurrence') or ''
+    narrative = data.get('description') or event.get('description') or ''
+    detail_text = description(narrative)
     if dates.casefold().startswith('recurring '):
         recurrence = dates
+    if recurrence and not end and not dates and not _printed_recurrence(recurrence, detail_text):
+        # Simpleview can leave "Recurring daily" in its CMS data for a
+        # one-time ceremony. Only the structured start is then corroborated.
+        recurrence = ''
     if plain(recurrence).casefold() in ('recurring every week day', 'recurring every weekday'):
         recurrence = 'Recurring weekly on Monday, Tuesday, Wednesday, Thursday, Friday'
     days = _days(start, end, recurrence, window, dates)
     if not days:
         return []
-    narrative = data.get('description') or event.get('description') or ''
-    detail_text = description(narrative)
     postal = location.get('address') or {}
     venue = plain(location.get('name') or data.get('location'))
     city = plain(postal.get('addressLocality')) if isinstance(postal, dict) else ''
