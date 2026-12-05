@@ -4,7 +4,7 @@ Legacy output fields and media stay intact to preserve venue-cache identity.
 Missing event links use a proven publisher identity, then the validated feed URL.
 Venue-address fallback stays on its existing normalization path.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from roomquest.event_description import MAX_EVENT_DESCRIPTION_CHARACTERS
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
@@ -129,6 +129,37 @@ def _mecklenburg_source(source):
 
 def _aware(value):
     return isinstance(value, datetime) and value.tzinfo is not None
+
+
+def _repair_archived_until(event, uid_counts, window_start):
+    """Supply a valid UTC cutoff only when every possible interpretation is past.
+
+    A naive UNTIL on a zoned DTSTART can be either a local time or missing Z.
+    Do not choose between them for a series that could enter the requested
+    window. Keep exceptions, competing masters and unknown durations strict.
+    """
+    rule = event['RRULE']
+    untils = rule.get('UNTIL', ())
+    if len(untils) != 1 or not isinstance(untils[0], datetime) or _aware(untils[0]):
+        return False
+    uid = str(event.get('UID', ''))
+    if (not uid or uid_counts[uid] != 1 or
+            any(key in event for key in ('RECURRENCE-ID', 'RDATE', 'EXRULE', 'DURATION'))):
+        return False
+    start, end = event.decoded('DTSTART'), event.decoded('DTEND', None)
+    if not _aware(start) or not _aware(end):
+        return False
+    start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+    if end < start or end >= window_start:
+        return False
+    # UTC offsets are less than a day. Reserve a second day for the expander's
+    # local midnight boundary before the requested instant. With DTEND, RFC
+    # 5545 uses the master event's exact duration on each occurrence.
+    utc_candidate = untils[0].replace(tzinfo=timezone.utc)
+    if window_start - utc_candidate <= (end - start) + timedelta(days=2):
+        return False
+    rule['UNTIL'] = [utc_candidate]
+    return True
 
 
 def _short_series_end(event):
@@ -704,6 +735,10 @@ def parse(payload, source, *, legacy=False, include_description=False):
             cal = trimmed
             payload = cal.to_ical().decode()
             events = cal.walk('VEVENT')
+    from roomquest.collection_window import collection_window
+    window_start = collection_window().start
+    uid_counts = Counter(str(event.get('UID', '')) for event in events)
+    repaired_archive = False
     unsupported=[]
     for e in events:
         if str(e.get("STATUS","")).upper() in {"CANCELLED","CANCELED"}:continue
@@ -750,10 +785,14 @@ def parse(payload, source, *, legacy=False, include_description=False):
                 density*=max(1,len(rule.get(field) or []))
             if frequency not in {"DAILY","WEEKLY","MONTHLY","YEARLY"} or density>24:
                 raise ValueError("unsupported_dense_recurrence")
+            if _repair_archived_until(e, uid_counts, window_start):
+                repaired_archive = True
             try:
                 from dateutil.rrule import rrulestr
                 rrulestr(e["RRULE"].to_ical().decode(),dtstart=start)
             except (ValueError,TypeError,OverflowError) as exc:raise ValueError("recurrence_invalid") from exc
+    if repaired_archive:
+        payload = cal.to_ical().decode()
     finite_subscription = _finite_calendar_subscription(source, cal, events)
     if mecklenburg:
         # Do not let pruning evade the original raw-component ceiling. All
