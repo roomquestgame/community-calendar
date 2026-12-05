@@ -199,11 +199,17 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(out['checkpoint'],first['checkpoint'])
 
     def test_robots_denial_not_checkpoint_success(self):
-        pages,order=fixture(2,2)
-        first=capture.collect_chunk(admitted(),lambda u,a:pages[u],max_requests=1)
-        def denied(url,accept):raise ValueError('robots_denied')
-        with self.assertRaisesRegex(ValueError,'robots_denied'):
-            capture.collect_chunk(admitted(),denied,checkpoint=first['checkpoint'])
+        pages, order = fixture(2, 2)
+        first = capture.collect_chunk(admitted(), lambda url, accept: pages[url], max_requests=1)
+        for blocked_url in order[1:3]:
+            with self.subTest(blocked_url=blocked_url):
+                def fetch(url, accept):
+                    if url == blocked_url:
+                        raise ValueError('robots_denied')
+                    return pages[url]
+
+                with self.assertRaisesRegex(ValueError, 'robots_denied'):
+                    capture.collect_chunk(admitted(), fetch, checkpoint=first['checkpoint'])
 
     def test_network_error_preserves_new_pages_and_retries_the_failed_url(self):
         pages, order = fixture(2, 2)
