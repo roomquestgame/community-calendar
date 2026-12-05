@@ -50,6 +50,7 @@ def test_same_occurrence_category_program_and_poster_match_directory():
     assert row["venue_name"] == "Riverside Branch Library"
     assert row["venue_address"].startswith("120 Main Street")
     assert row["occurrence_venue_evidence"]["method"] == "publisher_library_event_poster"
+    assert row["occurrence_venue_evidence"]["url"] == row["event_url"]
     assert row["collector_event_content_v1"]["facts"]["venue_name"] is None
     assert row["description"] == "A program aimed at beginners."
     assert "poster_evidence" not in row and row["lat"] is None and row["lng"] is None
