@@ -141,13 +141,36 @@ class EventRssTests(TestCase):
                               recurrence='Recurring daily')
                 rows = event_rss.parse_detail(SOURCE, event_rss.compact_detail(URL, page), URL)
                 self.assertEqual([r['starts_at'] for r in rows], expected)
-            for visible_dates, text in [('', 'Join us every Wednesday at 9 AM.'),
+            for visible_dates, text in [('', 'A weekly market.'), ('', 'Join us every Wednesday at 9 AM.'),
                                         ('Recurring weekly on Wednesday', 'The market meets downtown.')]:
                 page = detail(start='2026-04-25', end=None, dates=visible_dates,
                               clock='9:00 AM to 10:00 AM', recurrence='Recurring weekly on Wednesday')
                 rows = event_rss.parse_detail(SOURCE, page.replace(NARRATIVE, text), URL)
                 self.assertEqual(rows[0]['starts_at'], '2026-12-09T14:00:00+00:00')
                 self.assertEqual(len(rows), 8)
+            page = detail(start='2026-12-05', end=None, dates='', clock='9:00 AM', recurrence='Recurring daily')
+            rows = event_rss.parse_detail(SOURCE, page.replace(NARRATIVE, 'This event runs every day.'), URL)
+            self.assertGreater(len(rows), 1)
+
+    def test_dated_times_after_inline_html_emphasis(self):
+        # Virginia #35897 bolds the date, with the colon and range after the bold tag.
+        page = detail(dates='12/05/2026, 12/10/2026', clock='3:00 PM to 9:00 PM')
+        page = page.replace(NARRATIVE, '<p><strong>Saturday, Dec. 5</strong>: 2-9 PM</p>'
+                            '<p><strong>Thursday, Dec. 10</strong>: 5-9 PM</p>')
+        with collection_scope(SOURCE):
+            rows = event_rss.parse_detail(SOURCE, page, URL)
+        self.assertEqual([r['starts_at'] for r in rows],
+                         ['2026-12-05T19:00:00+00:00', '2026-12-10T22:00:00+00:00'])
+
+    def test_overnight_clock_requires_compatible_end_date(self):
+        # #43223 says 8 p.m.–9:15 a.m. on a single explicit calendar day.
+        with collection_scope(SOURCE):
+            for last_day, expected_end in [('2026-12-12', None), ('2026-12-13', '2026-12-13T14:15:00+00:00')]:
+                page = detail(start='2026-12-12', end=last_day, dates='12/12/2026',
+                              clock='8:00 PM to 9:15 AM')
+                rows = event_rss.parse_detail(SOURCE, page, URL)
+                self.assertEqual([r['starts_at'] for r in rows], ['2026-12-13T01:00:00+00:00'])
+                self.assertEqual(rows[0].get('ends_at'), expected_end)
 
     def test_canonical_slug_alias_and_http_embedded_identity_retain_https_detail(self):
         alias = URL.replace('https:', 'http:').replace('winter-market', 'Winter%20Market')

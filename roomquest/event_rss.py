@@ -241,7 +241,7 @@ def _date_overrides(narrative, days):
         day = by_day.get((month, int(match[2])))
         if not day or (match[3] and day.year != int(match[3])):
             continue
-        value = match[4].strip() or (lines[i + 1].strip() if i + 1 < len(lines) else '')
+        value = match[4].strip() or (lines[i + 1].strip().lstrip(':').strip() if i + 1 < len(lines) else '')
         if re.match(r'^(?:closed|cancel(?:l)?ed|postponed)\b', value, re.I):
             overrides[day] = []
             continue
@@ -303,24 +303,15 @@ def _weekday_overrides(narrative):
     return hours
 
 
-def _printed_recurrence(recurrence, narrative):
-    rule = plain(recurrence).casefold().removeprefix('recurring ')
-    labels = {rule}
-    if rule == 'daily':
-        labels.add('every day')
-    elif rule in ('every week day', 'every weekday'):
-        labels.update(('every week day', 'every weekday'))
-    elif rule.startswith('weekly on '):
-        labels.add('every ' + rule.removeprefix('weekly on '))
+def _printed_daily_recurrence(narrative):
     # A timetable line or a statement about the event can corroborate the
     # repetition. Opening hours of a shop or venue are separate information.
     for line in narrative.splitlines():
         line = line.strip().casefold().strip('.')
-        for label in labels - {''}:
-            if line in (label, 'recurring ' + label) or re.search(
-                    r'\b(?:this event (?:takes place|is held)|this (?:series|event) (?:recurs|runs)|'
-                    r'join us)\s+' + re.escape(label) + r'\b', line):
-                return True
+        if line in ('daily', 'recurring daily', 'every day') or re.search(
+                r'\b(?:this event (?:takes place|is held)|this (?:series|event) (?:recurs|runs)|'
+                r'join us)\s+(?:daily|every day)\b', line):
+            return True
     return False
 
 
@@ -356,7 +347,8 @@ def parse_detail(source, payload, url, *, categories=()):
     detail_text = description(narrative)
     if dates.casefold().startswith('recurring '):
         recurrence = dates
-    if recurrence and not end and not dates and not _printed_recurrence(recurrence, detail_text):
+    if (plain(recurrence).casefold() == 'recurring daily' and not end and not dates
+            and not _printed_daily_recurrence(detail_text)):
         # Simpleview can leave "Recurring daily" in its CMS data for a
         # one-time ceremony. Only the structured start is then corroborated.
         recurrence = ''
@@ -387,7 +379,9 @@ def parse_detail(source, payload, url, *, categories=()):
             starts = datetime.combine(day, opens)
             ends = datetime.combine(day, closes) if closes else None
             if ends and ends < starts:
-                ends += timedelta(days=1)
+                # A single explicitly bounded date cannot also certify a
+                # next-day closing time. Keep the verified opening alone.
+                ends = None if end == start else ends + timedelta(days=1)
             row = record(event['name'], starts.isoformat(), ends.isoformat() if ends else None,
                          venue, street, city, url, item_id, ', '.join(cats),
                          geo.get('latitude'), geo.get('longitude'), zone, retain_until_end=True)

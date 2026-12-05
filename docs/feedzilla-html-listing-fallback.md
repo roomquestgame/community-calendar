@@ -86,3 +86,11 @@ The Fairfax Holiday Market's dated hours use a single trailing meridiem,
 including a Friday 5–8 p.m. and Sunday noon–5 p.m. The Campbell Archaeology
 Center's April ribbon cutting carries a daily CMS flag but no end date or
 published repeating schedule. It contributes no December occurrences.
+
+Receipt 4925 registered the original RSS URL as approved source 8672 after
+31 responses (the index and all 30 linked event pages). Replaying those
+publisher responses yielded 308 dated occurrences across 16 listings in
+the registration window. Explicit weekday series remain eligible. One
+single-date concert supplied contradictory ending information, so only its
+published start was retained. Staging and publication counts come from the
+current source snapshot and its verified venue decisions.
