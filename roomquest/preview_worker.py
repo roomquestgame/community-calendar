@@ -4202,6 +4202,7 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 def fetch_wordpress(url, accept):
                     options = {}
                     if accept == 'text/html' and (source['feed_url'] in AUDITED_FEEDS
+                                                  or direct_calendar
                                                   or url == site_url(source['feed_url'])):
                         options['allowed_hosts'] = (urlparse(source['feed_url']).hostname,)
                     return fetch_publisher(url, accept, respect_robots=True, deadline_at=deadline, **options)

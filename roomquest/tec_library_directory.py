@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
+from roomquest import tec_branch_directions as directions
 from roomquest.forward_geocoder import canonical
 from roomquest.venue_resolver import json_nodes, structured_address, words
 
@@ -48,7 +49,13 @@ def directory(html, site):
                         continue
                     address = branch.get("address")
                     name = branch.get("name")
-                    if not isinstance(name, str) or not 3 <= len(name) <= 150 or not structured_address(address):
+                    if not isinstance(name, str) or not 3 <= len(name) <= 150 or not isinstance(address, dict):
+                        continue
+                    checked_address = address
+                    span = directions.street_range(address.get("streetAddress"))
+                    if span:
+                        checked_address = {**address, "streetAddress": f"{span[0]} {span[2]}"}
+                    if not structured_address(checked_address):
                         continue
                     street, city, state, postal = (address.get(key) for key in
                         ("streetAddress", "addressLocality", "addressRegion", "postalCode"))
@@ -73,7 +80,7 @@ def candidate(row):
     if not facts or row.get("lat") is not None or row.get("lng") is not None:
         return False
     if facts.get("venue_name"):
-        return not (facts.get("venue_address") and facts.get("venue_city") and facts.get("venue_region"))
+        return bool(directions.named_range(facts) or not (facts.get("venue_address") and facts.get("venue_city") and facts.get("venue_region")))
     # A nonempty but unnamed original place cannot be replaced by a branch.
     venue_fields = ("provider_venue_id", "venue_address", "venue_city", "venue_region",
                     "venue_postal_code", "venue_country")
@@ -126,18 +133,40 @@ def enrich(rows, source, fetch):
             for field in ("venue_name", "title", "description")):
         return
     from roomquest.preview_worker import PreviewError
-    try:
-        places = directory(fetch(site, "text/html"), site)
-    except PreviewError as exc:
-        if str(exc) in {"robots_denied", "publisher_http_404", "publisher_http_403", "redirect_host_not_approved"}:
-            return
-        raise  # A temporary network failure cannot replace a previous complete snapshot.
+    def page(url):
+        try:
+            return fetch(url, "text/html")
+        except PreviewError as exc:
+            if str(exc) in {"robots_denied", "publisher_http_404", "publisher_http_403", "redirect_host_not_approved"}:
+                return ""
+            raise
+
+    homepage = page(site)
+    places = directory(homepage, site)
+    route_pages = {}
+    route_url = None
     for row in pending:
-        matches = [place for place in places if same_occurrence_place(row, place)]
+        facts = row["collector_event_content_v1"]["facts"]
+        matches = [place for place in places if same_occurrence_place(row, place)
+                   or directions.range_matches(facts, place, street_key)]
         if len(matches) != 1:
             continue
         name, street, city, state, postal = matches[0]
+        evidence_url = site
+        if directions.street_range(street):
+            if facts.get("venue_name") and not directions.range_matches(facts, matches[0], street_key):
+                continue
+            if route_url is None:
+                route_url = directions.directory_url(homepage, site) or ""
+                if route_url:
+                    route_page = BeautifulSoup(page(route_url)[:750_000], "html.parser")
+                    route_pages = {place: directions.entrance(route_page, place)
+                                   for place in places if directions.street_range(place[1])}
+            street = route_pages.get(matches[0])
+            if not street:
+                continue
+            evidence_url = route_url
         row["venue_name"] = row.get("venue_name") or name
         row["venue_city"] = city
         row["venue_address"] = f"{street}, {city}, {state} {postal}"
-        row["occurrence_venue_evidence"] = {"url": site, "method": "publisher_library_directory"}
+        row["occurrence_venue_evidence"] = {"url": evidence_url, "method": "publisher_library_directory"}
