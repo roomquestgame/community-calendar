@@ -30,7 +30,8 @@ def test_classification_requires_independent_collection_evidence(hint):
     assert feed_registration.classify(FEED, detail(URLS[0]), hint)['p_reason'] == 'single_event_page'
 
 
-def test_registration_resumes_then_refreshes_using_same_rows(monkeypatch):
+@pytest.mark.parametrize('network_failure', [False, True])
+def test_registration_resumes_then_refreshes_using_same_rows(monkeypatch, network_failure):
     pages = {FEED: rss(URLS), **{url: detail(url) for url in URLS}}
     claims = {'url': FEED, 'type_hint': 'simpleview', calendar.CAPABILITY: 1, capture.CAPABILITY: 1}
     saved = {'checkpoint': None, 'revision': 0}
@@ -52,6 +53,8 @@ def test_registration_resumes_then_refreshes_using_same_rows(monkeypatch):
 
     def fetch(url, accept, **options):
         requested.append(url)
+        if network_failure and url == URLS[6] and requested.count(url) <= 2:
+            raise feed_registration.PreviewError('source_network_error')
         assert options['respect_robots']
         if url == FEED:
             assert 'rss+xml' in accept
@@ -62,9 +65,16 @@ def test_registration_resumes_then_refreshes_using_same_rows(monkeypatch):
     assert feed_registration.register('first-ticket') == {'outcome': 'retry'}
     assert results[0]['p_reason'] == capture.PENDING
     claims['html_capture_pending'] = True
+    if network_failure:
+        assert feed_registration.register('blocked-ticket') == {'outcome': 'retry'}
+        assert results[-1]['p_reason'] == 'source_network_error'
+        assert saved['revision'] == 1  # No new verified response to commit.
     assert feed_registration.register('resumed-ticket') == {'outcome': 'verified'}
-    assert results[1]['p_endpoint'] == FEED and results[1]['p_reason'] == calendar.VERSION
-    assert requested == [FEED, *URLS]
+    assert results[-1]['p_endpoint'] == FEED and results[-1]['p_reason'] == calendar.VERSION
+    expected = [FEED, *URLS]
+    if network_failure:
+        expected[7:7] = [URLS[6], URLS[6]]
+    assert requested == expected
     src = dict(source(FEED), registered_html_checkpoint_version=1)
     replay = capture.collect_chunk(src, lambda *_: pytest.fail('replay requested publisher again'),
                                    checkpoint=saved['checkpoint'])
@@ -78,3 +88,77 @@ def test_registration_resumes_then_refreshes_using_same_rows(monkeypatch):
         pages[FEED] = rss(remaining)
         got = calendar.collect(src, lambda url, accept: pages[url])
         assert [r['event_url'] for r in got] == remaining
+
+
+@pytest.mark.parametrize('reason', [
+    'source_network_error', 'source_fetch_deadline', 'publisher_rate_limited', 'publisher_pacing_deferred',
+])
+def test_transport_error_saves_new_rss_progress_then_retries_exact_detail(reason, capsys):
+    from roomquest.national_feed_checkpoint import decode
+    from roomquest.preview_worker import PreviewError
+
+    urls = URLS[:3]
+    pages = {FEED: rss(urls), **{url: detail(url) for url in urls}}
+    src = dict(source(FEED), registered_html_checkpoint_version=1)
+    attempted = []
+
+    def fail_second(url, accept):
+        attempted.append(url)
+        if url == urls[1]:
+            raise PreviewError(reason)
+        return pages[url]
+
+    prefix = capture.collect_chunk(src, fail_second)
+    assert not prefix['complete'] and prefix['events'] is None and prefix['requests'] == 2
+    checked = decode(src, prefix['checkpoint'])
+    assert [page['url'] for page in checked['pages']] == [FEED, urls[0]]
+    assert checked['progress']['tasks'][-1] == urls[1]
+    with pytest.raises(PreviewError, match=f'^{reason}$'):
+        capture.collect_chunk(src, fail_second, checkpoint=prefix['checkpoint'])
+    assert attempted == [FEED, urls[0], urls[1], urls[1]]
+    assert capsys.readouterr().out.count('"phase": "detail"') == 2
+
+    requested = []
+    def recovered(url, accept):
+        requested.append(url)
+        return pages[url]
+
+    final = capture.collect_chunk(src, recovered, checkpoint=prefix['checkpoint'])
+    assert final['complete'] and requested == urls[1:]
+    assert {row['event_url'] for row in final['events']} == set(urls)
+
+
+@pytest.mark.parametrize('reason', ['publisher_http_403', 'robots_denied', 'invalid_source_encoding'])
+def test_rss_denial_or_unreadable_body_never_commits_a_partial_capture(reason):
+    from roomquest.preview_worker import PreviewError
+
+    def denied(url, accept):
+        if url == FEED:
+            return rss(URLS)
+        raise PreviewError(reason)
+
+    with pytest.raises(PreviewError, match=f'^{reason}$'):
+        capture.collect_chunk(dict(source(FEED), registered_html_checkpoint_version=1), denied)
+
+
+def test_rss_index_network_error_stays_retry_and_logs_only_public_path(monkeypatch, capsys):
+    from roomquest.preview_worker import PreviewError
+
+    feed = FEED + '?filter=private-value'
+    results = []
+    def rpc(method, args, **kwargs):
+        if method == 'community_collector_claim_registration':
+            return {'url': feed, calendar.CAPABILITY: 1, capture.CAPABILITY: 1}
+        assert method == 'community_collector_finish_registration'
+        results.append(args)
+        return True
+
+    def offline(*args, **kwargs):
+        raise PreviewError('source_network_error')
+
+    monkeypatch.setattr(feed_registration, 'supabase_rpc', rpc)
+    monkeypatch.setattr(feed_registration, 'fetch_publisher', offline)
+    assert feed_registration.register('index-ticket') == {'outcome': 'retry'}
+    assert results[0]['p_reason'] == 'source_network_error'
+    log = capsys.readouterr().out
+    assert '"phase": "index"' in log and '"path": "/event/rss/"' in log and 'private-value' not in log

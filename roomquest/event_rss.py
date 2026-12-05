@@ -27,6 +27,18 @@ def accept(url, fallback):
     return fallback
 
 
+def log_transport_error(url, phase, error):
+    parts = urlsplit(url)
+    code = str(error)
+    print(json.dumps({
+        'event': 'event_rss_transport_error',
+        'phase': phase,
+        'host': (parts.hostname or '')[:253],
+        'path': parts.path[:300],
+        'reason': code if re.fullmatch(r'[a-z][a-z0-9_]{1,70}', code) else 'source_fetch_failed',
+    }, sort_keys=True), flush=True)
+
+
 def listings(url, body):
     """Return the whole verified feed's links; None leaves other formats to intake."""
     parts = urlsplit(url)

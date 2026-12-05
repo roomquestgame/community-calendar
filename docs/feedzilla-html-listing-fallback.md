@@ -64,3 +64,11 @@ Recheck the original receipt after deployment. Compare source preview,
 staging and publication counts separately. The publisher sitemap listed 924
 event IDs when the RSS sample was taken, so a complete RSS pull establishes
 coverage of that feed's own items.
+
+The original Virginia receipt carried a Simpleview hint. It needs the same
+checkpoint capability as an automatically detected RSS calendar so the worker
+can resume across claims. After a transient detail fetch error the worker saves
+newly verified pages and resumes at the failed link. If that link fails again
+before another page is verified, the registration records the transport error
+and follows its normal backoff. The runtime log identifies the feed or event
+path that failed.
