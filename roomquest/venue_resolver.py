@@ -313,7 +313,19 @@ def resolve(claim: dict, *, fetcher=None, clock=None, deadline=None) -> dict | N
         page = fetcher(target) if fetcher is not None else fetch_page(target, deadline_at=deadline)
         candidates = extract_candidates(page, target, claim)
         return candidates[0] if len(candidates) == 1 else None
-    fetcher = fetcher or fetch_page
+    # Room evidence shares the claim's total deadline, including all linked pages.
+    from roomquest.libcal_room_evidence import eligible, resolve_step
+    from roomquest.publisher_pacing import capture_publisher_pacing
+    room_claim = eligible(claim)
+    fetcher = fetcher or ((lambda url: fetch_page(url, deadline_at=deadline)) if room_claim else fetch_page)
+    checkpoint = claim.get("room_checkpoint") or {}
+    if room_claim and checkpoint:
+        url = checkpoint[{1:"publisher_site", 2:"room_url", 3:"address_url"}[checkpoint["step"]]]
+        with capture_publisher_pacing() as pacing:
+            answer = resolve_step(claim, fetcher(url))
+        if answer and answer.get("method") == "room_building_continue":
+            answer["wait_seconds"] = max(1, pacing["crawl_delay_seconds"], pacing["retry_after_seconds"])
+        return answer
     urls = [u for u in (claim.get("evidence_hint"), claim.get("event_url"),
                         claim.get("publisher_url")) if u and public_source_url(u)]
     visited, candidates = set(), []
@@ -322,17 +334,37 @@ def resolve(claim: dict, *, fetcher=None, clock=None, deadline=None) -> dict | N
         if url in visited:
             continue
         visited.add(url)
-        html = fetcher(url)
+        with capture_publisher_pacing() as pacing:
+            html = fetcher(url)
         candidates.extend(extract_candidates(html, url, claim))
         if candidates:
             break
+        if room_claim and url == claim.get("event_url"):
+            room = resolve_step(claim, html)
+            if room:
+                room["wait_seconds"] = max(1, pacing["crawl_delay_seconds"], pacing["retry_after_seconds"])
+                return room
         urls[0:0] = next_links(html, url, claim)
     unique = {words(c["address"]): c for c in candidates}
     return next(iter(unique.values())) if len(unique) == 1 else None
 
 
 def rpc(action: str, payload=None):
-    return supabase_rpc(RPC, {"p_action": action, "p_payload": payload or {}})
+    if action == "room_continue" or (action == "submit" and (payload or {}).get("method") == "room_building_v1"):
+        return supabase_rpc("community_collector_room_proof", {"p_action":action,"p_payload":payload})
+    if action == "claim":
+        continued = supabase_rpc("community_collector_room_proof", {"p_action":"continue_claim","p_payload":{}})
+        if continued:
+            return continued
+    result = supabase_rpc(RPC, {"p_action": action, "p_payload": payload or {}})
+    if action in ("claim","trigger_claim"):
+        from roomquest.libcal_room_evidence import eligible
+        claims = result if isinstance(result,list) else (result or {}).get("claims", [])
+        for claim in claims or []:
+            if eligible(claim):
+                key = {k:claim[k] for k in ("venue_key","lease_id")}
+                claim["room_checkpoint"] = supabase_rpc("community_collector_room_proof", {"p_action":"state","p_payload":key})
+    return result
 
 
 VENUE_FETCH_FAILURES = frozenset({
@@ -431,6 +463,12 @@ def run_batch(*, database=None, resolver=None, clock=None, deadline_seconds=15,
                     continue
             else:
                 answer = resolver(claim, deadline=ordinary_deadline)
+            if answer and answer.get("method") == "room_building_continue":
+                receipt = database("room_continue", {**identity, **answer})
+                if not isinstance(receipt, dict) or receipt.get("recorded") is not True:
+                    raise ValueError("room_checkpoint_not_recorded")
+                stats["continued"] = stats.get("continued", 0) + 1
+                continue
             if answer:
                 step = "submit"
                 receipt = database("submit", {**identity, **answer})
