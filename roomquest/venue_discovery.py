@@ -11,7 +11,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
 import re
 
 from roomquest.feed_registration import classify
-from roomquest.venue_calendar_locator import find_calendar
+from roomquest.venue_calendar_locator import CalendarSignals, find_calendar
 from roomquest.preview_worker import (
     PreviewError, fetch_publisher, public_source_url, supabase_rpc,
 )
@@ -148,8 +148,10 @@ def venue_proof(page, url, lead):
 
 
 class FacilityLinks(HTMLParser):
-    def __init__(self, website, names):
+    def __init__(self, website, names, city=""):
         super().__init__()
+        self.city = city
+        self.branch_calendars = set()
         self.website = website
         self.names = names
         self.matches = {}
@@ -178,11 +180,60 @@ class FacilityLinks(HTMLParser):
         if tag == "a" and self.target:
             name = normalize(" ".join(self.label))
             path = normalize(urlsplit(self.target).path)
+            if (self.city and f" {self.city} " in f" {name} "
+                    and name.endswith((" events", " calendar", " schedule"))):
+                self.branch_calendars.add(self.target)
             if name in self.names or any(path.endswith(form) for form in self.names):
                 self.matches[self.target] = None
             if name in ("facilities", "recreation facilities", "our facilities", "explore facilities"):
                 self.directories[self.target] = None
             self.target = None
+
+
+def branch_google_calendars(website, html, lead, fetch, deadline):
+    """Read embedded subscriptions only from the publisher's matching branch page."""
+    from bs4 import BeautifulSoup
+
+    parts = [normalize(part) for part in (lead.get("address") or "").split(",")]
+    if len(parts) < 3 or not parts[1] or not re.match(r"^\d+\w* ", parts[0]):
+        return None
+    street, city = parts[:2]
+    links = FacilityLinks(website, name_forms(lead["name"]), city)
+    links.feed(html[:MAX_HTML])
+    if len(links.branch_calendars) != 1:
+        return None
+    branch = next(iter(links.branch_calendars))
+    try:
+        page = fetch(branch, "text/html,application/xhtml+xml", respect_robots=True,
+                     allowed_hosts=(host(website),), deadline_at=deadline)
+    except PreviewError as exc:
+        if str(exc) in DENIALS | {"publisher_http_404", "publisher_http_410"}:
+            return None
+        raise
+
+    soup = BeautifulSoup(page[:MAX_HTML], "html.parser")
+    for node in soup.select("nav, footer, aside, script, style, noscript, template"):
+        node.decompose()
+    # A common footer or navigation menu can list every branch. The location
+    # in the page title and the address by the calendar must identify this one.
+    if not any(f" {city} " in f" {normalize(h.get_text(' ', strip=True))} "
+               for h in soup.select("h1")):
+        return None
+    content = (soup.select_one("main article, [role=main] article")
+               or soup.select_one("main, article, [role=main]") or soup)
+    text = " " + normalize(content.get_text(" ", strip=True)) + " "
+    if f" {street} {city} " not in text:
+        return None
+    page_text = " " + normalize(soup.get_text(" ", strip=True)) + " "
+    if not any(f" {name} " in page_text for name in links.names):
+        return None
+    signals = CalendarSignals(branch)
+    signals.feed(str(content))
+    calendars = google_calendar_feeds(signals.google_calendars, fetch, deadline)
+    if calendars:
+        return {"p_outcome": "verified", "p_website_url": branch, "p_proof": "name_and_street",
+                "p_reason": "publisher_linked_google_ical", "p_feed_urls": calendars}
+    return None
 
 
 def google_calendar_feeds(candidates, fetch, deadline):
@@ -303,6 +354,10 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
         finding = "activenet_collection_unsupported"
     # Rover is deliberately dependency-injected. Ordinary production calls
     # remain unchanged until a dedicated durable admission/model adapter exists.
+    if discovery and finding == "none" and urlsplit(official).path in ("", "/"):
+        branch = branch_google_calendars(official, html, lead, fetch, deadline)
+        if branch:
+            return branch
     if finding == "none" and research is not None:
         researched = research(lead, official, html, fetch=fetch, deadline=deadline)
         status = researched.get("status") if isinstance(researched, dict) else None
