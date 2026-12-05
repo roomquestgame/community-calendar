@@ -114,3 +114,15 @@ def test_registered_collection_preserves_original_facts_and_explicit_multi_venue
     first, second = sorted(collect(source, fetch), key=lambda r: r['id'])
     assert first['venue_name'] == 'Riverside Library' and not second['venue_name']
     assert first['collector_event_content_v1']['facts']['venue_name'] is None
+
+
+@pytest.mark.parametrize('title,text', [
+    ('Riverside Library Book Club', 'We will meet at the City Museum.'),
+    ('Riverside Library Book Club at City Museum', ''),
+    ('Book Club', 'The gathering will not be held at the Riverside Library.'),
+    ('Art at the Riverside Library', 'We have moved to an outdoor venue.'),
+])
+def test_current_location_or_relocation_overrides_host_branch(title, text):
+    row = occurrence(title=title, text=text)
+    run([row], homepage(place()))
+    assert not row['venue_address']

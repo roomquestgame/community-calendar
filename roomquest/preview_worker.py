@@ -1296,6 +1296,7 @@ def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True,
     from icalendar import Calendar
     from scripts.combine_ics import expand_rrules
     from roomquest.ical_source_semantics import capture, staging_enabled
+    from roomquest.ical_venue_address import meeting_location_block
 
     collect_facts = include_source_semantics or staging_enabled()
     original = Calendar.from_ical(payload)
@@ -1324,13 +1325,17 @@ def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True,
             lng = getattr(geo, "longitude", None) if geo is not None else None
             if geo is not None and isinstance(geo, (tuple, list)) and len(geo) == 2:
                 lat, lng = geo
+            location = str(item.get("LOCATION", ""))
+            physical = meeting_location_block(location)
             record = _preview(str(item.get("SUMMARY", "")), started, ended,
-                              str(item.get("LOCATION", "")), lat, lng,
+                              physical[0] if physical else location, lat, lng,
                               str(item.get("URL", "")),
                               str(item.get("UID", "")),
                               calendar_categories(item), image=calendar_image(item) if include_images else None,
                               allow_ongoing=allow_ongoing)
             if record:
+                if physical:
+                    record["venue_address"], record["venue_city"] = physical[1:]
                 if collect_facts:
                     facts = capture(item)
                     if 0 < len(facts["original_uid"]) <= 180:
