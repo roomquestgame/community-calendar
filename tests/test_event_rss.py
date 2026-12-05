@@ -230,3 +230,77 @@ class EventRssTests(TestCase):
             rows = event_rss.parse_detail(SOURCE, body, URL, categories=['Markets'])
         self.assertEqual(rows[0]['event_url'], URL)
         self.assertIn('Markets', rows[0]['publisher_categories'])
+
+
+class ReviewedSeriesTests(TestCase):
+    feed = 'https://www.virginia.org/event/rss/'
+    source = {**SOURCE, 'feed_url': feed, 'source_key': source_key(feed)}
+    exhibition = {
+        'id': 37680, 'name': '"Give Me Liberty: Virginia & the Forging of a Nation" Special Exhibition',
+        'venue': 'American Revolution Museum at Yorktown', 'start': '2026-07-01', 'end': '2027-01-27',
+        'dates': 'July 1, 2026 - January 27, 2027', 'clock': '9:00 AM to 5:00 PM',
+    }
+    garden = {
+        'id': 42494, 'name': 'Dominion Energy GardenFest of Lights', 'venue': 'Lewis Ginter Botanical Garden',
+        'start': '2026-11-23', 'end': '2027-01-03', 'dates': 'November 23, 2026 - January 3, 2027',
+        'clock': '4:00 PM to 10:00 PM',
+    }
+
+    def parse(self, edition, *, site='www.virginia.org', **changes):
+        fields = {**edition, **changes}
+        url = f'https://{site}/event/exhibit/{fields["id"]}/'
+        source = {**self.source, 'feed_url': f'https://{site}/event/rss/',
+                  'source_key': source_key(f'https://{site}/event/rss/')}
+        event = {'@type': 'Event', 'url': url, 'name': fields['name'], 'startDate': fields['start'],
+                 'endDate': fields['end'], 'location': {'name': fields['venue'],
+                                                         'address': {'addressRegion': 'VA'}}}
+        data = {'title': fields['name'], 'recid': fields['id'], 'recurrence': 'Recurring daily'}
+        body = (f'<script type="application/ld+json">{json.dumps(event)}</script>'
+                f'<script>var data = {json.dumps(data)}; var dates = {json.dumps(fields["dates"])};'
+                f' var time = {json.dumps(fields["clock"])};</script>')
+        with collection_scope(source):
+            rows = event_rss.parse_detail(source, event_rss.compact_detail(url, body), url)
+        for row in rows:
+            validate_record(row, source)
+        return {row['starts_at'][:10]: row for row in rows}
+
+    def test_museum_bound_and_open_dates_preserve_occurrence_identity_and_evidence(self):
+        rows = self.parse(self.exhibition)
+        for holiday in ('2026-12-25', '2027-01-01'):
+            self.assertNotIn(holiday, rows)
+        for day in (24, 26):
+            self.assertIn(f'2026-12-{day}', rows)
+        self.assertEqual(max(rows), '2027-01-31')
+        for day in range(28, 32):
+            row = rows[f'2027-01-{day}']
+            self.assertEqual(row['id'], '37680')
+            self.assertEqual(row['starts_at'], f'2027-01-{day}T14:00:00+00:00')
+            self.assertEqual(row['ends_at'], f'2027-01-{day}T22:00:00+00:00')
+            self.assertIn('jyfmuseums.org', row['publisher_details']['schedule_evidence_url'])
+        self.assertNotIn('publisher_details', rows['2027-01-27'])
+
+    def test_changed_bounds_clocks_explicit_dates_and_other_identities_do_not_extend(self):
+        for changed in ({'end': '2027-01-26'}, {'clock': '10:00 AM to 5:00 PM'},
+                        {'dates': '01/26/2027, 01/27/2027'}, {'start': '2026-07-02'},
+                        {'id': 37681}, {'name': 'Other exhibition'}, {'venue': 'Other museum'},
+                        {'site': 'elsewhere.example'}):
+            with self.subTest(changed=changed):
+                rows = self.parse(self.exhibition, **changed)
+                self.assertLessEqual(max(rows), '2027-01-27')
+                if set(changed) & {'site', 'id', 'start', 'name', 'venue'}:
+                    self.assertIn('2026-12-25', rows)
+
+    def test_garden_closed_dates_and_one_off_admission_label(self):
+        rows = self.parse(self.garden)
+        self.assertFalse({'2026-12-24', '2026-12-25'} & rows.keys())
+        special = rows['2026-12-30']
+        self.assertEqual(special['id'], '42494')
+        self.assertEqual(special['title'], 'GardenFest for Grownups (adults only)')
+        self.assertEqual(special['collector_event_content_v1']['facts']['title'], special['title'])
+        self.assertEqual(special['collector_event_content_v1']['facts']['publisher_details'],
+                         special['publisher_details'])
+        self.assertEqual(special['publisher_details']['schedule_evidence_url'], 'https://my.lewisginter.org/6746/6788')
+        self.assertIn('Confirm the minimum age', special['publisher_details']['audience'])
+        for day in ('2026-12-29', '2026-12-31', '2027-01-01'):
+            self.assertEqual(rows[day]['title'], self.garden['name'])
+            self.assertNotIn('publisher_details', rows[day])
