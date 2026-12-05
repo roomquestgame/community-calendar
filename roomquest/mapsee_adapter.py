@@ -272,7 +272,7 @@ def _tribe_original_content(event, venue, row, zone):
 
 
 def parse_tribe(data, *, strict_public=False, retain_description=False, utc_default_zone=None,
-                native_source=None):
+                native_source=None, poster_evidence=None):
     # The same upstream Tribe parser used by Udell, with UTC dates and complete
     # event addresses retained rather than inferred from the publisher's city.
     from scrapers.lib.tribe_events import TribeEventsScraper
@@ -334,6 +334,15 @@ def parse_tribe(data, *, strict_public=False, retain_description=False, utc_defa
                 from roomquest.registered_native_content import attach
                 attach(r, native_source, description_value=e.get('description'),
                        image_value=e.get('image'))
+                if poster_evidence is not None:
+                    from roomquest import tec_event_poster
+                    raw_body = e.get("description") or ""
+                    labels = (tec_event_poster.labels(e, r["event_url"])
+                              if not venue or "cancel" in raw_body.lower() else None)
+                    if tec_event_poster.cancelled(r["description"], r["title"], labels):
+                        continue
+                    if labels and not venue and r["lat"] is None and r["lng"] is None:
+                        poster_evidence[(r["id"], r["starts_at"])] = labels
                 if strict_public and not reinterpret:
                     facts = _tribe_original_content(e, venue, r, zone)
                     if facts is not None:
