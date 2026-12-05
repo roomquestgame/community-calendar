@@ -362,6 +362,7 @@ def collect(source, fetch, *, deadline_at=None):
     deadline = min(monotonic() + 35, deadline_at or float('inf'))
     rows = []
     ambiguous_venue_ids = set()
+    poster_evidence = {} if native_content and inventory is not None else None
     time_reviews = 0
     rosemont_held = rosemont_excluded = ncma_held = 0
     for page in range(1, MAX_PAGES + 1):
@@ -438,7 +439,7 @@ def collect(source, fetch, *, deadline_at=None):
                                   ("madison_county_parks_ia", "nebraska_game_parks", ROSEMONT_KEY, jpb_basketball.KEY, hurrdat_calendar.KEY),
                                 retain_description=True,
                                 utc_default_zone=utc_default_zone,
-                                native_source=source if native_content else None)
+                                native_source=source if native_content else None, poster_evidence=poster_evidence)
         if hampton_url:
             parsed_rows = [_hampton_venue(source_key, row) for row in parsed_rows]
         if rosemont:
@@ -474,7 +475,7 @@ def collect(source, fetch, *, deadline_at=None):
     from roomquest import tec_detail_descriptions, tec_library_directory
     if native_content:
         eligible = [row for row in result if row['id'] not in ambiguous_venue_ids]
-        tec_library_directory.enrich(eligible, source, fetch)
+        tec_library_directory.enrich(eligible, source, fetch, poster_evidence=poster_evidence)
     if native_content and source.get('feed_url') in tec_detail_descriptions.AUDITED_FEEDS:
         tec_detail_descriptions.enrich(result, source, fetch, deadline)
     if rosemont:
