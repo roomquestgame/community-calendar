@@ -15,7 +15,8 @@ ORDINALS = dict(zip("first second third fourth fifth sixth seventh eighth ninth 
                     "1st 2nd 3rd 4th 5th 6th 7th 8th 9th 10th".split()))
 CONFLICT = re.compile(
     r"\b(?:virtual|webinar|zoom|off[- ]?site|field trip|system[- ]wide|all branches|"
-    r"cancelled|canceled|postponed|online event|online only|via telephone)\b", re.I)
+    r"cancelled|canceled|postponed|online event|online only|via telephone|no longer|"
+    r"moved (?:from|to)|relocated|instead of|not (?:be |being )?held at)\b", re.I)
 MEETING = r"(?:join us at|meet(?:s|ing)? at|held (?:at|in)|take[s]? place at|location|venue) (?:the )?"
 GENERIC = {"library", "main", "branch", "public", "the", "county", "system", "all", "central"}
 
@@ -109,7 +110,8 @@ def same_occurrence_place(row, place):
     categories = {words(category) for category in facts.get("publisher_categories", [])}
     return bool(label in categories and (
         re.search(r"\bat (?:the )?" + suffix + r" and join us\b", text)
-        or any(title.startswith(v + " ") for v in variants)))
+        or (any(title.startswith(v + " ") for v in variants)
+            and not re.search(r"\b(?:at|venue|location|meet at|held in)\b", title + " " + text))))
 
 
 def enrich(rows, source, fetch):

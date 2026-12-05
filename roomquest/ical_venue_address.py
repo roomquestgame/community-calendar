@@ -148,6 +148,40 @@ def occurrence_street(venue, narrative):
     return None
 
 
+def meeting_location_block(raw):
+    """Read one complete, labeled physical location before the display-field limit."""
+    if (not isinstance(raw, str) or len(raw) > 4096 or '<' not in raw
+            or not re.search(r'\b(?:meeting location|event location|venue)\s*:', raw, re.I)):
+        return None
+    from bs4 import BeautifulSoup
+    from roomquest.venue_resolver import words
+
+    soup = BeautifulSoup(raw, 'html.parser')
+    allowed = {'br', 'p', 'div', 'strong', 'b', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
+    if any(tag.name not in allowed for tag in soup.find_all(True)):
+        return None
+    lines = list(soup.stripped_strings)
+    if len(lines) not in (4, 5) or words(lines[0]) not in {'meeting location', 'event location', 'venue'}:
+        return None
+    name, street_line, locality = lines[1:4]
+    # CivicPlus may repeat this entire block after a dash in plain text.
+    if len(lines) == 5 and (not lines[4].startswith('-')
+                           or words(lines[4]) != words(' '.join(lines[1:4]))):
+        return None
+    if not 3 <= len(name) <= 120 or len(street_line) > 130 or _UNUSABLE.search(' '.join(lines[1:4])):
+        return None
+    room = re.fullmatch(r'(.+?),\s*((?:room|suite|unit)\s+[A-Za-z0-9-]{1,10})', street_line, re.I)
+    street = room[1] if room else street_line
+    if not re.fullmatch(rf'{_STREET}\b{_SUFFIX}\.?', street, re.I):
+        return None
+    city_state = re.fullmatch(rf'({_CITY}),\s*({US_STATES})\s+({_ZIP})', locality, re.I)
+    if not city_state:
+        return None
+    city, state, postal = city_state.groups()
+    venue = f'{name}, {room[2]}' if room else name
+    return venue, f'{street}, {city}, {state.upper()} {postal}', city
+
+
 def extract_civicplus_venue_addresses(rows):
     """Extract the postal suffix from CivicPlus's combined venue and address."""
     from roomquest.mapsee_adapter import plain
