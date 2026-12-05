@@ -27,13 +27,15 @@ def sample_feed(items, metadata=''):
 
 def detail(*, start='2026-12-04', end='2026-12-13', dates='12/05/2026, 12/11/2026',
            clock='5:00 PM to 8:00 PM', recurrence=None, status='EventScheduled',
-           zone=None, region='VA'):
+           zone=None, region='VA', location=None):
     schema = {'@type': 'Festival', 'name': 'Winter market', 'url': URL,
               'startDate': start, 'endDate': end, 'eventStatus': 'https://schema.org/' + status,
               'location': {'@type': 'Place', 'name': 'Old Town Square', 'address': {
                   'streetAddress': '10415 North Street', 'addressLocality': 'Fairfax',
                   'addressRegion': region, 'postalCode': '22030'}},
               'description': 'Short teaser', 'image': {'url': IMAGE}}
+    if location is not None:
+        schema['location'] = location
     data = {'recid': 43216, 'title': schema['name'], 'description': NARRATIVE,
             'recurrence': recurrence, 'timezone': zone, 'categories': [{'catName': 'Winter'}]}
     return (f'<link rel="canonical" href="{URL}"><main><h1>Winter market</h1>'
@@ -71,6 +73,55 @@ class EventRssTests(TestCase):
         compact = event_rss.compact_detail(URL, detail())
         with collection_scope(SOURCE):
             self.assertEqual(event_rss.parse_detail(SOURCE, compact, URL), rows)
+
+    def test_regionless_publisher_coordinates_must_belong_to_the_identified_venue(self):
+        postal = {'@type': 'PostalAddress', 'streetAddress': '320 Hull Street',
+                  'addressLocality': 'Richmond', 'postalCode': '23224'}
+        geo = {'@type': 'GeoCoordinates', 'latitude': 37.5250106, 'longitude': -77.4372739}
+        location = {'@type': 'LocalBusiness', '@id': '/listing/art-works/14817/#localbusiness',
+                    'name': 'Art Works', 'address': postal, 'geo': geo}
+        point = geo['latitude'], geo['longitude']
+        cases = [(location, point),
+                 ({**location, '@id': 'https://elsewhere.example/venue/place/'}, (None, None)),
+                 ({**location, '@id': '/#publisher'}, (None, None)),
+                 ({**location, '@type': 'Organization'}, (None, None)),
+                 ({**location, 'name': ''}, (None, None)),
+                 ({**location, 'address': {**postal, 'postalCode': ''}}, (None, None)),
+                 ({**location, 'address': {**postal, 'addressLocality': ''}}, (None, None)),
+                 ({**location, 'address': {**postal, 'streetAddress': ''}}, (None, None)),
+                 ({**location, 'geo': {**geo, 'latitude': 91}}, (None, None)),
+                 ({**location, 'geo': {**geo, 'longitude': True}}, (None, None)),
+                 ({**location, 'geo': {**geo, 'latitude': '0.000', 'longitude': '0.000'}}, (None, None))]
+        with collection_scope(SOURCE):
+            for venue, expected in cases:
+                with self.subTest(location=venue):
+                    body = detail(location=venue, zone='America/New_York')
+                    rows = event_rss.parse_detail(SOURCE, event_rss.compact_detail(URL, body), URL)
+                    self.assertEqual(len(rows), 2)
+                    for row in rows:
+                        self.assertEqual((row['lat'], row['lng']), expected)
+                        facts = row['collector_event_content_v1']['facts']
+                        self.assertEqual((facts['source_latitude'], facts['source_longitude']), expected)
+                        self.assertNotIn('VA', row['venue_address'])
+                        validate_record(row, SOURCE)
+
+    def test_street_address_only_collapses_a_complete_exact_numbered_street(self):
+        for street, expected in (
+                ('1800 Lakeside Avenue 1800 Lakeside Avenue', '1800 Lakeside Avenue'),
+                ('1800 Lakeside Avenue 1800 Lakeside Ave', None),
+                ('1800 Lakeside Avenue 1800 Lakeside avenue', None),
+                ('1800 Lakeside Avenue Suite 2 1800 Lakeside Avenue Suite 2', None),
+                ('1800 Lakeside Avenue\nSuite 2', None),
+                ('Garden Garden', None), ('1800 Garden Garden', None)):
+            with self.subTest(street=street), collection_scope(SOURCE):
+                body = detail().replace('10415 North Street', json.dumps(street)[1:-1])
+                rows = event_rss.parse_detail(SOURCE, body, URL)
+                self.assertTrue(rows)
+                for row in rows:
+                    full = f"{expected or ' '.join(street.split())}, Fairfax, VA, 22030"
+                    self.assertEqual(row['venue_address'], full)
+                    self.assertEqual(row['collector_event_content_v1']['facts']['venue_address'], full)
+                    validate_record(row, SOURCE)
 
     def test_unproven_or_past_ranges_and_cancellations_do_not_become_sessions(self):
         with collection_scope(SOURCE):

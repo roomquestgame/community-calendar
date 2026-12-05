@@ -196,6 +196,40 @@ def compact_detail(url, payload):
             f'var dates = {encoded(labels["dates"])};</script>')
 
 
+def _venue_postal(location):
+    postal = location.get('address') or {}
+    if not isinstance(postal, dict):
+        return postal
+    street = postal.get('streetAddress')
+    if isinstance(street, str) and len(street) <= 400:
+        # Collapse an exact twofold repeat of the entire numbered street line.
+        # Unit designators, extra address lines and different spellings survive.
+        repeated = re.fullmatch(
+            r"([1-9]\d{0,5}[A-Za-z]? [\w.'’ -]+? "
+            r"(?i:street|st|road|rd|avenue|ave|drive|dr|lane|ln|boulevard|blvd|"
+            r"court|ct|place|pl|circle|cir|way|parkway|pkwy|highway|hwy|trail|trl)\.?) \1",
+            street.strip())
+        if repeated:
+            return {**postal, 'streetAddress': repeated[1]}
+    return postal
+
+
+def _linked_venue_point(location, postal, geo, url):
+    # A regionless address can retain the publisher's point when the matched
+    # event identifies its own named venue, street, locality and postal code.
+    if (location.get('@type') not in ('LocalBusiness', 'Place')
+            or not isinstance(location.get('name'), str) or not location['name'].strip()
+            or geo.get('@type') != 'GeoCoordinates'
+            or not isinstance(postal, dict) or postal.get('@type') != 'PostalAddress'
+            or not re.match(r'^[1-9]\d{0,5}[A-Za-z]?\s+[A-Za-z]', plain(postal.get('streetAddress')))
+            or not isinstance(postal.get('addressLocality'), str) or not postal['addressLocality'].strip()
+            or not re.fullmatch(r'[0-9]{5}(?:-[0-9]{4})?', plain(postal.get('postalCode')))):
+        return False
+    venue_url = html_calendar._public_url(location.get('@id'), url)
+    return bool(venue_url and re.fullmatch(r'/(?:listings?|venues?|places?)/[^/]+(?:/[^/]+)*/?',
+                                           urlsplit(venue_url).path, re.I))
+
+
 def _venue_zone(data, location):
     postal = location.get('address') or {}
     if not isinstance(postal, dict):
@@ -357,12 +391,21 @@ def parse_detail(source, payload, url, *, categories=()):
     days = _days(start, end, recurrence, window, dates)
     if not days:
         return []
-    postal = location.get('address') or {}
+    postal = _venue_postal(location)
     venue = plain(location.get('name') or data.get('location'))
     city = plain(postal.get('addressLocality')) if isinstance(postal, dict) else ''
     street = address(postal)
     geo = location.get('geo') or {}
     geo = geo if isinstance(geo, dict) else {}
+    lat, lng = geo.get('latitude'), geo.get('longitude')
+    publisher_geo = _linked_venue_point(location, postal, geo, url)
+    if publisher_geo:
+        # Normalize numeric strings so the shared record's zero-pair guard
+        # also covers text such as "0.000". Booleans are not coordinates.
+        from roomquest.preview_worker import _location
+        if isinstance(lat, bool) or isinstance(lng, bool):
+            lat = lng = None
+        _, lat, lng = _location(venue, lat, lng)
     cats = [plain(c.get('catName')) for c in data.get('categories') or []
             if isinstance(c, dict) and c.get('catName')]
     cats = list(dict.fromkeys([*cats, *categories]))
@@ -384,7 +427,7 @@ def parse_detail(source, payload, url, *, categories=()):
                 ends = None if end == start else ends + timedelta(days=1)
             row = record(event['name'], starts.isoformat(), ends.isoformat() if ends else None,
                          venue, street, city, url, item_id, ', '.join(cats),
-                         geo.get('latitude'), geo.get('longitude'), zone, retain_until_end=True)
+                         lat, lng, zone, publisher_geo=publisher_geo, retain_until_end=True)
             if row:
                 row['timezone'] = zone
                 row['publisher_categories'] = cats
