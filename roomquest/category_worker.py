@@ -692,14 +692,26 @@ def collect_category(category, ticket):
                     return result
             # Each call keeps its own transaction, page limit, and capacity check.
             diagnostics.observe('publish', operation='community_collector_publish_category')
+            page_started = (monotonic() if source['action'] == 'publish'
+                            and category in ('html', 'jsonld', 'wordpress', 'rss') else None)
             published = supabase_rpc('community_collector_publish_category', args,
                                      timeout=PUBLICATION_TIMEOUT_SECONDS)
             result['publication'] = published
             seen = published.get('seen')
-            if (category == 'ical' and source['action'] == 'publish'
-                    and published.get('outcome') == 'continued'
-                    and published.get('more') is True and type(seen) is int and seen > 0
-                    and published.get('bulk_renewed') == seen
+            cursor_before = published.get('cursor_before')
+            cursor_after = published.get('cursor_after')
+            if (source['action'] == 'publish' and published.get('outcome') == 'continued'
+                    and published.get('more') is True and type(seen) is int and seen > 0):
+                renewed_ical_page = category == 'ical' and published.get('bulk_renewed') == seen
+                fast_advancing_page = (page_started is not None
+                                       and type(cursor_before) is int and type(cursor_after) is int
+                                       and cursor_after > cursor_before
+                                       and published.get('time_yielded') is False
+                                       and monotonic() - page_started <= 2)
+                can_continue = renewed_ical_page or fast_advancing_page
+            else:
+                can_continue = False
+            if (can_continue
                     and monotonic() + PUBLICATION_TIMEOUT_SECONDS + FINISH_TIMEOUT_SECONDS
                     + FINISH_MARGIN_SECONDS <= diagnostics.started + INVOCATION_BUDGET_SECONDS):
                 # One additional page amortizes the callback and next claim.
