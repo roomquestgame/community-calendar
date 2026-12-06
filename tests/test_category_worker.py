@@ -707,3 +707,42 @@ def test_interrupted_handoff_diagnostic_preserves_finish_once(clock, caplog, fin
         assert records[1]['error_code'] == 'database_unavailable'
     assert all(row['source_id'] == 4900 for row in records)
     assert 'private' not in caplog.text
+
+
+@pytest.mark.parametrize('category', ['html', 'jsonld', 'wordpress', 'rss'])
+def test_fast_advancing_publication_reuses_claim_for_one_more_page(category):
+    first = {'outcome': 'continued', 'more': True, 'seen': 5,
+             'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False}
+    second = {**first, 'cursor_before': 15, 'cursor_after': 20}
+    with patch.object(w, 'supabase_rpc', side_effect=[
+            {'action': 'publish'}, first, second, True]) as rpc:
+        result = w.collect_category(category, 'ticket')
+    assert result['publication_continuation'] == second
+    assert [call.args[0] for call in rpc.call_args_list] == [
+        'community_collector_claim_category', 'community_collector_publish_category',
+        'community_collector_publish_category', 'community_collector_finish_category']
+    assert rpc.call_args_list[1] == rpc.call_args_list[2]
+
+
+@pytest.mark.parametrize('receipt,elapsed', [
+    ({'cursor_after': 10}, 0),
+    ({'time_yielded': True}, 0),
+    ({'seen': 0}, 0),
+    ({}, 2.1),
+])
+def test_web_publication_yields_for_no_progress_or_expensive_pages(receipt, elapsed, clock):
+    first = {'outcome': 'continued', 'more': True, 'seen': 5,
+             'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False, **receipt}
+
+    def rpc(path, _data, **_kwargs):
+        if path == 'community_collector_claim_category':
+            return {'action': 'publish'}
+        if path == 'community_collector_publish_category':
+            clock.now += elapsed
+            return first
+        return True
+
+    with patch.object(w, 'supabase_rpc', side_effect=rpc) as mocked:
+        result = w.collect_category('jsonld', 'ticket')
+    assert 'publication_continuation' not in result
+    assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == 1
