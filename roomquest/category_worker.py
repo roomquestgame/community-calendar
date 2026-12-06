@@ -693,7 +693,7 @@ def collect_category(category, ticket):
             # Each call keeps its own transaction, page limit, and capacity check.
             diagnostics.observe('publish', operation='community_collector_publish_category')
             page_started = (monotonic() if source['action'] == 'publish'
-                            and category in ('html', 'jsonld', 'wordpress', 'rss') else None)
+                            and category in ('ical', 'html', 'jsonld', 'wordpress', 'rss') else None)
             published = supabase_rpc('community_collector_publish_category', args,
                                      timeout=PUBLICATION_TIMEOUT_SECONDS)
             result['publication'] = published
