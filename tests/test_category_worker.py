@@ -122,7 +122,7 @@ def test_ical_bulk_publication_reuses_lease_for_one_more_page(second_outcome):
         'community_collector_claim_category', 'community_collector_publish_category',
         'community_collector_publish_category', 'community_collector_finish_category']
     assert rpc.call_args_list[1] == rpc.call_args_list[2]
-    assert rpc.call_args.args[1]['p_outcome'] == 'complete'
+    assert rpc.call_args.args[1]['p_outcome'] == ('busy' if second_outcome in ('busy', 'idle') else 'complete')
 
 
 def test_ical_second_publication_failure_uses_existing_finish_recovery():
@@ -140,7 +140,6 @@ def test_ical_second_publication_failure_uses_existing_finish_recovery():
     ('ical', 'publish', {'more': False}, 0),
     ('ical', 'publish', {'outcome': 'completed'}, 0),
     ('ical', 'publish', {}, 41),
-    ('ical', 'collect', {}, 0),
     ('wordpress', 'publish', {}, 0),
 ])
 def test_publication_continuation_requires_fast_ical_publish_page(category, action, receipt, elapsed, clock):
@@ -720,6 +719,8 @@ def test_fast_advancing_publication_reuses_claim_for_one_more_page(category):
     first = {'outcome': 'continued', 'more': True, 'seen': 5,
              'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False}
     second = {**first, 'cursor_before': 15, 'cursor_after': 20}
+    if category == 'ical':
+        second.update(outcome='completed', more=False)
     with patch.object(w, 'supabase_rpc', side_effect=[
             {'action': 'publish'}, first, second, True]) as rpc:
         result = w.collect_category(category, 'ticket')
@@ -758,8 +759,11 @@ def test_fast_publication_yields_for_no_progress_or_expensive_pages(category, re
 
     with patch.object(w, 'supabase_rpc', side_effect=rpc) as mocked:
         result = w.collect_category(category, 'ticket')
-    assert 'publication_continuation' not in result
-    assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == 1
+    # ICS now relies on the SQL soft-yield plus its remaining invocation budget,
+    # rather than rejecting a progressing page solely for exceeding two seconds.
+    expected = 2 if category == 'ical' and elapsed > 2 else 1
+    assert ('publication_continuation' in result) == (expected == 2)
+    assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == expected
 
 
 @pytest.mark.parametrize('skipped,bulk_renewed', [(0, 0), (0, 2), (5, 0)])
@@ -806,3 +810,4 @@ def test_fast_ical_page_keeps_invocation_finish_budget(clock):
     assert 'publication_continuation' not in result
     assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == 1
     assert mocked.call_args.args[0] == 'community_collector_finish_category'
+

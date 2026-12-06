@@ -29,6 +29,30 @@ PUBLICATION_TIMEOUT_SECONDS = 12
 # Preserve additional time for response handling and invocation overhead.
 INVOCATION_BUDGET_SECONDS = 60
 FINISH_MARGIN_SECONDS = 3
+# Bound a single calendar's turn even when all pages are unusually cheap.
+MAX_ICAL_PUBLICATION_PAGES = 10
+
+
+def _ical_page_can_continue(page, previous_cursor=None):
+    """Require a committed progress receipt before another transaction."""
+    if (page.get('outcome') != 'continued' or page.get('more') is not True
+            or page.get('time_yielded') is True):
+        return False
+    # This phase advances its own durable renewal cursor rather than the
+    # ordinary event cursor. Checked-but-rejected proofs also consume work.
+    if page.get('phase') == 'upfront_renewal':
+        checked = page.get('renewal_checked')
+        return type(checked) is int and checked > 0
+    seen = page.get('seen')
+    if type(seen) is not int or seen <= 0:
+        return False
+    renewed = page.get('bulk_renewed')
+    if type(renewed) is int and renewed == seen:
+        return True
+    before, after = page.get('cursor_before'), page.get('cursor_after')
+    return (type(before) is int and type(after) is int and after > before
+            and (previous_cursor is None or before == previous_cursor)
+            and page.get('time_yielded') is False)
 
 
 def _wait_for_html_handoff(handoff, started):
@@ -697,18 +721,42 @@ def collect_category(category, ticket):
             published = supabase_rpc('community_collector_publish_category', args,
                                      timeout=PUBLICATION_TIMEOUT_SECONDS)
             result['publication'] = published
+            if category == 'ical' and (source['action'] == 'publish' or (
+                    source['action'] == 'collect' and result.get('complete') == 1
+                    and result.get('failed') == 0)):
+                # Finish small calendars in this invocation, retaining one
+                # transaction/capacity check per page and the same fenced lease.
+                page = published
+                pages = 1
+                previous_cursor = None
+                snapshot = page.get('snapshot_at')
+                while (pages < MAX_ICAL_PUBLICATION_PAGES
+                        and _ical_page_can_continue(page, previous_cursor)
+                        and (snapshot is None or page.get('snapshot_at') == snapshot)
+                        and monotonic() + PUBLICATION_TIMEOUT_SECONDS + FINISH_TIMEOUT_SECONDS
+                        + FINISH_MARGIN_SECONDS <= diagnostics.started + INVOCATION_BUDGET_SECONDS):
+                    previous_cursor = (page.get('cursor_after')
+                                       if page.get('phase') != 'upfront_renewal' else None)
+                    page = supabase_rpc('community_collector_publish_category', args,
+                                        timeout=PUBLICATION_TIMEOUT_SECONDS)
+                    result['publication_continuation'] = page
+                    pages += 1
+                if pages > 1:
+                    result['publication_page_count'] = pages
+                # A later busy/idle receipt must reach finish, even if the
+                # first page succeeded. Exceptions still take finish-once.
+                published = page
             seen = published.get('seen')
             cursor_before = published.get('cursor_before')
             cursor_after = published.get('cursor_after')
-            if (source['action'] == 'publish' and published.get('outcome') == 'continued'
+            if (category != 'ical' and source['action'] == 'publish' and published.get('outcome') == 'continued'
                     and published.get('more') is True and type(seen) is int and seen > 0):
-                renewed_ical_page = category == 'ical' and published.get('bulk_renewed') == seen
                 fast_advancing_page = (page_started is not None
                                        and type(cursor_before) is int and type(cursor_after) is int
                                        and cursor_after > cursor_before
                                        and published.get('time_yielded') is False
                                        and monotonic() - page_started <= 2)
-                can_continue = renewed_ical_page or fast_advancing_page
+                can_continue = fast_advancing_page
             else:
                 can_continue = False
             if (can_continue
@@ -751,4 +799,5 @@ def collect_category(category, ticket):
     except Exception as error:
         diagnostics.report(error)
         raise
+
 

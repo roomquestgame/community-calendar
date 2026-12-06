@@ -11,7 +11,9 @@ from roomquest.preview_worker import PreviewError
 
 def test_central_entrypoint_dispatches_category_get_and_post():
     modules = {}
-    for name in ('geocode', 'preview', 'chambermaster', 'provider_pilot', 'category_demand', 'html_demand'):
+    for name in ('geocode', 'preview', 'chambermaster', 'provider_pilot', 'category_demand',
+                 'html_demand', 'feed_registration', 'venue_discovery', 'media_demand',
+                 'things_to_do', 'timezones'):
         module = ModuleType('api.'+name)
         module.handler = type(name+'Handler', (), {'do_GET': Mock(), 'do_POST': Mock()})
         modules[module.__name__] = module
@@ -133,3 +135,4 @@ def test_successful_idle_request_keeps_response_and_does_not_emit_failure(caplog
     reply.assert_called_once_with(200, {'outcome': 'idle'})
     assert len(rpc.call_args_list) == 2
     assert not [record for record in caplog.records if record.name == 'roomquest.category_worker']
+
