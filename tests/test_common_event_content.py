@@ -65,3 +65,78 @@ def test_unsupported_writer_does_not_leak_unknown_envelope_to_legacy_rpc():
     rows = [event()]
     attach_original_event_content(rows, {"kind": "rss", "platform_adapter": "library"})
     assert "collector_event_content_v1" not in rows[0]
+
+
+
+def test_publisher_cost_registration_audience_and_people_are_event_facts():
+    row = event()
+    row['publisher_details'] = {
+        'cost': '$10 admission', 'standard_fee': 10, 'is_free': False,
+        'registration': 'Reserve a place', 'registration_required': True,
+        'registration_urls': ['https://example.org/register'],
+        'audience': ['Adults'], 'children_welcome': False,
+        'organizer_name': 'Publisher Book Club', 'organizer_url': 'https://example.org/club',
+        'performer_names': ['Author'], 'attendance_mode': 'in_person',
+    }
+    facts = original_event_content(row, SOURCE)['facts']
+    assert facts['cost_text'] == '$10 admission'
+    assert facts['standard_fee'] == 10
+    assert facts['registration_required'] is True
+    assert facts['audience'] == ['Adults']
+    assert facts['publisher_details']['organizer_name'] == 'Publisher Book Club'
+    for key, value in [('cost', '$12 admission'), ('registration_required', False),
+                       ('audience', ['Families']), ('organizer_name', 'Changed club'),
+                       ('performer_names', ['Other author'])]:
+        changed = deepcopy(row)
+        changed['publisher_details'][key] = value
+        assert original_event_content(changed, SOURCE) != original_event_content(row, SOURCE)
+
+
+def test_ttl_versions_provider_labels_and_enrichment_never_enter_common_facts():
+    row = event()
+    original = original_event_content(row, SOURCE)
+    changed = deepcopy(row)
+    changed.update(expires_at='2099-01-01', last_seen_at='2099-01-01',
+                   provider_label='Other', processor_version=999, lat=10, lng=20,
+                   location_method='eventquest_geocoded')
+    changed['publisher_details'] = {'refresh_minutes': 10080, 'provider_label': 'Other',
+                                    'worker_lease': 'lease', 'image_candidate_only': 'https://example.org/default.jpg'}
+    assert original_event_content(changed, {**SOURCE, 'refresh_minutes': 10080}) == original
+
+
+def test_registration_options_exclude_processing_metadata():
+    row = event()
+    row['publisher_details'] = {'registration_options': [
+        {'label': 'Adult', 'price': 5, 'currency': 'USD', 'refresh_minutes': 5760,
+         'worker_status': 'pending'},
+    ]}
+    facts = original_event_content(row, SOURCE)['facts']
+    assert facts['registration_options'] == [{'label': 'Adult', 'price': 5, 'currency': 'USD'}]
+    changed = deepcopy(row)
+    changed['publisher_details']['registration_options'][0].update(refresh_minutes=10080, worker_status='done')
+    assert original_event_content(changed, SOURCE)['facts'] == facts
+
+
+def test_existing_specialized_publisher_envelope_is_never_replaced():
+    row = event()
+    row['collector_event_content_v1'] = {'version': 1, 'event_id': 'original-id',
+                                       'facts': {'publisher_status': 'cancelled'}}
+    expected = deepcopy(row['collector_event_content_v1'])
+    attach_original_event_content([row], SOURCE)
+    assert row['collector_event_content_v1'] == expected
+
+
+def test_explicit_all_day_publisher_dates_are_preserved_without_inventing_a_timezone_conversion():
+    row = event() | {"is_all_day": True, "all_day_start_date": "2026-12-20",
+                     "all_day_end_date_exclusive": "2026-12-21"}
+    facts = original_event_content(row, SOURCE)["facts"]
+    assert facts["is_all_day"] is True
+    assert facts["all_day_start_date"] == "2026-12-20"
+    assert "starts_at_utc" not in facts and "starts_at_local" not in facts
+    assert original_event_content(row | {"all_day_end_date_exclusive": None}, SOURCE) is None
+
+
+def test_invalid_fee_numbers_do_not_break_canonical_input():
+    for value in (float("nan"), float("inf"), "Free", ""):
+        facts = original_event_content(event() | {"publisher_details": {"standard_fee": value}}, SOURCE)["facts"]
+        assert "standard_fee" not in facts
