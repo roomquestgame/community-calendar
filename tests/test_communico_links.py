@@ -133,3 +133,33 @@ def test_recurrence_expansion_preserves_occurrence_ids():
     assert len(after) == 2
     assert [row["id"] for row in after] == [row["id"] for row in before]
     assert {row["event_url"] for row in after} == {PAGE}
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+@pytest.mark.parametrize("current_url", [None, "", "feed", "page"])
+def test_dekalb_native_ids_use_verified_custom_host(legacy, current_url):
+    feed = FEED.replace("events.thelibrarydistrict.org", "events.dekalblibrary.org")
+    uid = "17929906"
+    page = "https://events.dekalblibrary.org/event/" + uid
+    current = feed if current_url == "feed" else page if current_url == "page" else current_url
+    payload = fixture_feed(current_url=current, uids=(uid,))
+    before = parse_ics_preview(payload, allow_ongoing=True, include_images=legacy,
+                               include_description=True)
+    after = parse(payload, {"url": feed}, legacy=legacy, include_description=True)
+    assert len(after) == 1 and after[0]["event_url"] == page
+    for field in ("id", "title", "starts_at", "ends_at", "venue_name", "lat", "lng", "description"):
+        assert after[0][field] == before[0][field]
+
+
+def test_dekalb_context_changes_only_for_newly_reviewed_feed():
+    from roomquest.incremental_snapshot import fingerprint, parser_context
+    from roomquest.ical_source_semantics import NORMALIZATION_VERSION
+    source = {"source_key": "municipal_mapsee_" + "a" * 24, "kind": "ical",
+              "platform_adapter": "ical", "ical_optimization_enabled": True,
+              "feed_url": FEED}
+    baseline = fingerprint({"protocol": "ical-publisher-facts-v1",
+                            "normalization": NORMALIZATION_VERSION})
+    assert parser_context(source) == baseline
+    dekalb = FEED.replace("events.thelibrarydistrict.org", "events.dekalblibrary.org")
+    assert parser_context({**source, "feed_url": dekalb}) != baseline
+    assert parser_context({**source, "feed_url": dekalb.replace("dekalblibrary.org", "dekalblibrary.org.invalid")}) == baseline

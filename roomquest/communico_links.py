@@ -2,7 +2,7 @@
 
 Communico /feeds exports omit VEVENT.URL, but each finite VEVENT UID is the
 publisher's numeric /event/{id} identity. Restrict that contract to the hosted
-platform and the reviewed Library District custom hostname. Other ICS feeds
+platform and reviewed Library District and DeKalb custom hostnames. Other ICS feeds
 retain their existing fallback, and explicit non-feed URLs retain precedence.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ def _feed_origin(value):
         host = (url.hostname or "").lower()
         if (url.scheme != "https" or url.username or url.password
                 or url.port not in (None, 443) or url.fragment or url.path != "/feeds"
-                or not (host == "events.thelibrarydistrict.org"
+                or not (host in {"events.thelibrarydistrict.org", "events.dekalblibrary.org"}
                         or re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.libnet\.info", host))):
             return None
         query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True,
@@ -36,6 +36,11 @@ def _feed_origin(value):
         return "https://" + host
     except (ValueError, TypeError, UnicodeError, Base64Error):
         return None
+
+
+def is_dekalb_feed(feed_url):
+    """Only the newly verified custom-host contract needs targeted reparse."""
+    return _feed_origin(feed_url) == "https://events.dekalblibrary.org"
 
 
 def detail_url(feed_url, uid, current_url=None):
