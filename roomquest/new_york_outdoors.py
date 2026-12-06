@@ -283,6 +283,18 @@ def _native_location(key, venue):
         street = '196-00 Union Turnpike'
     if name == 'Queens County Farm Museum' and street == '73-50 Little Neck Pkwy, Glen Oaks, NY':
         street = '73-50 Little Neck Parkway'
+    # TEC publishers sometimes include the supplied locality in the street
+    # field as well. Split only explicit matching evidence; never append an
+    # inferred city or discard a conflicting locality. A Queens neighborhood
+    # supplied in the street is the more precise postal locality.
+    street_parts = [part.strip() for part in street.split(',')]
+    if len(street_parts) == 2:
+        supplied_locality = street_parts[1].title()
+        if supplied_locality == city:
+            street = street_parts[0]
+        elif city == 'Queens' and supplied_locality in {
+                'Astoria', 'Flushing', 'Bayside', 'Jamaica', 'Glen Oaks', 'Fresh Meadows'}:
+            street, city = street_parts[0], supplied_locality
     if not name or not re.match(r'^\d{1,6}(?:-\d{1,6})?\s+\S', street):
         return None
     point = _point(venue.get('geo_lat'), venue.get('geo_lng'))

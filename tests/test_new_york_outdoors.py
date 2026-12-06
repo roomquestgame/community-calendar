@@ -304,3 +304,33 @@ def test_source_and_event_host_contracts_are_exact():
     assert not ny.event_url(ny.QBG, 'https://queensbotanical.org.attacker.test/event/a/')
     assert not ny.event_url(ny.QBG, 'https://user@queensbotanical.org/event/a/')
     assert not ny.photo_url(ny.QBG, 'https://example.com/photo.jpg')
+
+
+def test_native_street_locality_is_not_appended_twice():
+    venue = dict(venue='A publisher venue', address='40-20 Broadway, Astoria',
+                 city='Queens', state='NY', zip='11103',
+                 geo_lat=40.758753366451, geo_lng=-73.918495687719)
+    # This normalization is shared across registered NYC sources, not a feed ID.
+    for key in (ny.LES, ny.QBG, ny.RANDALLS):
+        place = ny._native_location(key, venue)
+        assert place['venue_address'] == '40-20 Broadway, Astoria, NY 11103'
+        assert (place['lat'], place['lng']) == (venue['geo_lat'], venue['geo_lng'])
+    repeated = {**venue, 'city': 'Astoria'}
+    assert ny._native_location(ny.LES, repeated)['venue_address'] == '40-20 Broadway, Astoria, NY 11103'
+    original = dict(venue)
+    row = ny._make_row(ny.LES, event(url='https://www.lesecologycenter.org/calendar/test/', venue=venue), NOW, [])
+    assert row['venue_address'] == '40-20 Broadway, Astoria, NY 11103'
+    assert venue == original  # original publisher facts are not rewritten
+    assert row['collector_event_content_v1']['facts']['venue_address'] == venue['address']
+    assert row['collector_event_content_v1']['facts']['venue_city'] == venue['city']
+
+
+def test_native_street_split_preserves_units_and_conflicting_localities():
+    base = dict(venue='A publisher venue', city='Queens', state='NY', zip='11103',
+                geo_lat=40.75, geo_lng=-73.9)
+    for street in ('40-20 Broadway, Suite 5', '40-20 Broadway, Manhattan',
+                   '40-20 Broadway, Astoria, Brooklyn'):
+        place = ny._native_location(ny.LES, {**base, 'address': street})
+        assert place['venue_address'] == f'{street}, Queens, NY 11103'
+    assert ny._native_location(ny.LES, {**base, 'address':'Broadway, Astoria'}) is None
+    assert ny._native_location(ny.LES, {**base, 'address':'40-20 Broadway, Astoria','state':'NJ'}) is None

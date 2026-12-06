@@ -1,0 +1,49 @@
+{
+  "observed_at": "2026-12-06T22:32:07Z",
+  "source_id": 3306,
+  "source_key": "municipal_mapsee_6a0963906d4579496fa3659c",
+  "upstream_pages": [
+    {
+      "page": 1,
+      "sha256": "90d6c751fab6e226ab14fe22c172e43b2dd7ec4592bfee9a92a7bb9b25a95f3a",
+      "status": 200
+    },
+    {
+      "page": 2,
+      "sha256": "03069fd0ad6896c1adaca32d5912a885a189ad29410a14d3dd75ee3bc4632001",
+      "status": 200
+    },
+    {
+      "page": 3,
+      "sha256": "23f1e09a3fba13ef9fc3e8e88d9a15ddd4b55535a27c3f39d4010077533d3608",
+      "status": 200
+    }
+  ],
+  "upstream_events": 139,
+  "parsed_occurrences": 127,
+  "original_inputs_identical": 127,
+  "stable_ids": 127,
+  "held_unverified": 9,
+  "ended_or_filtered": 3,
+  "changed": [
+    {
+      "id": "55911",
+      "url": "https://www.lesecologycenter.org/calendar/astoria/",
+      "old_address": "40-20 Broadway, Astoria, Queens, NY 11103",
+      "new_address": "40-20 Broadway, Astoria, NY 11103",
+      "other_differences": [
+        "venue_city"
+      ]
+    }
+  ],
+  "live_sql_guard": {
+    "old_address": null,
+    "new_address": "40-20 broadway,astoria,ny"
+  },
+  "tests": "29 focused outdoor tests passed",
+  "limits": [
+    "Diagnostic body replay is not production collection/publication success",
+    "No source clock reset, manual public edit or validation relaxation",
+    "Original publisher venue facts remain unchanged in canonical input"
+  ]
+}
