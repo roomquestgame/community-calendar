@@ -216,8 +216,12 @@ def _publisher_semantic_context(source=None):
         # A reviewed semantic release value replaces incidental source-code
         # hashes. Bump only when this normalization contract actually changes.
         from roomquest.ical_source_semantics import NORMALIZATION_VERSION
+        from roomquest.communico_links import is_dekalb_feed
+        normalization = NORMALIZATION_VERSION
+        if is_dekalb_feed(source.get("feed_url") or source.get("url")):
+            normalization += ":dekalb-event-links-1"
         return fingerprint({"protocol": "ical-publisher-facts-v1",
-                            "normalization": NORMALIZATION_VERSION})
+                            "normalization": normalization})
     # The full prior fingerprint remains unchanged for every other source,
     # as well as when the scoped parser's imports/functions cannot be proven.
     return None
