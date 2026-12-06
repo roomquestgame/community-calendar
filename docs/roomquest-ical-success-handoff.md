@@ -1,3 +1,13 @@
+## December 6 — Fast iCal publication pages
+
+Publication-only iCal pages now share the existing bounded fast-page claim
+reuse used by the web adapters. Advancing, non-yielded pages taking at most two
+seconds may issue one additional same-ticket RPC when the invocation's finish
+budget permits. Full-bulk iCal eligibility and database lease/capacity/page
+checks are unchanged. The 217 focused worker/entrypoint/network-diagnostic
+tests pass locally. Production release and matched timing are parent-owned;
+see [the scope, verification and release handoff](journal/2026-12-06-fast-ical-publication-continuation.md).
+
 ## December 4 — CivicPlus combined venue and street address
 
 The shared ICS adapter now extracts a complete US street, city, state and ZIP from the CivicPlus venue/room suffix. It keeps the original venue label and existing verified location fields. The regular venue resolver owns verification and coordinates. The parser fingerprint includes the address helper so stored snapshots cannot mask future changes. Fixtures cover observed Abilene, Sarpy and Chesapeake publisher formats, plus ambiguous locations. The production audit found 1,175 upcoming holds across 161 feeds with a similar shape, which is a replay candidate count.

@@ -143,13 +143,19 @@ def test_ical_second_publication_failure_uses_existing_finish_recovery():
     ('ical', 'collect', {}, 0),
     ('wordpress', 'publish', {}, 0),
 ])
-def test_publication_continuation_requires_fast_ical_publish_page(category, action, receipt, elapsed):
+def test_publication_continuation_requires_fast_ical_publish_page(category, action, receipt, elapsed, clock):
     first = {'outcome': 'continued', 'more': True, 'seen': 10, 'bulk_renewed': 10, **receipt}
-    with patch.object(w, 'monotonic', side_effect=[100, 100 + elapsed]), \
-            patch.object(w, '_process_claimed_source',
+    def rpc_result(path, _data, **_kwargs):
+        if path == 'community_collector_claim_category':
+            return {'action': action}
+        if path == 'community_collector_publish_category':
+            clock.now += elapsed
+            return first
+        return True
+
+    with patch.object(w, '_process_claimed_source',
                          return_value={'complete': 1, 'failed': 0, 'staged': 0}), \
-            patch.object(w, 'supabase_rpc', side_effect=[
-                {'action': action}, first, True]) as rpc:
+            patch.object(w, 'supabase_rpc', side_effect=rpc_result) as rpc:
         result = w.collect_category(category, 'ticket')
     assert result['publication'] == first
     assert 'publication_continuation' not in result
@@ -709,7 +715,7 @@ def test_interrupted_handoff_diagnostic_preserves_finish_once(clock, caplog, fin
     assert 'private' not in caplog.text
 
 
-@pytest.mark.parametrize('category', ['html', 'jsonld', 'wordpress', 'rss'])
+@pytest.mark.parametrize('category', ['ical', 'html', 'jsonld', 'wordpress', 'rss'])
 def test_fast_advancing_publication_reuses_claim_for_one_more_page(category):
     first = {'outcome': 'continued', 'more': True, 'seen': 5,
              'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False}
@@ -724,13 +730,21 @@ def test_fast_advancing_publication_reuses_claim_for_one_more_page(category):
     assert rpc.call_args_list[1] == rpc.call_args_list[2]
 
 
+@pytest.mark.parametrize('category', ['ical', 'jsonld'])
 @pytest.mark.parametrize('receipt,elapsed', [
     ({'cursor_after': 10}, 0),
+    ({'cursor_before': None}, 0),
+    ({'cursor_after': '15'}, 0),
+    ({'cursor_after': True}, 0),
     ({'time_yielded': True}, 0),
+    ({'time_yielded': None}, 0),
     ({'seen': 0}, 0),
+    ({'seen': True}, 0),
+    ({'more': False}, 0),
+    ({'outcome': 'completed'}, 0),
     ({}, 2.1),
 ])
-def test_web_publication_yields_for_no_progress_or_expensive_pages(receipt, elapsed, clock):
+def test_fast_publication_yields_for_no_progress_or_expensive_pages(category, receipt, elapsed, clock):
     first = {'outcome': 'continued', 'more': True, 'seen': 5,
              'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False, **receipt}
 
@@ -743,6 +757,52 @@ def test_web_publication_yields_for_no_progress_or_expensive_pages(receipt, elap
         return True
 
     with patch.object(w, 'supabase_rpc', side_effect=rpc) as mocked:
-        result = w.collect_category('jsonld', 'ticket')
+        result = w.collect_category(category, 'ticket')
     assert 'publication_continuation' not in result
     assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == 1
+
+
+@pytest.mark.parametrize('skipped,bulk_renewed', [(0, 0), (0, 2), (5, 0)])
+def test_fast_ical_page_reuses_one_claim_at_two_second_boundary(skipped, bulk_renewed, clock):
+    page = {'outcome': 'continued', 'more': True, 'seen': 5,
+            'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False,
+            'skipped': skipped, 'bulk_renewed': bulk_renewed}
+    calls = []
+
+    def rpc(path, data, **kwargs):
+        calls.append((path, data, kwargs))
+        if path == 'community_collector_claim_category':
+            return {'action': 'publish'}
+        if path == 'community_collector_publish_category':
+            clock.now += 2
+            return page
+        return True
+
+    with patch.object(w, 'supabase_rpc', side_effect=rpc), \
+            patch.object(w, '_process_claimed_source') as process:
+        result = w.collect_category('ical', 'ticket')
+    assert result['publication_continuation'] == page
+    publications = [call for call in calls if call[0] == 'community_collector_publish_category']
+    assert len(publications) == 2
+    assert publications[0] == publications[1]
+    process.assert_not_called()
+
+
+def test_fast_ical_page_keeps_invocation_finish_budget(clock):
+    first = {'outcome': 'continued', 'more': True, 'seen': 5,
+             'cursor_before': 10, 'cursor_after': 15, 'time_yielded': False}
+
+    def rpc(path, _data, **_kwargs):
+        if path == 'community_collector_claim_category':
+            clock.now += 39
+            return {'action': 'publish'}
+        if path == 'community_collector_publish_category':
+            clock.now += 2
+            return first
+        return True
+
+    with patch.object(w, 'supabase_rpc', side_effect=rpc) as mocked:
+        result = w.collect_category('ical', 'ticket')
+    assert 'publication_continuation' not in result
+    assert [call.args[0] for call in mocked.call_args_list].count('community_collector_publish_category') == 1
+    assert mocked.call_args.args[0] == 'community_collector_finish_category'
