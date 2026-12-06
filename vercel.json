@@ -143,11 +143,11 @@
   "crons": [
     {
       "path": "/api/geocode",
-      "schedule": "2-59/5 * * * *"
+      "schedule": "2,22,42 * * * *"
     },
     {
       "path": "/api/timezones",
-      "schedule": "*/5 * * * *"
+      "schedule": "12,32,52 * * * *"
     }
   ],
   "ignoreCommand": "node scripts/vercel-ignore.mjs collector"
