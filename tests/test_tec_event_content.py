@@ -75,6 +75,9 @@ def test_organizers_performers_admission_registration_audience_are_retained():
 def test_multiple_organizer_order_does_not_create_a_false_change():
     people=[{'organizer':'B','url':'https://b.example/'},{'organizer':'A','url':'https://a.example/'}]
     event=publisher()|{'organizer':people}
+    facts=original_content(event,accepted())['facts']
+    assert facts['publisher_details']['organizer_name']==['A','B']
+    assert facts['publisher_details']['organizer_url']==['https://a.example/','https://b.example/']
     assert original_content(event,accepted()) == original_content(event|{'organizer':list(reversed(people))},accepted())
 
 
