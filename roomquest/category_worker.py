@@ -592,13 +592,37 @@ class _Diagnostics:
         self.started = monotonic()
         self.phase, self.operation, self.source_id = 'dispatch', None, None
         self.reported = []
+        self.last_observation = self.started
+        self.phase_ms, self.rpc_ms = {}, {}
+        self.collecting_ical, self.timing_reported = False, False
 
     def source(self, value):
+        self.collecting_ical = (self.category == 'ical' and isinstance(value, dict)
+                                and value.get('action') == 'collect')
         identity = value.get('source_id') if isinstance(value, dict) else None
         if type(identity) is int and 0 < identity <= 9223372036854775807:
             self.source_id = identity
 
     def observe(self, phase, *, operation=None, error=None):
+        # One count/timing-only record per collected calendar, before finish.
+        # Repeated observations accumulate time rather than resetting a phase.
+        try:
+            clock = monotonic()
+            elapsed = min(120000, max(0, (clock - self.last_observation) * 1000))
+            self.phase_ms[self.phase] = self.phase_ms.get(self.phase, 0) + elapsed
+            if self.operation is not None:
+                self.rpc_ms[self.operation] = self.rpc_ms.get(self.operation, 0) + elapsed
+            self.last_observation = clock
+            if phase == 'finish' and self.collecting_ical and not self.timing_reported:
+                self.timing_reported = True
+                _LOGGER.info(json.dumps({'event': 'collector_ical_collection_timing',
+                    'source_id': self.source_id,
+                    'elapsed_ms': round(min(120000, max(0, (clock-self.started)*1000))),
+                    'phase_ms': {key: round(value) for key, value in self.phase_ms.items()},
+                    'rpc_ms': {key: round(value) for key, value in self.rpc_ms.items()}},
+                    separators=(',', ':'), sort_keys=True))
+        except Exception:
+            pass
         self.phase = phase if phase in _PHASES else 'dispatch'
         self.operation = operation if operation in _OPERATIONS else None
         if error is not None:
@@ -802,6 +826,7 @@ def collect_category(category, ticket):
     except Exception as error:
         diagnostics.report(error)
         raise
+
 
 
 

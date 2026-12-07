@@ -3693,11 +3693,13 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 host_scope = {}
                 if civic_ics or raleigh_url or portsmouth_url:
                     host_scope["allowed_hosts"] = (urlparse(source["feed_url"]).hostname,)
+                primary_started = monotonic()
                 payload = fetch_ical(
                     source["feed_url"], "text/calendar",
                     respect_robots=civic_ics or bool(raleigh_url or portsmouth_url) or mapsee or direct_ical
                     or source_key in {"mecklenburg_va_libraries", "sarpy_tourism_ne"},
                     deadline_at=deadline, **host_scope)
+                primary_finished = monotonic()
                 calendar_source = {"url": source["feed_url"], "source_key": source_key,
                                    **{key: source[key] for key in ('timezone', 'ical_optimization_enabled', 'civic_contract_version',
                                       'civic_jurisdiction_id', 'civic_jurisdiction_name') if key in source}}
@@ -3706,6 +3708,15 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                     calendar_source['calendar_subscription_version'] = 1
                 records = parse(payload, calendar_source, legacy=not mapsee,
                                 include_description=civic_ics or raleigh_ics or source_key == "independence_ia_library_family")
+                try:
+                    logging.getLogger(__name__).info(json.dumps({
+                        'event': 'collector_ical_primary_timing', 'source_key': source_key,
+                        'members': len(records),
+                        'primary_fetch_ms': max(0, round((primary_finished-primary_started)*1000)),
+                        'parse_ms': max(0, round((monotonic()-primary_finished)*1000))},
+                        separators=(',', ':')))
+                except Exception:
+                    pass
                 if direct_ical:
                     from roomquest.meetup_calendar import apply_venues, calendar_page
                     meetup_calendar = calendar_page(source["feed_url"])
