@@ -545,7 +545,8 @@ def fetch_publisher(url: str, accept: str, *, respect_robots: bool = False,
                     deadline_at: float | None = None, allowed_hosts=None,
                     follow_redirects: bool = True, calendar_form=None,
                     calendar_json=None, network_budget_seconds: float = 18,
-                    calendar_subscription: bool = False) -> str | bytes:
+                    calendar_subscription: bool = False,
+                    calendar_page_read_seconds: int | None = None) -> str | bytes:
     """Fetch an approved public source through the shared validated transport."""
     return _fetch_publisher_request(url, accept, respect_robots=respect_robots,
                                     deadline_at=deadline_at, allowed_hosts=allowed_hosts,
@@ -553,7 +554,8 @@ def fetch_publisher(url: str, accept: str, *, respect_robots: bool = False,
                                     calendar_form=calendar_form,
                                     calendar_json=calendar_json,
                                     network_budget_seconds=network_budget_seconds,
-                                    calendar_subscription=calendar_subscription)
+                                    calendar_subscription=calendar_subscription,
+                                    calendar_page_read_seconds=calendar_page_read_seconds)
 
 
 def fetch_visit_raleigh_page(url: str, *, deadline_at=None) -> str:
@@ -795,7 +797,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                              liberty_action=None, liberty_token=None,
                              follow_redirects: bool = True,
                              network_budget_seconds: float = 18,
-                             calendar_subscription: bool = False) -> str | bytes:
+                             calendar_subscription: bool = False,
+                    calendar_page_read_seconds: int | None = None) -> str | bytes:
     """Use the shared bounded transport for approved HTTPS publisher content.
 
     Keep URL/DNS validation and bounded downloads. As in upstream Udell,
@@ -806,6 +809,12 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
     if (type(network_budget_seconds) not in (int, float)
             or not 0 < network_budget_seconds <= 18):
         raise PreviewError('invalid_source_network_budget')
+    if calendar_page_read_seconds is not None and (
+            type(calendar_page_read_seconds) is not int or calendar_page_read_seconds != 12
+            or respect_robots is not True or accept != 'application/json'
+            or not re.fullmatch(r'/wp-json/tribe/events/v1/events/?', urlsplit(url).path)
+            or calendar_form is not None or calendar_json is not None):
+        raise PreviewError('invalid_calendar_page_read_budget')
     if calendar_subscription is not False:
         from roomquest.calendar_subscription import (
             is_calendar_subscription_url, valid_subscription_redirect,
@@ -1101,6 +1110,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
             try:
                 remaining = max(0.1, deadline - monotonic())
                 timeout = (min(3,remaining/2), min(7,remaining/2)) if respect_robots else (5,12)
+                if calendar_page_read_seconds is not None:
+                    timeout = (min(3,remaining/2), min(calendar_page_read_seconds,max(0.1,remaining-3)))
                 activity_before_request(current, redirect=current != url)
                 if liberty_action_id is not None:
                     response = session.post(current, data=b'[]', headers=headers,
@@ -5214,6 +5225,7 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
     operation = None
     incremental = current_snapshot()
     incremental_plan = None
+    tec_observation = None
     try:
         _observe_collection_phase(observe_phase, "fetch")
         from roomquest.registered_native_content import enabled as native_enabled, validate_record, VERSION as NATIVE_VERSION
@@ -5221,7 +5233,32 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
         deadline = min(monotonic() + 43, deadline_at or float("inf"))
         checkpoint_key = source.get("source_key")
         from roomquest import registered_html_checkpoint as registered_capture
-        if registered_capture.enabled(source):
+        from roomquest import registered_tec_checkpoint as tec_capture
+        if tec_capture.enabled(source):
+            if (not isinstance(collection_context,dict)
+                    or collection_context.get('p_category') != 'wordpress'
+                    or not isinstance(collection_context.get('p_ticket'),str)):
+                raise PreviewError('fetch_checkpoint_context_missing')
+            def tec_fetch(url,accept):
+                options = ({'calendar_page_read_seconds':12}
+                           if accept=='application/json' and re.fullmatch(
+                               r'/wp-json/tribe/events/v1/events/?',urlsplit(url).path) else {})
+                return fetch_publisher(url,accept,respect_robots=True,
+                    deadline_at=deadline-9,allowed_hosts=(urlsplit(source['feed_url']).hostname,),**options)
+            chunk=tec_capture.collect_and_save(source,tec_fetch,supabase_rpc,pacing,
+                category='wordpress',ticket=collection_context['p_ticket'],deadline_at=deadline-9)
+            if not chunk['complete']:
+                return {'complete':0,'failed':0,'staged':0,'fetch_pending':True,
+                        'external_fetch_requests':chunk['requests'],'fetch_pages_saved':chunk['checkpoint']['cursor']}
+            tec_observation={'external_fetch_requests':chunk['requests'],'fetch_pages_saved':chunk['checkpoint']['cursor']}
+            records=chunk['events']
+            samples=[{k:v for k,v in row.items() if k!='collector_event_content_v1'}
+                     for row in records[:MAX_PREVIEWS]]
+            while len(json.dumps(samples,ensure_ascii=False))>18_000:samples.pop()
+            output={'p_source_key':source['source_key'],'p_samples':samples,'p_future_count':len(records),
+                    'p_venue_count':sum(row.get('lat') is not None for row in records),
+                    'p_error':None,'p_events':records,'p_parser_capability':NATIVE_VERSION}
+        elif registered_capture.enabled(source):
             from roomquest.registered_html_spektrix import transport_hosts
             if (not isinstance(collection_context, dict)
                     or collection_context.get("p_category") != "html"
@@ -5507,6 +5544,8 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                 ical_conditional_cache.save_after_success(deadline_at=deadline)
                 completed = {"complete": 1, "failed": 0, "staged": staged,
                              "publication_required": result["publication_required"]}
+                if tec_observation is not None:
+                    completed.update(tec_observation)
                 if source.get("ical_optimization_enabled") is True:
                     # Count-only diagnostic evidence. The category worker
                     # consumes this private return field before its response;
@@ -5546,7 +5585,8 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
     else:
         supabase_rpc("community_collector_record_preview", output)
     return {"complete": int(output["p_error"] is None),
-            "failed": int(output["p_error"] is not None), "staged": staged, **failure}
+            "failed": int(output["p_error"] is not None), "staged": staged, **failure,
+            **(tec_observation or {})}
 
 
 def collect_previews(limit=4) -> dict:
@@ -5604,5 +5644,3 @@ def collect_bulk_previews(max_sources=15, concurrency=3, deadline_seconds=48) ->
                 for key in ("complete", "failed", "staged"):
                     result[key] += item[key]
     return result
-
-
