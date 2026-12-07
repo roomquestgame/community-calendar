@@ -317,7 +317,10 @@ def resolve(claim: dict, *, fetcher=None, clock=None, deadline=None) -> dict | N
     from roomquest.libcal_room_evidence import eligible, resolve_step
     from roomquest.publisher_pacing import capture_publisher_pacing
     room_claim = eligible(claim)
-    fetcher = fetcher or ((lambda url: fetch_page(url, deadline_at=deadline)) if room_claim else fetch_page)
+    # Every venue uses the lease's shared deadline. A fresh per-page 8-second
+    # deadline can never accommodate a publisher's valid 10-second crawl delay,
+    # so ordinary (including custom-domain LibCal) venues otherwise defer forever.
+    fetcher = fetcher or (lambda url: fetch_page(url, deadline_at=deadline))
     checkpoint = claim.get("room_checkpoint") or {}
     if room_claim and checkpoint:
         url = checkpoint[{1:"publisher_site", 2:"room_url", 3:"address_url"}[checkpoint["step"]]]
