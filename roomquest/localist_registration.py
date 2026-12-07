@@ -6,6 +6,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from roomquest.mapsee_adapter import MAX_PAGES, MAX_RECORDS, parse_localist
 from roomquest.collection_window import localist_dates
 
+PAGE_SIZE = 100
 
 def is_api(url):
     return urlsplit(url).path.rstrip('/') == '/api/2/events'
@@ -18,7 +19,7 @@ def endpoint(url, soup=None):
         # Only transport settings that describe the first page of our normal
         # 60-day collection can be removed without changing the scope.
         selectors = [(k, v) for k, v in args if (k, v) not in
-                     {('page', '1'), ('days', '60'), ('pp', '50')}]
+                     {('page', '1'), ('days', '60'), ('pp', '50'), ('pp', str(PAGE_SIZE))}]
         if selectors and not (len(selectors) == 1 and selectors[0][0] == 'venue_id'
                               and re.fullmatch(r'[1-9]\d{0,17}', selectors[0][1])):
             raise ValueError('localist_filter_unverified')
@@ -49,7 +50,7 @@ def collect(url, fetch, *, retain_original=False):
     seen = 0
     expected_total = None
     for page in range(1, MAX_PAGES + 1):
-        target = url + ('&' if venue else '?') + urlencode({**localist_dates(), 'pp':50, 'page':page})
+        target = url + ('&' if venue else '?') + urlencode({**localist_dates(), 'pp':PAGE_SIZE, 'page':page})
         data = json.loads(fetch(target, 'application/json'))
         meta = data.get('page') if isinstance(data, dict) else None
         if not isinstance(meta, dict) or meta.get('current') != page or type(meta.get('total')) is not int:
@@ -60,7 +61,7 @@ def collect(url, fetch, *, retain_original=False):
             raise ValueError('localist_page_count_changed')
         expected_total = meta['total']
         events = data.get('events')
-        if not isinstance(events, list) or len(events) > 50 or meta['total'] < 0:
+        if not isinstance(events, list) or len(events) > PAGE_SIZE or meta['total'] < 0:
             raise ValueError('invalid_localist_collection')
         if not events and (page != 1 or meta['total'] > 1):
             raise ValueError('invalid_localist_pagination')
