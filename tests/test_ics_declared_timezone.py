@@ -87,3 +87,40 @@ def test_reviewed_hockey_retains_actual_publisher_street_without_coordinates():
         assert other['venue_address']==''
     other={'venue_name':row['venue_name'],'venue_address':'Publisher supplied address'}
     complete_address(other,source);assert other['venue_address']=='Publisher supplied address'
+
+
+@pytest.mark.parametrize('month,hour', [('01',18), ('07',17)])
+def test_placecal_verified_provider_clock(month, hour):
+    from roomquest.registration_formats import source_key
+    url='https://placecal.org/partners/gorton-library.ics'
+    source={'url':url,'source_key':source_key(url)}
+    payload=calendar(f'2027{month}05T180000',f'2027{month}05T190000',header=None).replace('-//Test//EN','icalendar-ruby')
+    c=Calendar.from_ical(payload)
+    assert apply_declared_calendar_timezone(c,source)
+    assert c.walk('VEVENT')[0].decoded('DTSTART').astimezone(timezone.utc).hour==hour
+    assert not apply_declared_calendar_timezone(c,source)
+
+
+@pytest.mark.parametrize('url,key_valid,prodid', [
+    ('https://other.example/partners/gorton-library.ics',True,'icalendar-ruby'),
+    ('https://placecal.org/partners/gorton-library.ics?x=1',True,'icalendar-ruby'),
+    ('https://placecal.org/partners/gorton-library.ics',False,'icalendar-ruby'),
+    ('https://placecal.org/partners/gorton-library.ics',True,'other'),
+])
+def test_placecal_clock_requires_provider_contract(url,key_valid,prodid):
+    from roomquest.registration_formats import source_key
+    c=Calendar.from_ical(calendar(header=None).replace('-//Test//EN',prodid))
+    before=c.to_ical()
+    assert not apply_declared_calendar_timezone(c,{'url':url,'source_key':source_key(url) if key_valid else 'wrong'})
+    assert c.to_ical()==before
+
+
+def test_placecal_registration_and_collection_use_same_clock():
+    from roomquest.registration_formats import source_key
+    url='https://placecal.org/partners/gorton-library.ics'
+    start=(datetime.now(timezone.utc)+timedelta(days=3)).replace(hour=18,minute=0,second=0,microsecond=0)
+    payload=calendar(start.strftime('%Y%m%dT%H%M%S'),(start+timedelta(hours=1)).strftime('%Y%m%dT%H%M%S'),header=None).replace('-//Test//EN','icalendar-ruby')
+    assert probe(url,payload,'ical')
+    rows=parse(payload,{'feed_url':url,'source_key':source_key(url)},legacy=True)
+    assert len(rows)==1 and rows[0]['timezone']=='Europe/London'
+    assert rows[0]['id']=='test'
