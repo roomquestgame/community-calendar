@@ -53,6 +53,33 @@ def test_no_publisher_request_for_unknown_or_used_ticket():
         fetch.assert_not_called()
 
 
+@pytest.mark.parametrize('unbounded', [False, True])
+def test_native_adapter_pacing_yields_retry_with_observed_wait(unbounded):
+    from roomquest.publisher_pacing import observe_crawl_delay, observe_retry_after
+    url='https://calendar.example.org/api/2/events'
+    def deferred(*_args, **_kwargs):
+        observe_crawl_delay('60')
+        observe_retry_after('not-a-date' if unbounded else '120')
+        raise ValueError('publisher_pacing_deferred')
+    with patch('roomquest.feed_registration.supabase_rpc', side_effect=[{'url':url},True]) as rpc, \
+         patch('roomquest.feed_registration.fetch_publisher', return_value='{}'), \
+         patch('roomquest.feed_registration.classify', return_value={
+             'p_outcome':'verified','p_type':'localist','p_endpoint':url}), \
+         patch('roomquest.localist_registration.collect', side_effect=deferred):
+        result=register('ticket')
+    finished=rpc.call_args.args[1]
+    if unbounded:
+        assert result=={'outcome':'review'}
+        assert finished['p_reason']=='publisher_wait_requires_review'
+        assert 'p_retry_seconds' not in finished
+    else:
+        assert result=={'outcome':'retry'}
+        assert finished['p_reason']=='publisher_pacing_deferred'
+        assert finished['p_retry_seconds']==120
+        assert finished['p_type']=='localist'
+    assert finished['p_ticket']=='ticket'
+
+
 def test_production_entrypoint_dispatches_registration_before_preview():
     import importlib.util
     from pathlib import Path

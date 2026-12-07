@@ -769,6 +769,18 @@ def register(ticket):
             and result.get('p_reason') in {'html_adapter_needed', 'no_reusable_calendar'}):
         from roomquest.calendar_profile_signals import annotate_unsupported
         result = annotate_unsupported(result, body)
+    # Native adapters also surface local transport waits as ValueError. Those
+    # pass through extraction_hold rather than the PreviewError handler above.
+    # Preserve the observed publisher wait in either path; no parser success or
+    # manual-review decision follows from a pacing deferral.
+    if (result.get('p_outcome') == 'review'
+            and result.get('p_reason') == 'publisher_pacing_deferred'):
+        if pacing['wait_unbounded']:
+            result = review('publisher_wait_requires_review')
+        else:
+            result = {**result, 'p_outcome': 'retry',
+                      'p_retry_seconds': max(pacing['retry_after_seconds'],
+                                             pacing['crawl_delay_seconds'])}
     # Do not label a source as requiring human review just because it is
     # empty or lacks a supported extraction adapter today.
     result = auto_defer_nonactionable(result)
