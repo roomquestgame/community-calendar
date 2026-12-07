@@ -348,8 +348,9 @@ def parse_tribe(data, *, strict_public=False, retain_description=False, utc_defa
                     if facts is not None:
                         r["collector_event_content_v1"] = facts
             else:
-                from roomquest.registered_native_content import image_candidate
-                r['image_url'] = image_candidate(e.get('image'), r['event_url'])
+                from roomquest.registered_native_content import image_candidate, html_image_candidate
+                r['image_url'] = (image_candidate(e.get('image'), r['event_url'])
+                                  or html_image_candidate(e.get('description'), r['event_url']))
                 if retain_description:
                     from roomquest.event_description import description
                     value = e.get("description")

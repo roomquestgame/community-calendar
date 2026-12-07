@@ -144,6 +144,63 @@ def image_candidate(value, base_url='', *, _depth=0):
     return candidate if native_url(candidate) else None
 
 
+def html_image_candidate(value, base_url=''):
+    """One unambiguous event-owned picture from an already-fetched narrative.
+
+    No page traversal, network request, CSS scan or generic site artwork.
+    Responsive/lazy attributes belong to the same native image element.
+    """
+    if not isinstance(value, str) or '<' not in value:
+        return None
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(value[:50_000], 'html.parser')
+    for tag in soup.select('script,style,template,noscript,nav,aside,footer'):
+        tag.decompose()
+
+    def responsive(text):
+        if not isinstance(text, str):
+            return None
+        options = []
+        for part in text.split(',')[:5]:
+            match = re.fullmatch(r'\s*(\S+)\s+(\d+)(w|x)\s*', part)
+            if match:
+                url, size, unit = match.groups()
+                if candidate := image_candidate(url, base_url):
+                    options.append((int(size), candidate))
+        return max(options)[1] if options else None
+
+    def picture(tag):
+        dimensions = {k: tag[k] for k in ('width', 'height') if tag.has_attr(k)}
+        for attribute in ('data-src', 'data-lazy-src', 'src'):
+            if candidate := image_candidate({'url': tag.get(attribute), **dimensions}, base_url):
+                return candidate
+        for field, minimum in (('width', 160), ('height', 90)):
+            if field in dimensions:
+                try:
+                    if isinstance(dimensions[field], bool) or int(dimensions[field]) < minimum:
+                        return None
+                except (TypeError, ValueError, OverflowError):
+                    return None
+        return responsive(tag.get('data-srcset') or tag.get('srcset'))
+
+    candidates = set()
+    for tag in soup.select('img,picture')[:10]:
+        if tag.name == 'img' and tag.find_parent('picture') is not None:
+            continue
+        if tag.name == 'picture':
+            img = tag.find('img')
+            candidate = picture(img) if img else None
+            if candidate is None:
+                sources = {u for source in tag.select('source')[:3]
+                           if (u := responsive(source.get('srcset')))}
+                candidate = sources.pop() if len(sources) == 1 else None
+        else:
+            candidate = picture(tag)
+        if candidate:
+            candidates.add(candidate)
+    return candidates.pop() if len(candidates) == 1 else None
+
+
 def retain_html_schedule(row, title, start, end, *, local_clock, event_url=None, **venue_facts):
     """Capture the publisher's occurrence before footer and reviewed venue enrichment."""
     clock = 'local' if local_clock else 'utc'
@@ -178,7 +235,7 @@ def attach(row, source, *, description_value=None, image_value=None, evidence_ur
     from roomquest.event_description import description
     # Bound authentic text rather than rejecting the entire calendar.
     text = description(description_value, limit=MAX_DESCRIPTION)
-    candidate = image_candidate(image_value, evidence)
+    candidate = image_candidate(image_value, evidence) or html_image_candidate(description_value, row['event_url'])
     if detail and 'collector_event_content_v1' in row:
         envelope = row['collector_event_content_v1']
         envelope['event_id'] = row['id']

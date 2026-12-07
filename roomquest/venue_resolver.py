@@ -539,7 +539,6 @@ def run_triggered(ticket, *, oidc_token, database=None):
 def run_pipeline(*, oidc_token=None) -> dict:
     """Run geocoding first; optional venue/photo stages cannot block it."""
     from roomquest.forward_geocoder import run_batch as geocode_batch
-    from roomquest.event_media import dedicated_media_ready, run_batch as photo_batch
     from datetime import datetime, timezone
 
     start = monotonic()
@@ -568,19 +567,9 @@ def run_pipeline(*, oidc_token=None) -> dict:
         result["geocoder"] = {"stop_reason": "stage_failed"}
 
     if phase == 2:
-        try:
-            if deadline - monotonic() < 4:  # Capability RPC timeout.
-                result["photos"] = {"stop_reason": "deadline"}
-            elif dedicated_media_ready():
-                result["photos"] = {"stop_reason": "dedicated_worker"}
-            else:
-                # Recheck after the capability RPC, reserving up to three
-                # four-second completion RPCs for the legacy batch.
-                result["photos"] = optional_stage(photo_batch, 38, 12)
-        except Exception:
-            result["photos"] = {"stop_reason": "stage_failed"}
+        result["photos"] = {"stop_reason": "image_discovery_retired"}
     # Every cron tick can use its remaining budget for one deterministic lease.
-    # The geocoder and legacy photo phases keep their budgets and order.
+    # Geocoding stays first; retired image discovery performs no RPC or fetch.
     try:
         def run_venue(*, deadline_seconds):
             return run_batch(deadline_seconds=deadline_seconds, oidc_token=oidc_token)
