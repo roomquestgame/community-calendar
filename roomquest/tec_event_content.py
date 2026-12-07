@@ -111,7 +111,11 @@ def original_content(event, row):
         if people[0][0]: details['organizer_name'] = people[0][0]
         if people[0][1]: details['organizer_url'] = people[0][1]
     elif people:
-        details['organizers'] = [{'name': name or None, 'url': url or None} for name, url in people]
+        # Existing SQL contract accepts ordered publisher-detail values. Keep
+        # parallel arrays in its established name/URL fields, avoiding a new
+        # unsupported key while retaining each original publisher pair.
+        details['organizer_name'] = [name or None for name, _ in people]
+        details['organizer_url'] = [url or None for _, url in people]
     performers = event.get('performer') or event.get('performers')
     if isinstance(performers, (str, dict)): performers = [performers]
     if isinstance(performers, list):
