@@ -98,7 +98,180 @@
       "streetAddress": "300 W. Briarcliff Road",
       "addressLocality": "Bolingbrook",
       "addressRegion": "IL",
-      "postalCode": "60440"
+      "postalCode": "60440",
+      "requires_occurrence_room": true,
+      "reviewed_occurrence_rooms": {
+        "https://fountaindale.libnet.info/event/17072885": {
+          "starts_at": "2026-12-07T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17632330": {
+          "starts_at": "2026-12-07T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Storytime Room"
+        },
+        "https://fountaindale.libnet.info/event/17072886": {
+          "starts_at": "2026-12-08T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17072887": {
+          "starts_at": "2026-12-09T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17632403": {
+          "starts_at": "2026-12-09T22:00:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room B"
+        },
+        "https://fountaindale.libnet.info/event/17072888": {
+          "starts_at": "2026-12-10T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17072889": {
+          "starts_at": "2026-12-11T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17072890": {
+          "starts_at": "2026-12-12T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17072891": {
+          "starts_at": "2026-12-13T06:00:00+00:00",
+          "title": "Family Winter Selfies",
+          "room": "Studio 300"
+        },
+        "https://fountaindale.libnet.info/event/17779321": {
+          "starts_at": "2026-12-14T22:00:00+00:00",
+          "title": "Cardboard Gingerbread Houses",
+          "room": "Group Collaboration Room F"
+        },
+        "https://fountaindale.libnet.info/event/17632454": {
+          "starts_at": "2026-12-16T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Storytime Room"
+        },
+        "https://fountaindale.libnet.info/event/17654874": {
+          "starts_at": "2026-12-21T19:45:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17632472": {
+          "starts_at": "2026-12-23T19:45:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17761442": {
+          "starts_at": "2026-12-26T06:00:00+00:00",
+          "title": "Take-It Make-It",
+          "room": "3rd Floor Service Desk"
+        },
+        "https://fountaindale.libnet.info/event/17632484": {
+          "starts_at": "2026-12-28T19:45:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room B"
+        },
+        "https://fountaindale.libnet.info/event/16436101": {
+          "starts_at": "2026-12-29T23:00:00+00:00",
+          "title": "Representative Avelar Drop-in Hours",
+          "room": "Lobby"
+        },
+        "https://fountaindale.libnet.info/event/17632510": {
+          "starts_at": "2026-12-30T16:45:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17632522": {
+          "starts_at": "2027-01-04T18:30:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/15694537": {
+          "starts_at": "2027-01-07T18:00:00+00:00",
+          "title": "Representative Avelar Drop-in Hours",
+          "room": "Lobby"
+        },
+        "https://fountaindale.libnet.info/event/17632943": {
+          "starts_at": "2027-01-07T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Creativity Park"
+        },
+        "https://fountaindale.libnet.info/event/17647173": {
+          "starts_at": "2027-01-11T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Storytime Room"
+        },
+        "https://fountaindale.libnet.info/event/17762420": {
+          "starts_at": "2027-01-12T06:00:00+00:00",
+          "title": "Take-It Make-It",
+          "room": "3rd Floor Service Desk"
+        },
+        "https://fountaindale.libnet.info/event/17632949": {
+          "starts_at": "2027-01-12T23:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Creativity Park"
+        },
+        "https://fountaindale.libnet.info/event/17632342": {
+          "starts_at": "2027-01-13T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Storytime Room"
+        },
+        "https://fountaindale.libnet.info/event/17632319": {
+          "starts_at": "2027-01-14T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room B"
+        },
+        "https://fountaindale.libnet.info/event/17813453": {
+          "starts_at": "2027-01-18T19:00:00+00:00",
+          "title": "Mush! Sled Dog Racing",
+          "room": "Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17813455": {
+          "starts_at": "2027-01-18T21:00:00+00:00",
+          "title": "Mush! Sled Dog Racing",
+          "room": "Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17632953": {
+          "starts_at": "2027-01-20T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Meeting Room A"
+        },
+        "https://fountaindale.libnet.info/event/17632955": {
+          "starts_at": "2027-01-21T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Creativity Park"
+        },
+        "https://fountaindale.libnet.info/event/17632957": {
+          "starts_at": "2027-01-25T22:00:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Storytime Room"
+        },
+        "https://fountaindale.libnet.info/event/17632967": {
+          "starts_at": "2027-02-01T16:30:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Services Department"
+        },
+        "https://fountaindale.libnet.info/event/17816205": {
+          "starts_at": "2027-02-01T17:00:00+00:00",
+          "title": "Bessie Coleman's School of Little Aviators",
+          "room": "Childrens Services Department"
+        },
+        "https://fountaindale.libnet.info/event/17632447": {
+          "starts_at": "2027-02-01T19:30:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Creativity Park"
+        },
+        "https://fountaindale.libnet.info/event/17632428": {
+          "starts_at": "2027-02-03T22:15:00+00:00",
+          "title": "Teen Volunteering",
+          "room": "Vortex & Childrens Creativity Park"
+        }
+      }
     },
     {
       "source_key": "municipal_mapsee_88ab9681b503b9f0e4b55801",
