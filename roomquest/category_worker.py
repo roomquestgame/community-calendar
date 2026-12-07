@@ -670,6 +670,9 @@ def collect_category(category, ticket):
                                 'observe_phase': diagnostics.observe}
                 if isinstance(source.get('incremental_snapshot'), dict):
                     process_args['collection_context'] = args
+                from roomquest import registered_tec_checkpoint
+                if category == 'wordpress' and registered_tec_checkpoint.enabled(source):
+                    process_args['collection_context'] = args
                 if national_feed_worker.handles(source):
                     process_args['collection_context'] = args
                     process_args['publisher_handoff'] = publisher_handoff
@@ -799,5 +802,6 @@ def collect_category(category, ticket):
     except Exception as error:
         diagnostics.report(error)
         raise
+
 
 
