@@ -45,13 +45,34 @@ def calendar_building_name(value: str) -> str | None:
         return None
     room, building = (words(part) for part in value.split(',', 1))
     room_words = {'main', 'library', 'meeting', 'conference', 'community', 'room',
-                  'auditorium', 'hall', 'the', 'at', 'in'}
+                  'auditorium', 'hall', 'the', 'at', 'in', 'history', 'study',
+                  'reading', 'computer', 'training', 'makerspace', 'commons'}
+    # A room can carry its own library's name (Example History Room), but
+    # another branch/building name must never become that library's address.
+    room_words |= set(building.split()) - {'public', 'community', 'library'}
     if (not room or not set(room.split()) <= room_words
-            or not set(room.split()) & {'room', 'auditorium', 'hall'}
+            or not set(room.split()) & {'room', 'auditorium', 'hall', 'makerspace', 'commons'}
             or not building.endswith(' library') or len(building) > 100
             or not set(building.split()) - {'the', 'public', 'community', 'library'}):
         return None
     return building
+
+
+def calendar_physical_building(value: str) -> str | None:
+    """Preserve an explicit physical host ahead of an administrative campus."""
+    if not isinstance(value, str) or value.count(',') != 1:
+        return None
+    place, campus = (words(part) for part in value.split(',', 1))
+    if not campus.endswith(' library'):
+        return None
+    # 'Room at X, Y Library' explicitly names X as the physical host.
+    match = re.fullmatch(r'[a-z ]+ room at (.+)', place)
+    building = match[1] if match else place
+    if (not re.fullmatch(r'.+ (?:building|complex|center|centre)', building)
+            or len(building) > 100
+            or not set(building.split()) - {'the', 'community', 'building', 'complex', 'center', 'centre'}):
+        return None
+    return re.sub(r'\brec\b', 'recreation', building)
 
 
 def venue_matches(expected: str, actual: str) -> bool:
@@ -59,6 +80,9 @@ def venue_matches(expected: str, actual: str) -> bool:
     building = calendar_building_name(expected)
     if building and venue_matches(building, actual):
         return True
+    physical = calendar_physical_building(expected)
+    if physical:
+        return words(actual) in (physical, words(expected))
     a, b = words(expected).replace('free public library', 'public library'), words(actual).replace('free public library', 'public library')
     generic = {"meeting", "room", "floor", "hall", "building", "campus", "library",
                "center", "centre", "community", "the", "at", "and", "of", "public"}
@@ -189,6 +213,20 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
         candidates.append({'address': native_address, 'evidence_url': url,
                            'evidence_name': expected, 'method': 'venue_contact'})
     from roomquest.ical_venue_address import complete_us_street
+    # A named directory card binds its own street, even when the page header
+    # and global contact block describe the directory's administrative office.
+    for block in soup.select('.card-content')[:40]:
+        headings = block.select('h1,h2,h3,h4')
+        if len(headings) != 1 or words(headings[0].get_text(' ', strip=True)) != words(expected):
+            continue
+        for link in block.select('a[title]')[:20]:
+            label = words(link.get('title'))
+            if label not in {'map of ' + words(expected), 'link to google map to ' + words(expected)}:
+                continue
+            address = complete_us_street(', '.join(link.stripped_strings))
+            if address:
+                candidates.append({'address': address, 'evidence_url': url,
+                                   'evidence_name': expected, 'method': 'venue_contact'})
     # Municipal contact cards bind a displayed place name to its address.
     # Read that card, rather than another department's global footer.
     for block in soup.select('.info')[:30]:
@@ -197,7 +235,7 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
         if (not names or len(addresses) != 1
                 or any(not venue_matches(expected, name.get_text(' ', strip=True)) for name in names)):
             continue
-        address = complete_us_street(', '.join(addresses[0].stripped_strings))
+        address = complete_us_street(', '.join(part.strip(' ,') for part in addresses[0].stripped_strings))
         if address:
             candidates.append({'address': address, 'evidence_url': url,
                                'evidence_name': expected, 'method': 'venue_contact'})
