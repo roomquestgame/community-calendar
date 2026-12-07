@@ -185,9 +185,9 @@ def test_think_retains_reviewed_narrative_with_bounded_safe_text(length):
     assert row['description'] == narrative[:12000]
     for field in ('id', 'title', 'starts_at', 'ends_at', 'event_url', 'venue_address', 'timezone'):
         assert row.get(field) == original.get(field)
-    # The source-specific repair cannot relax unrelated TEC feeds.
-    generic, = parse_tribe({'events': [item]}, strict_public=True, retain_description=True)
-    assert generic['description'] == narrative[:2000]
+    # Both the reviewed and general TEC paths preserve the same bounded narrative.
+    generic, = parse_tribe({'events': [item]}, strict_public=True)
+    assert generic['description'] == narrative[:12000]
 
 
 @pytest.mark.parametrize('key', ['unleashcb_ia','visit_mason_city_ia','think_iowa_city_ia'])

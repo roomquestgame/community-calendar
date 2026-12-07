@@ -300,7 +300,7 @@ def collect_think(source, fetch, *, deadline_at=None, now=None):
                 if (timestamp(item.get('utc_start_date'), 'UTC') != start
                         or timestamp(item.get('utc_end_date'), 'UTC') != end):
                     raise ValueError('publisher_schedule_conflict')
-                parsed = parse_tribe({'events': [item]}, strict_public=True, retain_description=True)
+                parsed = parse_tribe({'events': [item]}, strict_public=True)
                 if not parsed:
                     continue
                 row = parsed[0]

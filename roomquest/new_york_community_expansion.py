@@ -567,7 +567,7 @@ def _row(key, item, body, place):
             utc_start_date=item['starts_at'], utc_end_date=item['ends_at'],
             categories=[{'name': name} for name in item['categories']],
             venue=dict(venue=venue[0], address=street, city=city, state='NY',
-                       geo_lat=point[0], geo_lng=point[1]))]}, strict_public=True, retain_description=False)
+                       geo_lat=point[0], geo_lng=point[1]))]}, strict_public=True)
         if len(parsed) != 1:
             raise ValueError('nyc_community_detail_changed')
         row = parsed[0]

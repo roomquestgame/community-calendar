@@ -383,9 +383,7 @@ def _tribe(key, fetch, deadline, now):
             if len(seen) != total:
                 raise ValueError("independent_venue_incomplete_snapshot")
             break
-    # Reuse the shared factual parser, then explicitly map the complete native
-    # description. Its general 2k description helper is deliberately not used.
-    rows = parse_tribe({"events": accepted}, strict_public=True, retain_description=False)
+    rows = parse_tribe({"events": accepted}, strict_public=True)
     parsed_ids = {row["id"] for row in rows}
     for item in accepted:
         identity = str(item["id"])

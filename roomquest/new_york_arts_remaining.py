@@ -300,7 +300,7 @@ def _commonpoint(fetch, deadline, now):
             except ValueError as exc:
                 _held(COMMONPOINT, item.get("id"), str(exc))
                 continue
-            parsed = parse_tribe({"events": [item]}, strict_public=True, retain_description=False)
+            parsed = parse_tribe({"events": [item]}, strict_public=True)
             if len(parsed) != 1:
                 continue
             row = parsed[0]

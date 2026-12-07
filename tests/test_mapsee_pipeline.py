@@ -77,13 +77,13 @@ class MapseeTests(unittest.TestCase):
         self.assertEqual(r["ends_at"],end.isoformat())
 
     def test_localist_every_explicit_occurrence_and_only_event_coordinates(self):
-        d={"events":[{"event":{"id":123,"title":"Actual Walk","description":"Do not copy",
+        d={"events":[{"event":{"id":123,"title":"Actual Walk","description_text":"   ","description":"A guided walk.",
             "location_name":"Actual Park","address":"123 Main St, Raleigh, NC", "localist_url":"https://publisher.example.org/walk",
             "geo":{"latitude":"35.78","longitude":"-78.64"},"event_instances":[
                 {"event_instance":{"start":self.iso}}, {"event_instance":{"start":(self.start+timedelta(days=1)).isoformat()}}]}}]}
         rows=parse_localist(d)
         self.assertEqual(len(rows),2);self.assertEqual(rows[0]["lat"],35.78)
-        self.assertNotIn("description",rows[0])
+        self.assertTrue(all(row['description'] == 'A guided walk.' for row in rows))
         d["events"][0]["event"]["geo"]={}
         self.assertIsNone(parse_localist(d)[0]["lat"])
 
@@ -97,16 +97,18 @@ class MapseeTests(unittest.TestCase):
         self.assertEqual(rows[0]["image_url"],"https://publisher.example.org/image.jpg")
 
     def test_wordpress_utc_and_squarespace_and_open_data(self):
-        d={"events":[{"id":4,"title":"Actual Workshop","utc_start_date":self.start.strftime("%Y-%m-%d %H:%M:%S"),
+        d={"events":[{"id":4,"title":"Actual Workshop","description":"<p>Build a cart.</p>","utc_start_date":self.start.strftime("%Y-%m-%d %H:%M:%S"),
            "url":"https://publisher.example.org/workshop","venue":{"venue":"Actual Hall","address":"123 Main St","city":"Raleigh","state":"NC","zip":"27601"}}]}
         rows=parse_tribe(d);self.assertIn("Raleigh, NC",rows[0]["venue_address"])
+        self.assertEqual(rows[0]["description"],"Build a cart.")
         d={"upcoming":[{"id":"4","title":"Actual Cleanup","startDate":int(self.start.timestamp()*1000),
           "fullUrl":"/events/cleanup","location":{"addressTitle":"Actual Park","addressLine1":"123 Main St","addressLine2":"Raleigh, NC"}}]}
         rows=parse_squarespace(d,"https://publisher.example.org/events")
         self.assertEqual(rows[0]["event_url"],"https://publisher.example.org/events/cleanup")
-        rows=parse_open_data([{"name":"Actual Cleanup","start":self.iso,"street":"123 Main St, Raleigh, NC","link":"https://publisher.example.org/cleanup"}],
-            {"map":{"title":"name","start":"start","address":"street","url":"link"}})
+        rows=parse_open_data([{"name":"Actual Cleanup","program_notes":"<p>Learn from local artists.</p>", "start":self.iso,"street":"123 Main St, Raleigh, NC","link":"https://publisher.example.org/cleanup"}],
+            {"map":{"title":"name","start":"start","address":"street","url":"link","description":"program_notes"}})
         self.assertEqual(len(rows),1);self.assertIsNone(rows[0]["lat"])
+        self.assertEqual(rows[0]["description"],"Learn from local artists.")
 
     def test_wordpress_compatibility_preserves_explicit_iana_timezone(self):
         begin = self.start.replace(microsecond=0)

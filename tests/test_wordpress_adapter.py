@@ -189,9 +189,9 @@ class ParksTests(unittest.TestCase):
   for key in ('madison_county_parks_ia','nebraska_game_parks','municipal_mapsee_fixture'):
    rows=collect({'source_key':key,'feed_url':'https://venue.example.org'},lambda *_:json.dumps({'events':[e]}))
    self.assertEqual(rows[0]['description'],'Learn & build.\nBring tools.')
-  e['description']='x'*2100
+  e['description']='x'*12001
   rows=collect({'source_key':'madison_county_parks_ia','feed_url':'https://venue.example.org'},lambda *_:json.dumps({'events':[e]}))
-  self.assertEqual(len(rows[0]['description']),2000)
+  self.assertEqual(len(rows[0]['description']),12000)
  def test_madison_missing_or_malformed_prose_is_not_invented(self):
   source={'source_key':'madison_county_parks_ia','feed_url':'https://venue.example.org'}
   for value in (None,''):
