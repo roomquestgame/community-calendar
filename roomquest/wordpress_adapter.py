@@ -382,6 +382,8 @@ def collect(source, fetch, *, deadline_at=None):
             raise ValueError('source_record_limit')
         if inventory is not None:
             inventory.page(payload, page)
+        from copy import deepcopy
+        original_events = deepcopy(payload['events'])
         if native_content:
             # parse_tribe normalizes a multi-venue array to blank. Preserve its ambiguity.
             ambiguous_venue_ids.update(str(item.get('id')) for item in payload['events']
@@ -440,6 +442,8 @@ def collect(source, fetch, *, deadline_at=None):
                                 retain_description=True,
                                 utc_default_zone=utc_default_zone,
                                 native_source=source if native_content else None, poster_evidence=poster_evidence)
+        from roomquest.tec_event_content import retain
+        retain(parsed_rows, original_events)
         if hampton_url:
             parsed_rows = [_hampton_venue(source_key, row) for row in parsed_rows]
         if rosemont:
