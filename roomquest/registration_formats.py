@@ -185,7 +185,7 @@ def probe(url, body, kind):
         elif kind == 'wordpress':
             from roomquest.reviewed_venue_addresses import complete_tec_venues
             payload = complete_tec_venues(json.loads(body), {'url': url, 'source_key': source_key(url)})
-            rows = parse_tribe(payload, strict_public=True, retain_description=True,
+            rows = parse_tribe(payload, strict_public=True,
                                utc_default_zone=TRIBE_UTC_DEFAULT_ZONES.get(source_key(url)))
         else:
             return True  # collection_evidence already ran the family parser

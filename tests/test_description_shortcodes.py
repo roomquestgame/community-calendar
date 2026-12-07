@@ -254,7 +254,7 @@ def test_wordpress_parser_uses_shared_cleaning_before_its_existing_limit():
     narrative = ('Synthetic fixture: teams answer local history questions. ' * 60).strip()
     raw = _HURRDAT_DIVI_PREFIX * 3 + narrative + _HURRDAT_DIVI_SUFFIX * 3
     row, = parse_tribe({'events': [_hurrdat_item(raw)]},
-                      strict_public=True, retain_description=True)
+                      strict_public=True)
     assert row['description'] == narrative[:12000]
 
 
@@ -283,4 +283,4 @@ def test_wordpress_description_validation_error_is_unchanged(invalid):
 
     with pytest.raises(ValueError, match='^invalid_wordpress_description$'):
         parse_tribe({'events': [_hurrdat_item(invalid)]},
-                    strict_public=True, retain_description=True)
+                    strict_public=True)

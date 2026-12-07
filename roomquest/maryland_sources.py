@@ -230,7 +230,7 @@ def collect_wordpress(source, fetch, *, now=None):
             continue
         if ends <= now:
             continue
-        row = parse_tribe({'events': [item]}, strict_public=True, retain_description=True)
+        row = parse_tribe({'events': [item]}, strict_public=True)
         if not row:
             continue
         row = row[0]

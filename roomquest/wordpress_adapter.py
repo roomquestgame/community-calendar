@@ -439,7 +439,6 @@ def collect(source, fetch, *, deadline_at=None):
         payload = complete_tec_venues(payload, source)
         parsed_rows = parse_tribe(payload, strict_public=public_calendar or reading_room or bool(hampton_url) or ncma or source.get("source_key") in
                                   ("madison_county_parks_ia", "nebraska_game_parks", ROSEMONT_KEY, jpb_basketball.KEY, hurrdat_calendar.KEY),
-                                retain_description=True,
                                 utc_default_zone=utc_default_zone,
                                 native_source=source if native_content else None, poster_evidence=poster_evidence)
         from roomquest.tec_event_content import retain

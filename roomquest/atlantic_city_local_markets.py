@@ -290,9 +290,7 @@ def _tribe(fetch, deadline, now):
             if len(seen) != total:
                 raise ValueError("local_markets_incomplete_snapshot")
             break
-    # Reuse the established TEC factual parser without its general 2k body
-    # helper. The complete native narrative is explicitly mapped afterward.
-    rows = parse_tribe({"events": accepted}, strict_public=True, retain_description=False)
+    rows = parse_tribe({"events": accepted}, strict_public=True)
     parsed = {r["id"] for r in rows}
     for item in accepted:
         identity = str(item["id"])

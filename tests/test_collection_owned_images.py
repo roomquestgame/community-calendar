@@ -39,7 +39,7 @@ def test_embedded_binary_is_not_a_relative_image_url(field):
 
 def test_wordpress_description_image_is_not_dropped_when_featured_field_absent():
  payload={'id':42,'title':'Community workshop','status':'publish','event_status':'scheduled','timezone':'America/New_York','start_date':'2030-01-10 10:00:00','end_date':'2030-01-10 12:00:00','utc_start_date':'2030-01-10 15:00:00','utc_end_date':'2030-01-10 17:00:00','url':BASE,'image':None,'venue':{'venue':'Actual Hall','address':'12 Main St','city':'Raleigh','state':'NC','geo_lat':35.8,'geo_lng':-78.6}};payload['description']='<p>Make a creation.</p><img data-src="/images/workshop.jpg">'
- [row]=parse_tribe({'events':[payload]},retain_description=True)
+ [row]=parse_tribe({'events':[payload]})
  assert row['image_url']==PIC
  assert row['description']=='Make a creation.'
 

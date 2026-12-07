@@ -337,7 +337,7 @@ def _tribe(key, fetch, deadline, now):
                 continue
             native_venue = item.get("venue") if isinstance(item.get("venue"), dict) else {}
             reviewed = dict(item, venue=venue)
-            parsed = parse_tribe({"events": [reviewed]}, strict_public=True, retain_description=False)
+            parsed = parse_tribe({"events": [reviewed]}, strict_public=True)
             if not parsed:
                 continue
             if len(parsed) != 1:

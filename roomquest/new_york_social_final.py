@@ -533,7 +533,7 @@ def _bronx(payload, now):
             continue
         copy = deepcopy(native)
         copy["venue"].update(address="216 West 238th Street", city="Bronx", state="NY", zip="10463")
-        parsed = parse_tribe({"events": [copy]}, strict_public=True, retain_description=True)
+        parsed = parse_tribe({"events": [copy]}, strict_public=True)
         if not parsed:
             _hold(diagnostics, str(native.get("id")), "publisher_nonpublic_or_expired", url=native.get("url"))
             continue

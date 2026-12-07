@@ -18,6 +18,8 @@ from time import monotonic
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from roomquest.event_description import description
+
 logger = logging.getLogger(__name__)
 
 MAX_RECORDS = 500
@@ -134,10 +136,13 @@ def parse_localist(data, *, registered=False, retain_original=False):
                 geo.get("city", "") if registered else "",event.get("localist_url") or event.get("url"),identity,
                 ", ".join(x.get("name","") for x in (event.get("filters") or {}).get("event_types",[]) if isinstance(x,dict)),
                 geo.get("latitude"),geo.get("longitude"),event.get("timezone"),publisher_geo=registered)
-            if r and registered:
-                from roomquest.event_description import description
-                r['description'] = description(event.get('description_text') or event.get('description'))
             if r:
+                r['description'] = ''
+                for field in ('description_text', 'description'):
+                    value = event.get(field)
+                    if isinstance(value, str) and (body := description(value)):
+                        r['description'] = body
+                        break
                 from roomquest.registered_native_content import image_candidate
                 r['image_url'] = image_candidate(event.get('photo_url'), r['event_url'])
             if r and retain_original:
@@ -271,7 +276,7 @@ def _tribe_original_content(event, venue, row, zone):
     }}
 
 
-def parse_tribe(data, *, strict_public=False, retain_description=False, utc_default_zone=None,
+def parse_tribe(data, *, strict_public=False, utc_default_zone=None,
                 native_source=None, poster_evidence=None):
     # The same upstream Tribe parser used by Udell, with UTC dates and complete
     # event addresses retained rather than inferred from the publisher's city.
@@ -351,14 +356,10 @@ def parse_tribe(data, *, strict_public=False, retain_description=False, utc_defa
                 from roomquest.registered_native_content import image_candidate, html_image_candidate
                 r['image_url'] = (image_candidate(e.get('image'), r['event_url'])
                                   or html_image_candidate(e.get('description'), r['event_url']))
-                if retain_description:
-                    from roomquest.event_description import description
-                    value = e.get("description")
-                    if value is not None and not isinstance(value, str):
-                        raise ValueError("invalid_wordpress_description")
-                    # Use the shared bounded narrative contract.
-                    # Missing publisher prose stays empty; never copy title/category.
-                    r["description"] = description(value)
+                value = e.get('description')
+                if value is not None and not isinstance(value, str):
+                    raise ValueError('invalid_wordpress_description')
+                r['description'] = description(value)
             if strict_public and tz_name:
                 r["timezone"] = tz_name
             elif isinstance(zone, ZoneInfo):
@@ -398,7 +399,11 @@ def parse_open_data(data,config):
         # Keep the dataset's actual URL if a public structured-data record has
         # no individual link. Never synthesize a publisher/event detail path.
         r=record(get("title"),get("start"),get("end"),get("venue"),get("address"),get("city"),get("url") or config.get("publisher_url"),get("id"),get("category"),lat,lng,config.get("timezone"))
-        if r:out.append(r)
+        if r:
+            value = e.get(mapping.get('description', 'description'))
+            if isinstance(value, str):
+                r['description'] = description(value)
+            out.append(r)
     return out
 
 

@@ -152,7 +152,7 @@ def tribe_event(image):
 @pytest.mark.parametrize('strict', [False, True])
 @pytest.mark.parametrize('image', [PICTURE, {'url': '/images/workshop.jpg', 'width': 1200, 'height': 800}])
 def test_wordpress_native_featured_image_survives_common_parser(strict, image):
-    [row] = parse_tribe({'events': [tribe_event(image)]}, strict_public=strict, retain_description=True)
+    [row] = parse_tribe({'events': [tribe_event(image)]}, strict_public=strict)
     assert row['image_url'] == PICTURE
     assert row['id'] == '42'
     assert row['starts_at'] == START.isoformat()
@@ -162,7 +162,7 @@ def test_wordpress_native_featured_image_survives_common_parser(strict, image):
 
 @pytest.mark.parametrize('empty', [False, None, '', {'url': False}, {'url': ''}, {'@id': '#image'}])
 def test_wordpress_missing_native_image_never_becomes_the_event_page(empty):
-    [row] = parse_tribe({'events': [tribe_event(empty)]}, retain_description=True)
+    [row] = parse_tribe({'events': [tribe_event(empty)]})
     assert 'image_url' in row and row['image_url'] is None
     assert row['event_url'] == BASE + '/event/workshop/'
 
