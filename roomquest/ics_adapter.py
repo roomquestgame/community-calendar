@@ -602,13 +602,24 @@ def richmond_venues(records, url):
     return records
 
 
-def apply_declared_calendar_timezone(calendar):
+def apply_declared_calendar_timezone(calendar, source=None):
     """Use the publisher's IANA default for finite floating event timestamps.
 
     Explicit TZIDs/offsets and DATE values retain their existing meaning.
     Floating recurrence rules require a separate recurrence contract.
     """
     declared = calendar.get('X-WR-TIMEZONE')
+    if declared is None and source:
+        # PlaceCal exports finite local timestamps without TZID. Its published
+        # application clock is Europe/London (config/application.rb in
+        # geeksforsocialchange/PlaceCal). Bind this contract to the registered
+        # public partner subscription; never infer a clock from a town name.
+        from roomquest.registration_formats import source_key
+        url = source.get('feed_url') or source.get('url') or ''
+        if (re.fullmatch(r'https://placecal[.]org/partners/[a-z0-9-]+[.]ics', url)
+                and source.get('source_key') == source_key(url)
+                and str(calendar.get('PRODID', '')) == 'icalendar-ruby'):
+            declared = 'Europe/London'
     if declared is None:
         return False
     floating = [(event, key, event.get(key)) for event in calendar.walk('VEVENT')
@@ -716,7 +727,7 @@ def parse(payload, source, *, legacy=False, include_description=False):
         header = re.sub(r'(?m)^(REFRESH-INTERVAL|X-PUBLISHED-TTL):P15M(?=\r?$)', r'\1:PT15M', header)
         payload = header + separator + body
     cal=Calendar.from_ical(payload)
-    if apply_declared_calendar_timezone(cal):
+    if apply_declared_calendar_timezone(cal, source):
         payload = cal.to_ical().decode()
     odu_addresses = odu_campusgroups.filter_snapshot(cal, source) if odu else {}
     if odu:
