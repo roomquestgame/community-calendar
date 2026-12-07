@@ -172,6 +172,40 @@ class EvidenceTests(unittest.TestCase):
         self.assertIsNotNone(v.resolve(CLAIM, fetcher=fetch, clock=lambda: 0, deadline=20))
         self.assertEqual(len(calls), 2)
 
+    def test_ordinary_venue_honors_ten_second_delay_within_claim_budget(self):
+        from roomquest import preview_worker as transport
+        clock = [100.0]
+        host = 'calendar.ncsu.edu'
+
+        def publisher(url, accept, **options):
+            # Exercise the real pacing admission that used to reject this wait
+            # under fetch_page's independent eight-second default.
+            transport.pace_publisher(host, options['deadline_at'])
+            return page(PLACE)
+
+        with patch.object(v, 'validate_public_dns'), \
+             patch.object(v, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(v, 'fetch_publisher', side_effect=publisher), \
+             patch.object(transport, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(transport, 'sleep', side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds)), \
+             patch.dict(transport._publisher_next, {host: 110.0}, clear=True), \
+             patch.dict(transport._robots_delays, {host: 10}, clear=True):
+            answer = v.resolve(CLAIM, clock=lambda: clock[0], deadline=115.0)
+        self.assertEqual(answer['address'], '2810 Cates Ave, Raleigh, NC, 27606')
+        self.assertEqual(clock[0], 110.0)
+
+    def test_linked_venue_pages_share_one_deadline(self):
+        deadlines = []
+
+        def fetch(url, *, deadline_at):
+            deadlines.append(deadline_at)
+            return ('<a href="/witherspoon">Witherspoon Student Center</a>'
+                    if len(deadlines) == 1 else page(PLACE))
+
+        with patch.object(v, 'fetch_page', side_effect=fetch):
+            self.assertIsNotNone(v.resolve(CLAIM, clock=lambda: 100, deadline=115))
+        self.assertEqual(deadlines, [115, 115])
+
     def test_public_url_checks_before_network(self):
         for url in ['https://127.0.0.1/a','https://user:password@example.org/a',
                     'http://example.org/a','https://example.org:444/a']:
