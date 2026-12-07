@@ -183,6 +183,11 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
     soup = BeautifulSoup(html, "html.parser")
     candidates = []
     expected = claim["venue_name"]
+    from roomquest.sharepoint_library_context import address as sharepoint_address
+    native_address = sharepoint_address(soup, url, claim)
+    if native_address:
+        candidates.append({'address': native_address, 'evidence_url': url,
+                           'evidence_name': expected, 'method': 'venue_contact'})
     from roomquest.ical_venue_address import complete_us_street
     # Municipal contact cards bind a displayed place name to its address.
     # Read that card, rather than another department's global footer.
