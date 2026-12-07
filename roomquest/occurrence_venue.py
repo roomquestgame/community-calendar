@@ -175,6 +175,10 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
             pending[key].append(row)
     # Without a unique normalized identity, two feed entries may be different events.
     pending = {key: matches[0] for key, matches in pending.items() if len(matches) == 1}
+    # Reviewed branch addresses need no lookup. Allow discovery only when the
+    # existing optional page budget is free of missing-venue work.
+    from roomquest.communico_venues import enrich_branches
+    enrich_branches(source, rows, fetch=fetch, deadline=deadline, clock=clock, allow_requests=not pending)
     if not pending or clock() + MIN_REQUEST_BUDGET >= deadline:
         return
     publisher_pages = []

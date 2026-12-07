@@ -14,7 +14,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 
-def _feed_origin(value):
+def feed_origin(value):
     if not isinstance(value, str) or len(value) > 1000:
         return None
     try:
@@ -46,9 +46,9 @@ def detail_url(feed_url, uid, current_url=None):
     """
     if not isinstance(uid, str) or not re.fullmatch(r"[1-9][0-9]{4,9}", uid):
         return None
-    origin = _feed_origin(feed_url)
+    origin = feed_origin(feed_url)
     if origin is None:
         return None
-    if current_url and _feed_origin(current_url) != origin:
+    if current_url and feed_origin(current_url) != origin:
         return None
     return origin + "/event/" + uid

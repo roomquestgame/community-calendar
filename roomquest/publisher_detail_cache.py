@@ -12,7 +12,7 @@ import os
 logger = logging.getLogger(__name__)
 
 
-def detail_cache(namespace, feed, entries=None):
+def detail_cache(namespace, feed, entries=None, *, ttl=96 * 3600):
     # One bounded cache operation per feed. Network failure leaves the primary calendar usable.
     if not os.environ.get('VERCEL'):
         return {}
@@ -22,7 +22,7 @@ def detail_cache(namespace, feed, entries=None):
         key = hashlib.sha256(feed.encode()).hexdigest()
         if entries is None:
             return await cache.get(key)
-        await cache.set(key, entries, {'ttl': 96 * 3600})
+        await cache.set(key, entries, {'ttl': ttl})
 
     try:
         return asyncio.run(asyncio.wait_for(access(), timeout=1.5)) or {}

@@ -1,0 +1,181 @@
+{
+  "reviewed_on": "2026-12-07",
+  "places": [
+    {
+      "source_key": "municipal_mapsee_538c9abb237dc9017d1379bc",
+      "branch": "Bay Harbor Islands Branch",
+      "latitude": 25.885774,
+      "longitude": -80.1323875,
+      "url": "https://mdpls.libnet.info/event/17151473",
+      "streetAddress": "1175 95th Street",
+      "addressLocality": "Bay Harbor Islands",
+      "addressRegion": "FL",
+      "postalCode": "33154"
+    },
+    {
+      "source_key": "municipal_mapsee_538c9abb237dc9017d1379bc",
+      "branch": "Main Library",
+      "latitude": 25.7743775,
+      "longitude": -80.1961871,
+      "url": "https://mdpls.libnet.info/event/17310163",
+      "streetAddress": "101 West Flagler Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33130"
+    },
+    {
+      "source_key": "municipal_mapsee_538c9abb237dc9017d1379bc",
+      "branch": "North Shore Branch",
+      "latitude": 25.8609707,
+      "longitude": -80.1207245,
+      "url": "https://mdpls.libnet.info/event/17907020",
+      "streetAddress": "7501 Collins Avenue",
+      "addressLocality": "Miami Beach",
+      "addressRegion": "FL",
+      "postalCode": "33141"
+    },
+    {
+      "source_key": "municipal_mapsee_538c9abb237dc9017d1379bc",
+      "branch": "Palmetto Bay Branch",
+      "latitude": 25.6069512,
+      "longitude": -80.3112566,
+      "url": "https://mdpls.libnet.info/event/17151879",
+      "streetAddress": "17641 Old Cutler Road",
+      "addressLocality": "Palmetto Bay",
+      "addressRegion": "FL",
+      "postalCode": "33157"
+    },
+    {
+      "source_key": "municipal_mapsee_659b6e1e51a250459e881942",
+      "branch": "California Club Branch",
+      "latitude": 25.9602379,
+      "longitude": -80.1884001,
+      "url": "https://mdpls.libnet.info/event/17388451",
+      "streetAddress": "700 Ives Dairy Road",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33179"
+    },
+    {
+      "source_key": "municipal_mapsee_659b6e1e51a250459e881942",
+      "branch": "Culmer/Overtown Branch",
+      "latitude": 25.7868105,
+      "longitude": -80.1998735,
+      "url": "https://mdpls.libnet.info/event/16717826",
+      "streetAddress": "350 Northwest 13th Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33136"
+    },
+    {
+      "source_key": "municipal_mapsee_659b6e1e51a250459e881942",
+      "branch": "Edison Center Branch",
+      "latitude": 25.8325879,
+      "longitude": -80.2052459,
+      "url": "https://mdpls.libnet.info/event/17324569",
+      "streetAddress": "531 Northwest 62nd Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33150"
+    },
+    {
+      "source_key": "municipal_mapsee_659b6e1e51a250459e881942",
+      "branch": "Sunset Branch",
+      "latitude": 25.7026881,
+      "longitude": -80.3692578,
+      "url": "https://mdpls.libnet.info/event/17526417",
+      "streetAddress": "10855 Southwest 72nd Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33173"
+    },
+    {
+      "source_key": "municipal_mapsee_76b81f64b3833a4e18382a92",
+      "branch": "Fountaindale Public Library",
+      "latitude": 41.698811,
+      "longitude": -88.079415,
+      "url": "https://fountaindale.libnet.info/event/17072885",
+      "streetAddress": "300 W. Briarcliff Road",
+      "addressLocality": "Bolingbrook",
+      "addressRegion": "IL",
+      "postalCode": "60440"
+    },
+    {
+      "source_key": "municipal_mapsee_88ab9681b503b9f0e4b55801",
+      "branch": "Little River Branch",
+      "latitude": 25.8472617,
+      "longitude": -80.1936525,
+      "url": "https://mdpls.libnet.info/event/17149913",
+      "streetAddress": "160 Northeast 79th Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33138"
+    },
+    {
+      "source_key": "municipal_mapsee_88ab9681b503b9f0e4b55801",
+      "branch": "Miami Beach Regional",
+      "latitude": 25.7980333,
+      "longitude": -80.1288574,
+      "url": "https://mdpls.libnet.info/event/17842508",
+      "streetAddress": "227 22nd Street",
+      "addressLocality": "Miami Beach",
+      "addressRegion": "FL",
+      "postalCode": "33139"
+    },
+    {
+      "source_key": "municipal_mapsee_88ab9681b503b9f0e4b55801",
+      "branch": "Naranja Branch",
+      "latitude": 25.5063062,
+      "longitude": -80.4307891,
+      "url": "https://mdpls.libnet.info/event/16996932",
+      "streetAddress": "14850 Southwest 280th Street",
+      "addressLocality": "Miami",
+      "addressRegion": "FL",
+      "postalCode": "33032"
+    },
+    {
+      "source_key": "municipal_mapsee_a72a493ceda9813f87e2ea15",
+      "branch": "Dania Beach Paul DeMaio Branch",
+      "latitude": 26.0519364,
+      "longitude": -80.1447337,
+      "url": "https://broward.libnet.info/event/17541852",
+      "streetAddress": "1 Park Avenue East",
+      "addressLocality": "Dania Beach",
+      "addressRegion": "FL",
+      "postalCode": "33004"
+    },
+    {
+      "source_key": "municipal_mapsee_a72a493ceda9813f87e2ea15",
+      "branch": "Hollywood Beach Bernice P. Oster Branch",
+      "latitude": 26.0040447,
+      "longitude": -80.1175208,
+      "url": "https://broward.libnet.info/event/17745532",
+      "streetAddress": "1301 South Ocean Drive",
+      "addressLocality": "Hollywood",
+      "addressRegion": "FL",
+      "postalCode": "33019"
+    },
+    {
+      "source_key": "municipal_mapsee_a72a493ceda9813f87e2ea15",
+      "branch": "Miramar Branch Library & Education Center",
+      "latitude": 25.9881725,
+      "longitude": -80.300853,
+      "url": "https://broward.libnet.info/event/17754027",
+      "streetAddress": "2050 Civic Center Place",
+      "addressLocality": "Miramar",
+      "addressRegion": "FL",
+      "postalCode": "33025"
+    },
+    {
+      "source_key": "municipal_mapsee_a72a493ceda9813f87e2ea15",
+      "branch": "Tyrone Bryant Branch",
+      "latitude": 26.1553935,
+      "longitude": -80.1700418,
+      "url": "https://broward.libnet.info/event/16839651",
+      "streetAddress": "2230 Northwest 21st Avenue",
+      "addressLocality": "Fort Lauderdale",
+      "addressRegion": "FL",
+      "postalCode": "33311"
+    }
+  ]
+}
