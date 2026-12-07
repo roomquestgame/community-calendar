@@ -19,3 +19,10 @@ Focused tests cover positive bindings, other branches, administrative-campus
 misbinding, card ambiguity and retained full occurrence identities. No source
 IDs, street addresses, coordinates or Lakeland host exceptions are in collector
 logic. Existing robots, publisher pacing and geocoder verification remain.
+
+Explicit LibCal Virtual Author Talks with no physical venue/GEO and an actual
+Library Speakers Consortium session link retain online attendance. A category
+and title alone are insufficient. Physical watch parties and conflicting
+attendance evidence remain in person. Coordinates are never supplied for these
+online sessions. Companion ingestion classification excludes them from the
+in-person map through the existing remote_attendance policy.
