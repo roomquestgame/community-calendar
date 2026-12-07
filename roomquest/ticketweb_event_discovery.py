@@ -10,6 +10,7 @@ import logging
 
 from bs4 import BeautifulSoup
 
+from roomquest.event_description import description
 from roomquest.mapsee_adapter import record
 from roomquest.registration_formats import provider_calendar_destination
 
@@ -201,6 +202,8 @@ def parse(payload, *, url, zone, retain_original=False):
                 incomplete = True
                 continue
         venue = _plain_fragment(event.get('venue'))
+        raw_body = event.get('description')
+        narrative = description(raw_body) if isinstance(raw_body, str) else ''
         image_node = BeautifulSoup(str(event.get('imageUrl') or ''), 'html.parser').find('img', src=True)
         for event_url, stamp in occurrences:
             try:
@@ -211,6 +214,8 @@ def parse(payload, *, url, zone, retain_original=False):
                 incomplete = True
                 continue
             if item is not None:
+                if narrative:
+                    item['description'] = narrative
                 if image_node:
                     image = urljoin(url, image_node['src'])
                     image_parts = urlsplit(image)
@@ -221,6 +226,7 @@ def parse(payload, *, url, zone, retain_original=False):
                         'version': 1, 'event_id': item['id'],
                         'facts': {
                             'title': item['title'], 'is_all_day': False,
+                            **({'description': narrative} if narrative else {}),
                             'publisher_status': 'scheduled',
                             'starts_at_local': stamp.replace(' ', 'T'),
                             'venue_name': venue or None, 'event_url': item['event_url'],

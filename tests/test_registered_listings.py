@@ -16,6 +16,64 @@ def test_rooms_and_duplicate_cards():
     assert len(rows) == 1 and rows[0]['venue_name'].endswith('Red Room')
 
 
+def test_tessera_reads_public_show_copy_in_id_batches():
+    import pytest
+    from urllib.parse import parse_qs, urlsplit
+    from roomquest.event_content import attach_original_event_content
+
+    date = (datetime.now(listings.EASTERN) + timedelta(days=2)).strftime('%B %d, %Y')
+    urls = {i: listings.BROADWAY + f'shows/{i}/' for i in range(1, 103)}
+    cards = "".join(
+        f'<div class="tessera-show-card" id="{i}" data-fulldate="{date}" data-venue="Broadway Comedy Club">'
+        f'<a href="{url}"><h3 class="card-title">Show {i}</h3></a><div class="tessera-venue">Red Room</div>'
+        '<div class="tessera-showTimes">Show 2PM</div></div>'
+        for i, url in urls.items())
+    body = '<footer><span>318 W. 53rd St<br>New York, NY 10019</span></footer>' + cards
+    requests = []
+    partial = None
+
+    def fetch(url, accept):
+        assert accept == 'application/json'
+        assert urlsplit(url).path == '/wp-json/wp/v2/shows'
+        ids = [int(n) for n in parse_qs(urlsplit(url).query)['include'][0].split(',')]
+        requests.append(ids)
+        posts = [{
+            'id': i, 'status': 'publish', 'link': urls[i],
+            'acf': {'show_description': '<p>Public show narrative</p>' if i not in (2, 3) else ''},
+            'tessera': {'show_description': 'Alternate show narrative' if i == 2 else ''},
+        } for i in reversed(ids)]
+        if partial and ids[-1] == 102:
+            if partial == 'missing':
+                posts.pop()
+            elif partial == 'duplicate':
+                posts[-1] = posts[0]
+            elif partial == 'mismatched':
+                posts[-1]['link'] = urls[3]
+            elif partial == 'no fields':
+                posts[-1].pop('acf')
+                posts[-1].pop('tessera')
+            else:
+                raise TimeoutError('publisher request timed out')
+        return json.dumps(posts)
+
+    source = {'feed_url': listings.BROADWAY, 'source_key': listings.source_key(listings.BROADWAY),
+              'kind': 'html', 'platform_adapter': 'html'}
+    rows = listings.collect(source, fetch, listing=body)
+    attach_original_event_content(rows, source)
+    by_url = {r['event_url']: r for r in rows}
+    assert len(rows) == 102 and list(map(len, requests)) == [100, 2]
+    assert by_url[urls[1]]['description'] == 'Public show narrative'
+    assert by_url[urls[2]]['description'] == 'Alternate show narrative'
+    assert not by_url[urls[3]].get('description')
+    for partial in ('missing', 'duplicate', 'mismatched', 'no fields'):
+        with pytest.raises(ValueError, match='tessera_show_response'):
+            listings.collect(source, fetch, listing=body)
+    partial = 'timeout'
+    with pytest.raises(TimeoutError):
+        listings.collect(source, fetch, listing=body)
+    assert by_url[urls[1]]['collector_event_content_v1']['facts']['description'] == 'Public show narrative'
+
+
 def test_full_postal_address_in_street_field():
     event = {'@type':'Event','name':'Workshop','url':'https://example.org/studio/class',
              'startDate':(datetime.now(listings.EASTERN)+timedelta(days=3)).isoformat(),

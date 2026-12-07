@@ -423,7 +423,7 @@ def project(profile, events, instances, plans, venues, start, end, *, cms_pages=
             'timezone': time_zone,
             'event_url': event_url,
             'source_event_url': event_url if event.get('webUrl') else None,
-            'description': _text(event.get('description') or event.get('htmlDescription'))[:12000],
+            'description': (_text(event.get('description')) or _text(event.get('htmlDescription')))[:12000],
             'image_url': image_url,
             'spektrix_adapter_version': 1,
         })
