@@ -116,7 +116,7 @@ def test_actual_tec_parser_keeps_157_occurrences_and_canonical_envelopes(context
  assert chunk['complete'] and chunk['events']==direct
  assert all(r['collector_event_content_v1']['facts']['description']=='Original publisher registration and attendance facts.' for r in direct)
 
-@pytest.mark.parametrize('budget,deadline,expected',[(None,118,(3,7)),(12,118,(3,12)),(12,105,(2.5,2)),(12,101,(0.5,.1))])
+@pytest.mark.parametrize('budget,deadline,expected',[(None,118,(3,7)),(15,118,(3,15)),(15,105,(2.5,2)),(15,101,(0.5,.1))])
 def test_actual_transport_budget_keeps_existing_total_deadline(monkeypatch,budget,deadline,expected):
  from roomquest import preview_worker as worker
  calls=[]
@@ -137,7 +137,7 @@ def test_actual_transport_budget_keeps_existing_total_deadline(monkeypatch,budge
  assert sum(calls[0]['timeout'])<=min(18,deadline-100)
  assert calls[0]['allow_redirects'] is False
 
-@pytest.mark.parametrize('updates',[{'calendar_page_read_seconds':True},{'calendar_page_read_seconds':18},{'calendar_page_read_seconds':12,'respect_robots':False},{'calendar_page_read_seconds':12,'accept':'text/html'},{'calendar_page_read_seconds':12,'url':'https://publisher.example/private'}])
+@pytest.mark.parametrize('updates',[{'calendar_page_read_seconds':True},{'calendar_page_read_seconds':18},{'calendar_page_read_seconds':15,'respect_robots':False},{'calendar_page_read_seconds':15,'accept':'text/html'},{'calendar_page_read_seconds':15,'url':'https://publisher.example/private'}])
 def test_slow_page_budget_cannot_expand_to_arbitrary_transport(updates):
  from roomquest.preview_worker import fetch_publisher,PreviewError
  args={'url':URL,'accept':'application/json','respect_robots':True,**updates}
@@ -164,7 +164,7 @@ def test_actual_worker_capture_block_yields_before_any_staging(monkeypatch):
  active['chunk']={'complete':False,'requests':1,'checkpoint':{'cursor':2}}
  out=ns['run'](source(),{'p_category':'wordpress','p_ticket':'ticket'},active['chunk'])
  assert out=={'complete':0,'failed':0,'staged':0,'fetch_pending':True,'external_fetch_requests':1,'fetch_pages_saved':2}
- assert http[-1]['calendar_page_read_seconds']==12 and http[-1]['respect_robots'] is True
+ assert http[-1]['calendar_page_read_seconds']==15 and http[-1]['respect_robots'] is True
  active['chunk']={'complete':True,'requests':1,'checkpoint':{'cursor':4},'events':[]}
  out=ns['run'](source(),{'p_category':'wordpress','p_ticket':'ticket'},active['chunk'])
  assert out['output']['p_source_key']==source()['source_key'] and out['output']['p_parser_capability']=='registered_native_content_v1'

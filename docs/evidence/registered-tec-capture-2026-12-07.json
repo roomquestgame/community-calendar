@@ -1,20 +1,38 @@
 {
-  "backend_pr":2696,
-  "backend_merge":"4106e893711caa3567aea1706c7d821fdfa21ab5",
-  "collector_base":"0b9ef205b759cb38edbb8d939d9c94d974832acf",
-  "focused_tests":29,
-  "postgres_protocol_checks":27,
-  "actual_parser_fixture_occurrences":157,
-  "actual_parser_fixture_pages":4,
-  "new_requests_per_claim":1,
-  "transport_default_read_seconds":7,
-  "registered_tec_read_seconds":12,
-  "network_budget_seconds":18,
-  "worker_budget_seconds":39,
-  "partial_source_success":false,
-  "partial_event_staging":false,
-  "ordinary_parser_rows_and_envelopes_identical":true,
-  "existing_active_fetch_inventory":{"unexpired_fetch_phase":0,"unexpired_stage_phase":1},
-  "production_collection_verified":false,
-  "limits":["Focused actual parser/transport/worker-block fixtures, not full worker dependency graph","Broader legacy transport suite unavailable in sparse checkout due unrelated missing modules","Verify protected043/60witnesses before collector release","Production source6059 success/publication must be verified through existing ordinary queue"]
+  "backend_pr": 2696,
+  "backend_merge": "4106e893711caa3567aea1706c7d821fdfa21ab5",
+  "collector_base": "0b9ef205b759cb38edbb8d939d9c94d974832acf",
+  "focused_tests": 29,
+  "postgres_protocol_checks": 27,
+  "actual_parser_fixture_occurrences": 157,
+  "actual_parser_fixture_pages": 4,
+  "new_requests_per_claim": 1,
+  "transport_default_read_seconds": 7,
+  "registered_tec_read_seconds": 15,
+  "network_budget_seconds": 18,
+  "worker_budget_seconds": 39,
+  "partial_source_success": false,
+  "partial_event_staging": false,
+  "ordinary_parser_rows_and_envelopes_identical": true,
+  "existing_active_fetch_inventory": {
+    "unexpired_fetch_phase": 0,
+    "unexpired_stage_phase": 1
+  },
+  "production_collection_verified": false,
+  "limits": [
+    "Focused actual parser/transport/worker-block fixtures, not full worker dependency graph",
+    "Broader legacy transport suite unavailable in sparse checkout due unrelated missing modules",
+    "Verify protected043/60witnesses before collector release",
+    "Production source6059 success/publication must be verified through existing ordinary queue"
+  ],
+  "initial_registered_tec_read_seconds": 12,
+  "production_attempt": {
+    "at": "2026-12-07T00:32:33Z",
+    "source_id": 6059,
+    "cause": "RequestsReadTimeout",
+    "elapsed_ms": 14011,
+    "saved_pages": 0,
+    "successful_collection": false
+  },
+  "correction": "Use15sread plus atmost3sconnect within unchanged18snetwork budget; no global timeout change or retry override"
 }

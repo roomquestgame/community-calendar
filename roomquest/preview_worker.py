@@ -810,7 +810,7 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
             or not 0 < network_budget_seconds <= 18):
         raise PreviewError('invalid_source_network_budget')
     if calendar_page_read_seconds is not None and (
-            type(calendar_page_read_seconds) is not int or calendar_page_read_seconds != 12
+            type(calendar_page_read_seconds) is not int or calendar_page_read_seconds != 15
             or respect_robots is not True or accept != 'application/json'
             or not re.fullmatch(r'/wp-json/tribe/events/v1/events/?', urlsplit(url).path)
             or calendar_form is not None or calendar_json is not None):
@@ -5240,7 +5240,7 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                     or not isinstance(collection_context.get('p_ticket'),str)):
                 raise PreviewError('fetch_checkpoint_context_missing')
             def tec_fetch(url,accept):
-                options = ({'calendar_page_read_seconds':12}
+                options = ({'calendar_page_read_seconds':15}
                            if accept=='application/json' and re.fullmatch(
                                r'/wp-json/tribe/events/v1/events/?',urlsplit(url).path) else {})
                 return fetch_publisher(url,accept,respect_robots=True,
