@@ -1371,6 +1371,9 @@ def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True,
                               calendar_categories(item), image=calendar_image(item) if include_images else None,
                               allow_ongoing=allow_ongoing)
             if record:
+                from roomquest.ical_attendance import explicit_libcal_remote
+                if explicit_libcal_remote(item):
+                    record['attendance_mode'] = 'online'
                 if physical:
                     record["venue_address"], record["venue_city"] = physical[1:]
                 if collect_facts:
