@@ -93,6 +93,8 @@ def test_missing_native_evidence_wrong_url_and_supplied_street_do_not_request(ch
     detail(eventAttendanceMode='https://schema.org/OnlineEventAttendanceMode'),
     detail(location={'@type': 'Place', 'name': 'Other Branch', 'address': POSTAL}),
     detail(location={'@type': 'Place', 'name': BRANCH, 'address': {'streetAddress': 'VIRTUAL'}}),
+    detail(location={'@type': 'Place', 'name': BRANCH, 'address': None}),
+    detail(location={'@type': 'Place', 'name': BRANCH, 'address': '123 Main St'}),
 ])
 def test_wrong_occurrence_or_place_is_never_published(bad):
     row = item()
@@ -146,3 +148,15 @@ def test_production_mapsee_dispatch_retains_source_point_and_enriches_without_fe
            clock=lambda: 100, deadline=101)
     assert fetch.call_count == 1
     assert rows[0]['venue_address'] == ADDRESS
+
+def test_publisher_branch_ampersand_alias_and_true_all_day_date():
+    row = item(name='Library & Education Center - Training Room')
+    row['source_semantics_v1'].update(is_all_day=True, all_day_start_date='2026-12-07')
+    matched = detail(startDate='2026-12-07', location={'@type': 'Place', 'name': 'Library and Education Center',
+                                                      'address': POSTAL})
+    assert communico_venues.publisher_address(page(matched), row, 'library and education center', None) == (ADDRESS, 'Miami')
+    assert not communico_venues.same_start('2026-12-08', row, None)
+    wrong_title = {**matched, 'name': 'Stories and Games'}
+    assert not communico_venues.publisher_address(page(wrong_title), row, 'library and education center', None)
+    apply([row], Mock(return_value=page(matched)))
+    assert row['venue_address'] == ADDRESS

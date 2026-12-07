@@ -1,7 +1,7 @@
 """Retain physical addresses published separately from a Communico calendar."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from functools import lru_cache, partial
 from html import unescape
 import json
@@ -28,6 +28,12 @@ def normalize(value):
     return ' '.join(unescape(value).split()).casefold() if isinstance(value, str) else ''
 
 
+def branch_label(value):
+    # Communico sometimes spells the same library name with "and" in JSON-LD
+    # and a standalone ampersand in its ICS.
+    return re.sub(r'(?<!\S)&(?!\S)', 'and', normalize(value))
+
+
 def building(row, uid):
     name = row.get('venue_name')
     if (not isinstance(name, str) or not name or REMOTE.search(name)
@@ -41,7 +47,7 @@ def building(row, uid):
         lat, lng = float(facts['source_latitude']), float(facts['source_longitude'])
     except (TypeError, ValueError, KeyError, OverflowError):
         return None
-    branch = normalize(name.removesuffix(' -').partition(' - ')[0])
+    branch = branch_label(name.removesuffix(' -').partition(' - ')[0])
     if (len(branch) < 3 or not math.isfinite(lat) or not math.isfinite(lng)
             or abs(lat) > 90 or abs(lng) > 180 or (lat == 0 and lng == 0)
             or (lat, lng) != (row.get('lat'), row.get('lng'))):
@@ -51,9 +57,13 @@ def building(row, uid):
 
 
 def same_start(raw, row, fallback_zone):
-    if not isinstance(raw, str) or 'T' not in raw:
+    if not isinstance(raw, str):
         return False
     try:
+        if 'T' not in raw:
+            facts = row.get('source_semantics_v1') or {}
+            return (facts.get('is_all_day') is True and date.fromisoformat(raw).isoformat() == raw
+                    and facts.get('all_day_start_date') == raw)
         start = datetime.fromisoformat(raw)
         feed = datetime.fromisoformat(row['starts_at'])
         if feed.utcoffset() is None:
@@ -92,7 +102,7 @@ def publisher_address(html, row, branch, source_zone):
                 or not same_start(event.get('startDate'), row, source_zone)):
             continue
         place = _place(event)
-        if not place or normalize(place[0]) != branch:
+        if not place or branch_label(place[0]) != branch:
             return None
         address = address_parts(event['location'].get('address'))
         if not address:
@@ -107,7 +117,7 @@ def reviewed_addresses():
     data = json.loads(Path(__file__).with_name('communico_branch_addresses.json').read_text())
     entries = defaultdict(dict)
     for item in data['places']:
-        key = f"{float(item['latitude'])},{float(item['longitude'])}|{normalize(item['branch'])}"
+        key = f"{float(item['latitude'])},{float(item['longitude'])}|{branch_label(item['branch'])}"
         entries[item['source_key']][key] = (*address_parts(item), item['url'])
     return entries
 
