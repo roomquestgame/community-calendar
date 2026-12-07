@@ -39,8 +39,26 @@ def words(value) -> str:
         "NFKD", str(value or "")).encode("ascii", "ignore").decode().lower()).strip()
 
 
+def calendar_building_name(value: str) -> str | None:
+    """A generic room followed by a named library explicitly binds its building."""
+    if not isinstance(value, str) or value.count(',') != 1:
+        return None
+    room, building = (words(part) for part in value.split(',', 1))
+    room_words = {'main', 'library', 'meeting', 'conference', 'community', 'room',
+                  'auditorium', 'hall', 'the', 'at', 'in'}
+    if (not room or not set(room.split()) <= room_words
+            or not set(room.split()) & {'room', 'auditorium', 'hall'}
+            or not building.endswith(' library') or len(building) > 100
+            or not set(building.split()) - {'the', 'public', 'community', 'library'}):
+        return None
+    return building
+
+
 def venue_matches(expected: str, actual: str) -> bool:
     """A room suffix may be dropped; a generic room or campus never identifies a venue."""
+    building = calendar_building_name(expected)
+    if building and venue_matches(building, actual):
+        return True
     a, b = words(expected).replace('free public library', 'public library'), words(actual).replace('free public library', 'public library')
     generic = {"meeting", "room", "floor", "hall", "building", "campus", "library",
                "center", "centre", "community", "the", "at", "and", "of", "public"}
@@ -165,6 +183,43 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
     soup = BeautifulSoup(html, "html.parser")
     candidates = []
     expected = claim["venue_name"]
+    from roomquest.ical_venue_address import complete_us_street
+    # Municipal contact cards bind a displayed place name to its address.
+    # Read that card, rather than another department's global footer.
+    for block in soup.select('.info')[:30]:
+        names = block.select('.title,.contactname')
+        addresses = block.select('.contactAddress')
+        if (not names or len(addresses) != 1
+                or any(not venue_matches(expected, name.get_text(' ', strip=True)) for name in names)):
+            continue
+        address = complete_us_street(', '.join(addresses[0].stripped_strings))
+        if address:
+            candidates.append({'address': address, 'evidence_url': url,
+                               'evidence_name': expected, 'method': 'venue_contact'})
+    # A directory's physical-address fieldset is an explicit venue record,
+    # unlike its site footer or an unrelated office's contact information.
+    for main in soup.select('main')[:1]:
+        headings = [h for h in main.select('h1,h2')
+                    if venue_matches(expected, h.get_text(' ', strip=True))]
+        records = main.select('article.node--type-library-directory')
+        if len(headings) != 1 or len(records) != 1:
+            continue
+        for block in records[0].select('fieldset')[:12]:
+            legend = block.find('legend')
+            if legend is None or words(legend.get_text(' ', strip=True)) != 'physical address':
+                continue
+            fields = {}
+            for prop, suffix in [('streetAddress', 'physical-address'), ('addressLocality', 'city'),
+                                 ('addressRegion', 'state'), ('postalCode', 'zip')]:
+                nodes = block.select('.field--name-field-' + suffix)
+                if len(nodes) != 1:
+                    break
+                fields[prop] = nodes[0].get_text(' ', strip=True)
+            if len(fields) == 4:
+                address = structured_address(fields)
+                if address:
+                    candidates.append({'address': address, 'evidence_url': url,
+                                       'evidence_name': expected, 'method': 'venue_contact'})
     initialism_address = publisher_initialism_address(soup, url, claim)
     if initialism_address:
         candidates.append({"address": initialism_address, "evidence_url": url,
@@ -181,7 +236,8 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
         address = structured_address(place.get("address"), allow_gb=spektrix)
         if address:
             candidates.append({"address": address, "evidence_url": url,
-                               "evidence_name": name or expected, "method": method,
+                               "evidence_name": expected if calendar_building_name(expected) else name or expected,
+                               "method": method,
                                **({'country_code': 'GB'} if spektrix and re.search(
                                    r',[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$', address) else {})})
 
@@ -226,6 +282,9 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
             br.replace_with(", ")
         for tag in soup.select("script,style,nav"):
             tag.decompose()
+        if calendar_building_name(expected):
+            for tag in soup.select('footer,[role="contentinfo"]'):
+                tag.decompose()
         if claim.get("provider") == "feedzilla_venue_v1" and url == claim.get("evidence_hint"):
             # A cited directory may list its own office in the footer. Only
             # read addresses displayed beside the claimed venue's exact name.
