@@ -1,3 +1,7 @@
+## December6 — bounded optional ICS detail work and collection timings
+
+ClevelandHeights7363's32.672s collection included about10.9s before primary parse evidence and20s optional CivicPlus detail traversal under10s crawl pacing. Best-effort details now use a four-second caller-capped deadline; mandatory narrative-only calendars retain their paced retry. Cached matched copy and all primary facts remain. Count-only primary/parse/detail/worker-phase timing records expose future waits. Existing image retirement and TEC15s capture remain. See [trace, limits and validation](journal/2026-12-06-ics-collection-trace.md). Application046separately fixes exact already-resolved waits blocking bulk renewal; eight of eighteen equal source hashes had no public copy. Deployment verification follows.
+
 ## December 6 — Fast iCal publication pages
 
 Publication-only iCal pages now share the existing bounded fast-page claim

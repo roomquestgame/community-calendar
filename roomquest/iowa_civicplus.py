@@ -103,7 +103,32 @@ PACED_DETAIL_SOURCES = frozenset({
 })
 
 
+# Optional event-page copy must not consume the calendar's collection budget.
+# Mandatory narrative-only calendars retain their complete, paced traversal.
+OPTIONAL_DETAIL_SECONDS = 4
+
+
 def enrich_missing_descriptions(records, source, fetch, deadline):
+    """Bound best-effort enrichment without relaxing publisher pacing."""
+    started = monotonic()
+    mandatory = source.get('source_key') in PACED_DETAIL_SOURCES
+    if not mandatory:
+        deadline = min(deadline if deadline is not None else float('inf'),
+                       started + OPTIONAL_DETAIL_SECONDS)
+    try:
+        return _enrich_missing_descriptions(records, source, fetch, deadline)
+    finally:
+        try:
+            logger.info(json.dumps({'event': 'civicplus_detail_timing',
+                'source_key': source.get('source_key'), 'mandatory': mandatory,
+                'members': len(records),
+                'elapsed_ms': max(0, round((monotonic() - started) * 1000))},
+                separators=(',', ':')))
+        except Exception:
+            pass
+
+
+def _enrich_missing_descriptions(records, source, fetch, deadline):
     """Match a CivicPlus event permalink to the exact calendar occurrence."""
     from roomquest.event_description import description
     from roomquest.ics_adapter import civicplus_detail_url
@@ -228,3 +253,4 @@ def enrich_missing_descriptions(records, source, fetch, deadline):
         raise deferred_error
     if paced and deferred:
         raise PreviewError('publisher_pacing_deferred')
+
