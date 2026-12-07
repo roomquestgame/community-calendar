@@ -8,9 +8,9 @@ from contextvars import ContextVar
 from datetime import date, datetime, timezone
 
 
-# Version 2 retains native occurrence images independently of legacy content
-# mode, including explicit absence when a publisher removes an image.
-NORMALIZATION_VERSION = "ical-publisher-facts-2"
+# Version 3 also retains lazy/responsive native HTML images and excludes
+# embedded binary attachments; absence stays explicit. No extra fetches.
+NORMALIZATION_VERSION = "ical-publisher-facts-3"
 
 
 _staging_ical = ContextVar("staging_ical_source_facts", default=False)
