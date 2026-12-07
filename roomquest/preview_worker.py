@@ -1595,6 +1595,8 @@ def parse_wordpress_preview(payload: str, source: dict) -> list[dict]:
                            venue.get("city", ""), image=item.get("image"))
         if preview:
             results.append(preview)
+    from roomquest.tec_event_content import retain
+    retain(results, parsed["events"][:500])
     return results
 
 
