@@ -1,9 +1,10 @@
 """Exact publisher calendars reviewed for URL-only feed registration."""
 from roomquest.collection_window import calendar_anchor
 import calendar
+import json
 from datetime import datetime, timedelta
 import re
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
@@ -51,11 +52,13 @@ def clock(label):
     return datetime.strptime(value, '%I:%M%p' if ':' in value else '%I%p').time()
 
 
-def broadway(soup):
+def broadway(soup, fetch):
     footer = soup.find(string=re.compile(r'318 W\. 53rd St'))
     address = '318 W. 53rd St, New York, NY 10019'
     if not footer or 'New York, NY 10019' not in footer.parent.get_text(' ', strip=True):
         raise ValueError('club_address_unverified')
+    rows = []
+    show_urls = {}
     for card in soup.select('.tessera-show-card[data-fulldate]'):
         room = content(card, '.tessera-venue')
         title = card.select_one('a:has(.card-title)')
@@ -67,8 +70,49 @@ def broadway(soup):
             continue
         day = datetime.strptime(card['data-fulldate'], '%B %d, %Y').date()
         start = datetime.combine(day, clock(label[1]))
-        yield record(title.get_text(' ', strip=True), start, None, 'Broadway Comedy Club – ' + room,
+        row = record(title.get_text(' ', strip=True), start, None, 'Broadway Comedy Club – ' + room,
                      address, 'New York', url, url, tz=EASTERN.key)
+        if row is None:
+            continue
+        rows.append(row)
+        show_id = card.get('id', '')
+        if re.fullmatch(r'[1-9][0-9]{0,17}', show_id):
+            if show_urls.setdefault(int(show_id), url) != url:
+                raise ValueError('conflicting_event_occurrence')
+
+    # The public Tessera listing omits the body rendered on individual shows.
+    # WordPress exposes those same show fields in batches of up to 100 IDs.
+    bodies = {}
+    ids = sorted(show_urls)
+    for index in range(0, len(ids), 100):
+        batch = ids[index:index + 100]
+        query = urlencode({'include': ','.join(map(str, batch)), 'per_page': len(batch),
+                           '_fields': 'id,link,status,acf.show_description,tessera.show_description'})
+        posts = json.loads(fetch(urljoin(BROADWAY, 'wp-json/wp/v2/shows') + '?' + query, 'application/json'))
+        if not isinstance(posts, list) or len(posts) != len(batch):
+            raise ValueError('incomplete_tessera_show_response')
+        pending = set(batch)
+        for post in posts:
+            if not isinstance(post, dict) or type(post.get('id')) is not int or post['id'] not in pending:
+                raise ValueError('invalid_tessera_show_response')
+            pending.remove(post['id'])
+            link = show_urls[post['id']]
+            if post.get('status') != 'publish' or post.get('link') != link:
+                raise ValueError('invalid_tessera_show_response')
+            # A present, empty field is a valid publisher result. A missing
+            # projection is incomplete and must never clear the last snapshot.
+            source_fields = [fields['show_description'] for key in ('acf', 'tessera')
+                             if isinstance((fields := post.get(key)), dict) and 'show_description' in fields]
+            if not source_fields or any(value is not None and not isinstance(value, str) for value in source_fields):
+                raise ValueError('invalid_tessera_show_response')
+            for raw in source_fields:
+                if text := description(raw):
+                    bodies[link] = text
+                    break
+    for row in rows:
+        if row['event_url'] in bodies:
+            row['description'] = bodies[row['event_url']]
+    return rows
 
 
 def boplex(listing, fetch, today, *, observed_day=None):
@@ -552,7 +596,7 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
     elif url == INDY:
         rows = indy(soup, today)
     elif url == BROADWAY:
-        rows = broadway(soup)
+        rows = broadway(soup, fetch)
     elif url == LYNCHBURG:
         rows = lynchburg(soup, today)
     elif url == STATE_THEATRE:

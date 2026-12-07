@@ -89,6 +89,13 @@ def test_instance_plan_venue_link_has_stable_performance_identity():
     assert row['event_url'].startswith('https://www.thealbany.org.uk/events/')
 
 
+@pytest.mark.parametrize('plain', ['   ', '<p>&nbsp;</p>'])
+def test_empty_plain_description_uses_html_event_description(plain):
+    result = api.project(profile(), [event(description=plain, htmlDescription='<p>Family show.</p>')],
+                         [instance()], [plan()], [venue()], START, STOP)
+    assert result['events'][0]['description'] == 'Family show.'
+
+
 def test_api_facts_are_collectable_without_a_manual_location_profile():
     value = {
         'client': 'foxtucsontheatre',

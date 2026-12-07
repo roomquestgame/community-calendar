@@ -128,6 +128,20 @@ def test_ambiguous_ticketweb_calendar_actions_are_held():
     assert not ticketweb_event_discovery.supports_listing('https://venue.example.org/calendar/', page)
 
 
+def test_event_discovery_retains_only_the_occurrences_own_description():
+    payload = json.loads(event_discovery_payload())
+    payload['events'][0]['description'] = '<p>Music by the featured quartet.</p><script>ignore()</script>'
+    payload['popupdata'] = '<div id="tw-event-dialog-99">A different show</div>'
+    kwargs = dict(url='https://venue.example.org/calendar/', zone='UTC', retain_original=True)
+    [row] = ticketweb_event_discovery.parse(json.dumps(payload), **kwargs)
+    assert row['description'] == 'Music by the featured quartet.'
+    assert row['collector_event_content_v1']['facts']['description'] == row['description']
+    del payload['events'][0]['description']
+    [empty] = ticketweb_event_discovery.parse(json.dumps(payload), **kwargs)
+    assert not empty.get('description')
+    assert empty['id'] == row['id']
+
+
 def test_standard_calendar_dialog_retains_exact_public_event_identity():
     payload = json.loads(event_discovery_payload())
     event = payload['events'][0]
