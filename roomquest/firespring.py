@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 from roomquest.collection_window import calendar_anchor
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import plain, record
 
 SOURCES = {
@@ -100,7 +100,7 @@ def event_record(payload, detail, identity):
     row = record(event.get("SUMMARY"), start.isoformat(), end.isoformat() if end else None,
                  name, street, city, detail, identity, tz=ZONE)
     if row is not None:
-        row["description"] = description(str(event.get("DESCRIPTION", "")))
+        row["description"] = description(calendar_description_input(event))
     return row
 
 

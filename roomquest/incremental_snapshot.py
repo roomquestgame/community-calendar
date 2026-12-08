@@ -121,6 +121,8 @@ _SCOPED_ICAL_FILES = (
     "roomquest/event_description.py",
     "roomquest/reviewed_venue_addresses.py",
     "roomquest/communico_links.py",
+    "roomquest/communico_descriptions.py",
+    "roomquest/ical_detail_descriptions.py",
     "roomquest/mapsee_adapter.py",
     "roomquest/odu_campusgroups.py",
     "roomquest/registered_native_content.py",

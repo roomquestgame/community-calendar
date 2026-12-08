@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from icalendar import Calendar
 
+from roomquest.event_description import calendar_description_input
 from roomquest.ics_adapter import parse
 from roomquest.mapsee_adapter import plain, timestamp
 from roomquest.mycountyparks import cancelled
@@ -87,7 +88,7 @@ def _original_events(calendar):
         if not uid:
             raise ValueError('nebraska_library_event_identity_missing')
         facts = {
-            'description': _narrative(event.get('DESCRIPTION', '')),
+            'description': _narrative(calendar_description_input(event)),
             'meeting_location': plain(event.get('LOCATION', '')),
             'publisher_status': plain(event.get('STATUS', 'scheduled')).casefold() or 'scheduled',
             'publisher_categories': _categories(event),

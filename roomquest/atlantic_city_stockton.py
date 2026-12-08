@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from icalendar import Calendar
 
+from roomquest.event_description import calendar_description_input
 from roomquest.collection_window import calendar_anchor
 from roomquest.atlantic_city_community import MAX_DESCRIPTION, _full_description, _nj_address
 from roomquest.mapsee_adapter import plain, record, timestamp
@@ -224,7 +225,7 @@ def _native_performances(payload):
                 or str(item.get('DTSTART').params.get('TZID')) != ZONE):
             raise ValueError('stockton_event_time_changed')
         title, location = plain(str(item.get('SUMMARY', ''))), plain(str(item.get('LOCATION', '')))
-        raw = str(item.get('DESCRIPTION', ''))
+        raw = calendar_description_input(item)
         duplicate_key = (metadata.get('Event Locator'), title, start.isoformat(), location)
         signature = (raw, end.isoformat())
         if duplicate_key in duplicate_keys:

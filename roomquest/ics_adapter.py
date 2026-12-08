@@ -5,7 +5,7 @@ Missing event links use a proven publisher identity, then the validated feed URL
 Venue-address fallback stays on its existing normalization path.
 """
 from collections import Counter, defaultdict
-from roomquest.event_description import MAX_EVENT_DESCRIPTION_CHARACTERS
+from roomquest.event_description import calendar_description_input, MAX_EVENT_DESCRIPTION_CHARACTERS
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
 import logging
@@ -493,7 +493,7 @@ UID rewriting or invent household route applicability.
         if candidate and urlsplit(candidate).scheme == 'https' and urlsplit(candidate).netloc == urlsplit(source_url).netloc:
             source_url = candidate
         row = date_notice(identity=uid, title=title, starts_on=start, ends_on=end,
-                          description=plain(event.get('DESCRIPTION')), now=current,
+                          description=plain(calendar_description_input(event)), now=current,
                           kind=kind, topic=topic,
                           jurisdiction_id=source['civic_jurisdiction_id'],
                           jurisdiction_name=source['civic_jurisdiction_name'],

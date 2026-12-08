@@ -15,6 +15,7 @@ import re
 from time import monotonic
 from urllib.parse import urljoin, urlsplit
 
+from roomquest.event_description import calendar_description_input
 from roomquest.collection_window import calendar_anchor
 from roomquest.mapsee_adapter import plain, record, timestamp
 
@@ -145,7 +146,7 @@ def _collect_library(source, fetch, now, deadline):
     invalid_uids = set()
     for event in components:
         uid = str(event.get("UID", ""))
-        body = _description(str(event.get("DESCRIPTION", "")))
+        body = _description(calendar_description_input(event))
         if body is None:
             invalid_uids.add(uid)
     source_info = dict(source, url=SOURCES[LIBRARY][0])

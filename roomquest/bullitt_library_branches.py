@@ -13,7 +13,7 @@ import logging
 import re
 
 from roomquest.collection_window import calendar_anchor
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import plain
 
 HOST = "bullittcounty.librarycalendar.com"
@@ -142,9 +142,7 @@ def _original_evidence(payload, key):
         uid = str(event.get("UID") or "")
         if not uid:
             raise ValueError("publisher_event_uid_missing")
-        raw = event.get("DESCRIPTION")
-        narrative = description(str(raw) if raw is not None else "",
-                                limit=MAX_DESCRIPTION + 1)
+        narrative = description(calendar_description_input(event), limit=MAX_DESCRIPTION + 1)
         if len(narrative) > MAX_DESCRIPTION:
             raise ValueError("publisher_description_over_limit")
         attach = event.get("ATTACH")

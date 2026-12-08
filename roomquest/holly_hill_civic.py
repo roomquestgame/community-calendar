@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+from roomquest.event_description import calendar_description_input
 from roomquest.collection_window import calendar_anchor
 from roomquest.jsonld_adapter import Blocks, types
 from roomquest.mapsee_adapter import plain, record, timestamp
@@ -719,7 +720,7 @@ def collect_sc250_ics(source, fetch, *, deadline_at=None, now=None):
     for event, starts, ends in eligible:
         try:
             venue, address, city = _ics_location(str(event.get('LOCATION', '')))
-            body = narrative(str(event.get('DESCRIPTION', '')))
+            body = narrative(calendar_description_input(event))
             _weekday_check(body, starts)
             _sc250_series_month_check(str(event['URL']), body, starts)
             categories = event.get('CATEGORIES')

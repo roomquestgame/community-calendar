@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from icalendar import Calendar
 
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import parse_tribe, plain, record, timestamp
 
 ZONE = 'America/New_York'
@@ -324,7 +324,7 @@ def _armory(payload, now):
         if len(rooms) != 1 or event.get('LOCATION'):
             _held(ARMORY, identity, 'boston_arts_street_unresolved')
             continue
-        raw = ARMORY_TRACKER.sub('', str(event.get('DESCRIPTION', '')))
+        raw = ARMORY_TRACKER.sub('', calendar_description_input(event))
         if re.search(r'\$\(|\bfunction\s*\(|\bdocument\.', raw):
             raise ValueError('boston_arts_ics_description_changed')
         try:

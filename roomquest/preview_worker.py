@@ -1400,12 +1400,8 @@ def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True,
                 # Retain the occurrence's own narrative after recurrence expansion.
                 # Do not look up by UID: recurrence overrides can have different text.
                 if include_description:
-                    if sanitize_description:
-                        from roomquest.event_description import calendar_description
-                        record["description"] = calendar_description(item, record["title"])
-                    else:
-                        from roomquest.event_description import MAX_EVENT_DESCRIPTION_CHARACTERS
-                        record["description"] = str(item.get("DESCRIPTION", "")).strip()[:MAX_EVENT_DESCRIPTION_CHARACTERS]
+                    from roomquest.event_description import calendar_description
+                    record["description"] = calendar_description(item, record["title"], preserve_primary=not sanitize_description)
                 results.append(record)
         except (KeyError, ValueError, TypeError):
             continue
@@ -1622,7 +1618,7 @@ def _fetch_enrolled_calendar(enrolled_url, url, accept, **options):
     return fetch_publisher(url, accept, **options)
 
 
-def preview_source(source: dict, *, deadline_at=None) -> dict:
+def preview_source(source: dict, *, deadline_at=None, read_communico_evidence=None) -> dict:
     from roomquest import national_feed_worker
     if national_feed_worker.handles(source):
         # Shared RPDE bootstrap and regional RSS detail capture require the
@@ -3758,6 +3754,9 @@ def preview_source(source: dict, *, deadline_at=None) -> dict:
                 if civic_ics:
                     from roomquest.ics_adapter import normalize_virginia_civic
                     records = normalize_virginia_civic(records, source["feed_url"])
+                if source.get('ical_detail_enrichment_enabled') is True:
+                    from roomquest.communico_descriptions import enrich
+                    enrich(source, records, payload, fetch_publisher, deadline, read_evidence=read_communico_evidence)
                 if civicplus_details:
                     from roomquest.iowa_civicplus import enrich_missing_descriptions
                     enrich_missing_descriptions(records, source, fetch_publisher, deadline)
@@ -4539,6 +4538,7 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
                "community_collector_claim_api_venue_discovery", "community_collector_finish_api_venue_discovery",
                "community_collector_finish_google_venue_calendars", "community_collector_ack_venue_stop", "community_collector_ack_registration_stop",
                "community_collector_admit_rover_calendar", "community_collector_occurrence_venue_context",
+               "community_collector_read_ical_detail_descriptions",
                "community_collector_resources",
                "community_collector_claim_category", "community_collector_publish_category", "community_collector_finish_category", "community_collector_claim_previews", "community_collector_claim_demand_preview", "community_collector_claim_chambermaster", "community_collector_record_preview", "community_collector_record_preview_v2", "community_collector_record_preview_v3", "community_collector_record_pacing_deferral",
                "community_collector_read_fetch_checkpoint", "community_collector_write_fetch_checkpoint",
@@ -5254,6 +5254,17 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
         native_content = native_enabled(source)
         deadline = min(monotonic() + 43, deadline_at or float("inf"))
         checkpoint_key = source.get("source_key")
+        admitted_ical_detail = (
+            source.get("ical_detail_recovery_enabled") is True and source.get("ical_detail_enrichment_enabled") is True
+            and source.get("ical_content_reuse_enabled") is True and isinstance(collection_context, dict)
+            and collection_context.get("p_category") == "ical" and collection_context.get("p_ticket")
+        )
+        def read_ical_evidence(candidates, offset, *, metadata_only=False):
+            return supabase_rpc("community_collector_read_ical_detail_descriptions", {
+                "p_category": "ical", "p_ticket": collection_context["p_ticket"],
+                "p_source_key": source["source_key"], "p_candidates": candidates,
+                "p_metadata_only": metadata_only, "p_offset": offset,
+            }, timeout=max(0.1, min(8, deadline - 5 - monotonic())))
         from roomquest import registered_html_checkpoint as registered_capture
         from roomquest import registered_tec_checkpoint as tec_capture
         if tec_capture.enabled(source):
@@ -5341,10 +5352,18 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
             if output.get("fetch_pending"):
                 return {"complete": 0, "failed": 0, "staged": 0, "fetch_pending": True}
         else:
-            output = preview_source(source, deadline_at=deadline - 4)
+            preview_options = {}
+            if admitted_ical_detail:
+                from roomquest.communico_links import feed_origin
+                if feed_origin(source.get("feed_url")):
+                    preview_options["read_communico_evidence"] = read_ical_evidence
+            output = preview_source(source, deadline_at=deadline - 4, **preview_options)
         if pacing["wait_unbounded"]:
             raise PreviewError("publisher_wait_requires_review")
         events = output.pop("p_events", [])
+        if admitted_ical_detail and checkpoint_key not in linked_description_profiles:
+            from roomquest.ical_detail_descriptions import enrich as enrich_ical_details
+            enrich_ical_details(source, events, fetch_publisher, deadline - 8, read_evidence=read_ical_evidence)
         # Event fingerprints are created once at the shared collector boundary.
         # Existing specialist envelopes remain authoritative; the common writer
         # fills only missing publisher facts and never includes provider labels.
