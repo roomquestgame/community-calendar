@@ -102,6 +102,34 @@ class CollectionWindowTests(unittest.TestCase):
         self.assertEqual(max(dates).date().isoformat(), "2027-03-17")
         self.assertEqual(len([d for d in dates if d < datetime(2027, 2, 12, tzinfo=timezone.utc)]), 4)
 
+    def test_elapsed_claim_filters_finished_events_but_retains_ongoing_and_window_end(self):
+        now = datetime(2026, 12, 8, 14, tzinfo=timezone.utc)
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return now.astimezone(tz)
+
+        tree = ast.parse(Path("roomquest/preview_worker.py").read_text())
+        functions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("_future_datetime", "_preview")]
+        namespace = {"datetime": Clock, "timedelta": timedelta, "timezone": timezone,
+                     "collection_window": collection_window, "_location": lambda *args: ("", None, None),
+                     "public_source_url": lambda value: False}
+        exec(compile(ast.Module(body=functions, type_ignores=[]), "preview_worker.py", "exec"), namespace)
+        preview = namespace["_preview"]
+        def event(start, end):
+            return preview("Fixture", start, end, "", None, None, "", allow_ongoing=True)
+
+        with collection_scope(claim("2026-12-05T05:00:00+00:00")):
+            start = Clock(2026, 12, 6, 12, tzinfo=timezone.utc)
+            self.assertIsNone(event(start, start + timedelta(hours=2)))
+            active = Clock(2026, 12, 8, 13, tzinfo=timezone.utc)
+            self.assertIsNotNone(event(active, active + timedelta(hours=4)))
+            future = Clock(2026, 12, 9, 12, tzinfo=timezone.utc)
+            self.assertIsNotNone(event(future, future + timedelta(hours=2)))
+            end = Clock.fromisoformat(explicit_window().end.isoformat())
+            self.assertIsNone(event(end, end + timedelta(hours=2)))
+            self.assertEqual(recurrence_start().day, 5)
+
     def test_ordinary_window_uses_real_clock(self):
         now = datetime(2026, 11, 27, 15, 30, tzinfo=timezone.utc)
         self.assertEqual(collection_window(now).start, now)
