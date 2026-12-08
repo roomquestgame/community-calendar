@@ -34,12 +34,16 @@ class handler(BaseHTTPRequestHandler):
                 return self.reply(400, {'error': 'invalid_ticket'})
         except (ValueError, TypeError):
             return self.reply(400, {'error': 'invalid_ticket'})
+        terminal = {}
         try:
-            return self.reply(200, run(body['ticket'], oidc_token=self.headers.get('x-vercel-oidc-token', '')))
+            result = run(body['ticket'], oidc_token=self.headers.get('x-vercel-oidc-token', ''),
+                         terminal=terminal)
+            status = 200
         except PreviewError:
-            return self.reply(503, {'error': 'collector_unavailable'})
+            status, result = 503, {'error': 'collector_unavailable'}
         except Exception:
-            return self.reply(503, {'error': 'collector_failed'})
+            status, result = 503, {'error': 'collector_failed'}
+        return self.reply(status, {**result, **terminal})
 
     def do_GET(self):
         return self.reply(405, {'error': 'method_not_allowed'})

@@ -394,11 +394,31 @@ def discover(lead, fetch=fetch_publisher, *, deadline_at=None, research=None):
             "p_proof": proof, "p_reason": reason}
 
 
-def run(ticket, *, research=None, oidc_token=None):
+def run(ticket, *, research=None, oidc_token=None, terminal=None):
     candidate = supabase_rpc("community_collector_claim_api_venue_discovery",
                              {"p_ticket": ticket}, timeout=6)
     if not candidate:
         return {"outcome": "idle"}
+    stop_token = candidate.pop("workerStopToken", None)
+    result = None
+    try:
+        result = _run_claimed(ticket, candidate, research, oidc_token)
+        return result
+    finally:
+        if stop_token:
+            # The HTTP reply can carry proof if an uncertain finish or explicit
+            # stop acknowledgement could not be delivered to the database.
+            if terminal is not None:
+                terminal["workerStopToken"] = stop_token
+            if result is None or result["outcome"] == "lease_expired":
+                try:
+                    supabase_rpc("community_collector_ack_venue_stop",
+                                 {"p_ticket": ticket, "p_proof": stop_token}, timeout=4)
+                except PreviewError:
+                    pass
+
+
+def _run_claimed(ticket, candidate, research, oidc_token):
     # The database, not caller input, determines exact canary eligibility.
     # Old database/collector releases remain compatible and no paid research
     # occurs on an ordinary lead or if task configuration is missing.
