@@ -1286,8 +1286,9 @@ def _future_datetime(value) -> datetime | None:
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         return None
     utc_value = value.astimezone(timezone.utc)
-    window = collection_window(datetime.now(timezone.utc))
-    if window.start <= utc_value < window.end:
+    now = datetime.now(timezone.utc)
+    window = collection_window(now)
+    if max(now, window.start) <= utc_value < window.end:
         return utc_value
     return None
 
@@ -1302,13 +1303,19 @@ def _preview(title, start, end, venue, lat, lng, url, identity="",
             and end.astimezone(timezone.utc) <= start.astimezone(timezone.utc)):
         end = None
     future = _future_datetime(start)
+    if future is None and allow_ongoing:
+        wall_now = datetime.now(timezone.utc)
+        window = collection_window(wall_now)
+        if wall_now >= window.end:
+            return None
+        # A retry may still own an earlier window. Only carry an occurrence
+        # forward if it is ongoing at the effective observation time.
+        now = max(wall_now, window.start)
     if future is None and allow_ongoing and retain_until_end and isinstance(start, datetime) and start.tzinfo:
-        now = collection_window(datetime.now(timezone.utc)).start
         expires = end if isinstance(end, datetime) and end.tzinfo else start + timedelta(hours=3)
         if start <= now < expires:
             future = start.astimezone(timezone.utc)
     elif future is None and allow_ongoing and isinstance(start, datetime) and start.tzinfo and isinstance(end, datetime) and end.tzinfo:
-        now = collection_window(datetime.now(timezone.utc)).start
         if now-timedelta(hours=24) <= start <= now and end >= now+timedelta(minutes=60):
             future = start.astimezone(timezone.utc)
     if not future or not isinstance(title, str) or not title.strip():
