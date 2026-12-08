@@ -22,7 +22,7 @@ from icalendar import Calendar
 
 from roomquest.atlantic_city_community import _google_times
 from roomquest.boston_community import _detail_point, _point, LOCALITIES
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import plain, record, timestamp
 
 log = logging.getLogger(__name__)
@@ -378,7 +378,7 @@ def _arboretum(fetch, now, deadline_at, diagnostics):
             continue
         if not _within(start, end, now):
             continue
-        title, body = plain(item.get('SUMMARY')), _full(str(item.get('DESCRIPTION', '')))
+        title, body = plain(item.get('SUMMARY')), _full(calendar_description_input(item))
         native_location = plain(str(item.get('LOCATION', '')))
         uid = str(item.get('UID', ''))
         if not uid or uid in seen or not event_url(ARBORETUM, url):

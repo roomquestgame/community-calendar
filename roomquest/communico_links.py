@@ -14,7 +14,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 
-def feed_origin(value):
+def feed_settings(value):
     if not isinstance(value, str) or len(value) > 1000:
         return None
     try:
@@ -33,9 +33,14 @@ def feed_origin(value):
         if (not isinstance(data, dict) or data.get("feedType") != "ical"
                 or not isinstance(data.get("filters"), dict)):
             return None
-        return "https://" + host
+        return "https://" + host, data["filters"]
     except (ValueError, TypeError, UnicodeError, Base64Error):
         return None
+
+
+def feed_origin(value):
+    settings = feed_settings(value)
+    return settings[0] if settings else None
 
 
 def detail_url(feed_url, uid, current_url=None):

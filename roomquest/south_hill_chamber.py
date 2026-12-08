@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from icalendar import Calendar
 
+from roomquest.event_description import calendar_description_input
 from roomquest.ics_adapter import parse as parse_ics
 from roomquest.mapsee_adapter import plain, record, timestamp
 from roomquest.publisher_evidence import attach
@@ -419,14 +420,14 @@ def _ics_record(payload, event, detail, current):
                'starts_at': begins.astimezone(timezone.utc).isoformat(),
                'ends_at': ends.astimezone(timezone.utc).isoformat() if ends else None,
                'category': '', 'publisher_categories': [],
-               'description': str(raw.get('DESCRIPTION', ''))}
+               'description': calendar_description_input(raw)}
     elif row is None and ends is not None and begins <= current < ends:
         # Retain a positively timed ongoing event through its advertised end.
         row = record(event.title, begins.isoformat(), ends.isoformat(), detail.venue,
                      detail.address, detail.city, event.url, uid, tz=TIMEZONE,
                      retain_until_end=True)
         if row is not None:
-            row['description'] = str(raw.get('DESCRIPTION', ''))
+            row['description'] = calendar_description_input(raw)
             row['publisher_categories'] = []
     if row is None:
         raise EventHold('chamber_event_normalization_unavailable')

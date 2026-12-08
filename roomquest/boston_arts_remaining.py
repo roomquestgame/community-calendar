@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from icalendar import Calendar
 
 from roomquest import boston_arts as shared
+from roomquest.event_description import calendar_description_input
 from roomquest.mapsee_adapter import plain, record, timestamp
 
 ZONE = shared.ZONE
@@ -195,7 +196,7 @@ def _brookline(payload, now):
             continue
         branch = BRANCH_LOCATIONS.get(location)
         try:
-            body = shared._body(str(native.get('DESCRIPTION', '')))
+            body = shared._body(calendar_description_input(native))
         except ValueError as exc:
             if str(exc) not in HOLD_REASONS:
                 raise

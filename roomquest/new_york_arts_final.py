@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from icalendar import Calendar
 
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import plain, record, timestamp
 
 log = logging.getLogger(__name__)
@@ -336,7 +336,7 @@ def _bcm(fetch, deadline, now):
         item = by_id[parsed["id"]]
         if not isinstance(item.decoded("DTSTART"), datetime):
             continue
-        title, body = plain(item.get("SUMMARY")), str(item.get("DESCRIPTION", ""))
+        title, body = plain(item.get("SUMMARY")), calendar_description_input(item)
         if NONPUBLIC.search(title) or NONPUBLIC.search(body[:180]) or REMOTE.search(body):
             continue
         if item.get("LOCATION") and "Brooklyn Children" not in plain(item["LOCATION"]):

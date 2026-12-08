@@ -19,6 +19,7 @@ from time import monotonic
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from roomquest.event_description import calendar_description_input
 from roomquest.collection_window import calendar_anchor
 from roomquest.mapsee_adapter import plain, record, timestamp
 
@@ -272,7 +273,7 @@ def collect_makers(source, fetch, *, deadline_at=None, now=None):
     for event in events:
         if event.errors:
             raise ValueError('invalid_ical_component')
-        text = _full_description(str(event.get('DESCRIPTION', '')))
+        text = _full_description(calendar_description_input(event))
         if text is None:
             held.add(str(event.get('UID', '')))
             text = ''

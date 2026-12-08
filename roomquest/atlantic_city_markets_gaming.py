@@ -25,6 +25,7 @@ from bs4 import BeautifulSoup
 from dateutil.rrule import rrulestr
 from icalendar import Calendar, vText
 
+from roomquest.event_description import calendar_description_input
 from roomquest.collection_window import calendar_anchor
 from roomquest.atlantic_city_community import _full_description, _nj_address
 from roomquest.atlantic_city_venues import narrative
@@ -274,7 +275,7 @@ def _validated_calendar(payload):
                 raise ValueError("recurrence_invalid") from exc
         # Normalize the complete raw description once, before the shared
         # parser's 12,000-character raw limit. Long markup cannot clip prose.
-        event["DESCRIPTION"] = vText(_full_description(str(event.get("DESCRIPTION", ""))))
+        event["DESCRIPTION"] = vText(_full_description(calendar_description_input(event)))
     return cal
 
 

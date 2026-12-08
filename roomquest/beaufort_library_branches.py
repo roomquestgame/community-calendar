@@ -14,7 +14,7 @@ import logging
 import re
 
 from roomquest.collection_window import calendar_anchor
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.mapsee_adapter import plain
 
 ZONE = "America/New_York"
@@ -192,8 +192,7 @@ def _raw_evidence(payload, key):
         uid = str(e.get("UID") or "")
         if not uid:
             raise ValueError("event_identity_missing")
-        raw = e.get("DESCRIPTION")
-        prose = description(str(raw) if raw is not None else "",limit=MAX_DESCRIPTION+1)
+        prose = description(calendar_description_input(e),limit=MAX_DESCRIPTION+1)
         if uid in original and original[uid]["description"] != prose:
             raise ValueError("conflicting_publisher_ical_description")
         attachments = e.get("ATTACH")

@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from roomquest.collection_window import calendar_anchor
 from roomquest.mapsee_adapter import plain, record
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 
 KEY='santa_cruz_game_night_collective_ca'
 ZONE='America/Los_Angeles'
@@ -76,7 +76,7 @@ def collect(source,fetch,*,deadline_at=None,now=None):
   if not name or re.search(r'\b(cancelled|postponed|private)\b',name,re.I):continue
   venue=_venue(str(event.get('LOCATION','')))
   if venue is None:continue
-  narrative=description(str(event.get('DESCRIPTION','')),limit=MAX_DESCRIPTION+1)
+  narrative=description(calendar_description_input(event),limit=MAX_DESCRIPTION+1)
   if not narrative or len(narrative)>MAX_DESCRIPTION:continue
   uid=str(event.get('UID',''))
   if not uid.endswith('@gamenightcollective.com') or not (8<len(uid)<180):continue

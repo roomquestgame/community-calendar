@@ -124,6 +124,23 @@ def test_full_narrative_is_fingerprinted_but_display_remains_bounded():
     assert row['collector_event_content_v1']['facts']['description'] == narrative
 
 
+def test_specialist_keeps_the_expanded_inline_publisher_evidence_and_its_existing_limit():
+    source = source_for('bellevue_public_library_ne')
+    primary = 'Bring a book and join the discussion.'
+    payload = feed('bellevue-lib.libcal.com', [('Book Club', 'Room 1', 'PUBLIC', 'CONFIRMED')])
+    calendar = Calendar.from_ical(payload)
+    event, = calendar.walk('VEVENT')
+    expanded = primary + ' ' + 'The branch supplies copies. ' * 100
+    event.add('X-ALT-DESC', '<p>' + expanded + '</p>', parameters={'FMTTYPE': 'text/html'})
+    row, = nebraska_library_ics.collect(source, calendar.to_ical().decode())
+    assert row['collector_event_content_v1']['facts']['description'] == expanded.strip()
+    assert row['description'] == expanded[:2000]
+    del event['X-ALT-DESC']
+    event.add('X-ALT-DESC', '<p>' + primary + ' ' + 'x' * 12_000 + '</p>', parameters={'FMTTYPE': 'text/html'})
+    with pytest.raises(ValueError, match='publisher_description_limit'):
+        nebraska_library_ics.collect(source, calendar.to_ical().decode())
+
+
 def test_narrative_above_live_limit_is_rejected():
     source = source_for('bellevue_public_library_ne')
     payload = feed('bellevue-lib.libcal.com', [

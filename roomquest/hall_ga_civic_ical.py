@@ -16,7 +16,7 @@ import re
 
 from icalendar import Calendar
 from roomquest.mapsee_adapter import plain, record
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 
 HOST = "www.hallcounty.org"
 ZONE = "America/New_York"
@@ -127,8 +127,9 @@ def collect(source, fetch, *, deadline_at=None, now=None):
         if len(links)!=1 or not event_url(key,links[0]) or parse_qsl(urlsplit(links[0]).query)!=[("EID",uid)]:
             _hold(key,uid,"publisher_event_link_unverified");continue
         url=links[0]
-        clean_description=description(desc_raw.replace(url,""),
-                                      limit=max(len(desc_raw)+1,MAX_DESCRIPTION+1))
+        narrative=calendar_description_input(event)
+        clean_description=description(narrative.replace(url,""),
+                                      limit=max(len(narrative)+1,MAX_DESCRIPTION+1))
         if len(clean_description)>MAX_DESCRIPTION:
             _hold(key,uid,"publisher_description_limit");continue
         row=record(title,start.astimezone(timezone.utc).isoformat(),

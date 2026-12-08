@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from icalendar import Calendar, Event, vRecur, vText
 
-from roomquest.event_description import description
+from roomquest.event_description import calendar_description_input, description
 from roomquest.ics_adapter import parse as parse_ics
 from roomquest.mapsee_adapter import plain, record, timestamp
 
@@ -221,7 +221,7 @@ def _normalize_ics(raw, source_key, *, locations=None, closures=(), already_norm
         # including recurrence overrides, before the existing expansion path.
         text = str(event.get('DESCRIPTION', ''))
         if not already_normalized:
-            text = _full_description(text)
+            text = _full_description(calendar_description_input(event))
         if len(text) > MAX_DESCRIPTION:
             raise ValueError('publisher_description_limit')
         event['DESCRIPTION'] = vText(text)

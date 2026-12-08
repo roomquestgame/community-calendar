@@ -41,3 +41,52 @@ def test_ordinary_ics_sanitizes_before_bounding_and_preserves_identity():
     assert row["description"] == "y" * 3000
     assert row["id"] == "same-event"
     assert row["event_url"] == "https://publisher.example/event/one"
+
+@pytest.mark.parametrize("legacy, dedicated", [(True, False), (False, False), (True, True), (False, True)])
+def test_every_shared_parser_mode_prefers_richest_compatible_occurrence_text(legacy, dedicated):
+    e = event("Build a tiny garden…", "<p>Build a tiny garden with native plants.</p>")
+    e.add("styled-description", "<p>Build a tiny garden with native plants. Seeds are provided.</p>",
+          parameters={"VALUE": "TEXT", "FMTTYPE": "text/html"})
+    cal = Calendar()
+    cal.add("version", "2.0")
+    cal.add_component(e)
+    row, = parse(cal.to_ical().decode(), {"source_key":"fixture", "url":"https://publisher.example/calendar.ics"},
+                 legacy=legacy, include_description=dedicated)
+    assert row["description"] == "Build a tiny garden with native plants. Seeds are provided."
+    assert row["id"] == "same-event"
+
+
+def test_external_alternate_and_conflicting_language_are_excluded_and_specialist_link_is_preserved():
+    e = event(None, None)
+    raw = "https://publisher.example/calendar.aspx?EID=930"
+    e.add("description", raw, parameters={"LANGUAGE":"en"})
+    e.add("styled-description", "https://other.example/page", parameters={"VALUE":"URI","FMTTYPE":"text/html"})
+    e.add("x-alt-desc", "<p>Texte du programme</p>", parameters={"LANGUAGE":"fr","FMTTYPE":"text/html"})
+    assert calendar_description(e, "Workshop") == ""
+    e.add("x-alt-desc", "<p>Program details.</p>", parameters={"FMTTYPE":"text/html"})
+    assert calendar_description(e, "Workshop") == "Program details."
+    assert calendar_description(e, "Workshop", preserve_primary=True) == raw
+
+
+def test_recurrence_overrides_keep_their_own_alternative():
+    start = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+    series = event("Workshop", "<p>First session for children.</p>")
+    override = event("Workshop", "<p>Second session for adults.</p>")
+    for item, when in ((series,start), (override,start+timedelta(days=1))):
+        del item["dtstart"]
+        item.add("dtstart", when)
+    series.add("rrule", {"freq":"daily","count":2})
+    override.add("recurrence-id",start+timedelta(days=1))
+    cal = Calendar()
+    cal.add("version","2.0")
+    cal.add_component(series)
+    cal.add_component(override)
+    rows = parse(cal.to_ical().decode(), {"url":"https://publisher.example/calendar.ics","source_key":"fixture"})
+    assert [(r["starts_at"],r["description"]) for r in sorted(rows,key=lambda x:x["starts_at"])] == [
+        (start.isoformat(),"First session for children."),((start+timedelta(days=1)).isoformat(),"Second session for adults.")]
+
+
+def test_distinct_alternatives_without_an_unambiguous_expansion_preserve_the_feed_lead():
+    e = event("Workshop", "<p>Teen craft session in room one.</p>")
+    e.add("x-alt-desc", "<p>Adult crafts in room two.</p>", parameters={"FMTTYPE": "text/html"})
+    assert calendar_description(e, "Workshop") == "Workshop"
