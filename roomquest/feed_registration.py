@@ -448,11 +448,30 @@ def _checkpoint_registration(candidate, ticket, pacing, deadline, *, listing=Non
             'p_reason': registered_html_calendar.VERSION}
 
 
-def register(ticket):
+def register(ticket, *, terminal=None):
     args = {'p_ticket': ticket}
     candidate = supabase_rpc('community_collector_claim_registration', args, timeout=6)
     if not candidate:
         return {'outcome': 'idle'}
+    proof = candidate.pop('workerStopToken', None)
+    result = None
+    try:
+        result = _register_claimed(ticket, candidate)
+        return result
+    finally:
+        if proof:
+            if terminal is not None:
+                terminal['workerStopToken'] = proof
+            if result is None or result.get('outcome') == 'lease_expired':
+                try:
+                    supabase_rpc('community_collector_ack_registration_stop',
+                                 {'p_ticket': ticket, 'p_proof': proof}, timeout=4)
+                except PreviewError:
+                    pass
+
+
+def _register_claimed(ticket, candidate):
+    args = {'p_ticket': ticket}
     url = candidate['url']
     from roomquest import liberty_calendar, registered_listings
     from roomquest.registration_formats import source_key, extraction_hold

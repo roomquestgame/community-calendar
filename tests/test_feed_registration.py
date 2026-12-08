@@ -305,3 +305,24 @@ def test_publisher_meta_charset_does_not_require_lossy_decoding():
     assert _html_declared_charset(b'<meta charset="unknown-charset">') is None
     assert _html_declared_charset(b'<html>no charset</html>') is None
     assert _html_declared_charset(b' ' * 4096 + b'<meta charset="windows-1252">') is None
+
+
+
+def test_registration_stop_proof_follows_worker_exit_and_survives_ack_failure():
+    terminal = {}
+    with patch('roomquest.feed_registration.supabase_rpc', side_effect=[
+        {'url': URL, 'workerStopToken': 'one-use'}, PreviewError('transport_error')
+    ]) as rpc, patch('roomquest.feed_registration._register_claimed', side_effect=RuntimeError('stopped')):
+        with pytest.raises(RuntimeError, match='stopped'):
+            register('test-ticket', terminal=terminal)
+    assert terminal == {'workerStopToken': 'one-use'}
+    assert rpc.call_args.args == ('community_collector_ack_registration_stop',
+                                  {'p_ticket': 'test-ticket', 'p_proof': 'one-use'})
+
+
+def test_idle_registration_cannot_acknowledge_another_claim():
+    terminal = {}
+    with patch('roomquest.feed_registration.supabase_rpc', return_value=None) as rpc:
+        assert register('test-ticket', terminal=terminal) == {'outcome': 'idle'}
+    assert terminal == {}
+    assert rpc.call_count == 1

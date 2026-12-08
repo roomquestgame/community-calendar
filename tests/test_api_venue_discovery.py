@@ -368,3 +368,35 @@ def test_branded_domain_and_street_verify_logo_only_venue():
     assert venue_proof(html.replace("Richmond", "Norfolk"), website, source) is None
     assert venue_proof(html, "https://rivercitypinballclub.example.com/", source) is None
     assert venue_proof(html, website, {**source, "name": "The River City Inc"}) is None
+
+
+def test_stop_proof_is_only_emitted_after_a_claimed_invocation_unwinds(monkeypatch):
+    from roomquest import venue_discovery as worker
+    from uuid import uuid4
+
+    ticket, proof = str(uuid4()), str(uuid4())
+    receipt = {}
+    calls = []
+
+    def rpc(name, args, **kwargs):
+        calls.append((name, args))
+        if name == "community_collector_claim_api_venue_discovery":
+            return {"workerStopToken": proof}
+        assert name == "community_collector_ack_venue_stop"
+        assert args == {"p_ticket": ticket, "p_proof": proof}
+        raise PreviewError("unavailable")
+
+    def interrupted(*args):
+        assert receipt == {}
+        raise PreviewError("unavailable")
+
+    monkeypatch.setattr(worker, "supabase_rpc", rpc)
+    monkeypatch.setattr(worker, "_run_claimed", interrupted)
+    with pytest.raises(PreviewError):
+        worker.run(ticket, terminal=receipt)
+    assert receipt == {"workerStopToken": proof}
+    assert len(calls) == 2
+    receipt.clear()
+    monkeypatch.setattr(worker, "supabase_rpc", lambda *args, **kwargs: None)
+    assert worker.run(ticket, terminal=receipt) == {"outcome": "idle"}
+    assert receipt == {}
