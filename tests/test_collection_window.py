@@ -50,7 +50,7 @@ class CollectionWindowTests(unittest.TestCase):
 
     def test_actual_localist_request_keeps_venue_and_adds_future_start(self):
         module = ast.parse(Path("roomquest/localist_registration.py").read_text())
-        functions = [n for n in module.body if isinstance(n, ast.FunctionDef)]
+        functions = [n for n in module.body if isinstance(n, (ast.FunctionDef, ast.Assign))]
         namespace = {"json": json, "re": re, "parse_qsl": parse_qsl, "urlencode": urlencode,
                      "urlsplit": urlsplit, "urlunsplit": urlunsplit, "MAX_PAGES": 5,
                      "MAX_RECORDS": 500, "localist_dates": localist_dates,
@@ -65,7 +65,7 @@ class CollectionWindowTests(unittest.TestCase):
             self.assertEqual(namespace["collect"](url, fetch), [])
         query = parse_qs(urlsplit(urls.pop()).query)
         self.assertEqual(query, {"venue_id": ["123"], "start": ["2027-01-20"],
-                                 "days": ["60"], "page": ["1"], "pp": ["50"]})
+                                 "days": ["60"], "page": ["1"], "pp": [str(namespace["PAGE_SIZE"])]})
         namespace["collect"](url, fetch)
         self.assertNotIn("start", parse_qs(urlsplit(urls.pop()).query))
 
