@@ -1,0 +1,21 @@
+name: EVE-145 Occoneechee isolated parser checks
+# One-time opt-in branch check; remove after passing.
+on:
+  push:
+    branches: [eve145-va-secondary-sections-occoneechee-20261209]
+    paths: ['.github/workflows/eve145-occoneechee-one-time.yml']
+permissions:
+  contents: read
+jobs:
+  offline-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest tests/test_virginia_supplemental_canary.py tests/test_virginia_event_details.py tests/test_virginia_state_parks_html.py tests/test_virginia_offsite_addresses.py tests/test_virginia_relative_event_links.py -q
