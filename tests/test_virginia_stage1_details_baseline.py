@@ -48,7 +48,7 @@ def source_html(schedule):
 
 def parse(event_id, schedule):
     url = va.ROOT + "/state-parks/event?id=" + event_id
-    with patch.object(va, "record", return_value={"id": "offline-fixture"}):
+    with patch.object(va, "record", side_effect=lambda title, start, end, *args, **kwargs: {\n        "id": "offline-fixture", "starts_at": start, "ends_at": end\n    }):
         return va.parse_event(source_html(schedule), url, PARK)
 
 
