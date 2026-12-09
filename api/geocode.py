@@ -5,6 +5,7 @@ import json
 import os
 import re
 
+from roomquest.forward_geocoder import rpc as geocoder_rpc, run_batch as run_geocoder
 from roomquest.venue_resolver import run_pipeline as run_batch, run_triggered
 
 
@@ -47,7 +48,7 @@ class handler(BaseHTTPRequestHandler):
             "configured": bool(os.environ.get("GEOCODIO_API_KEY")),
         })
 
-    def invoke_venue_research(self):
+    def invoke_dispatch(self):
         # The database issues one opaque single-use ticket after committing an
         # eligible queue row. No client may supply an address, URL or venue key.
         try:
@@ -58,17 +59,33 @@ class handler(BaseHTTPRequestHandler):
             if len(raw) != length:
                 return self.reply(400, {"error": "invalid_dispatch"})
             body = json.loads(raw)
-            if (not isinstance(body, dict) or set(body) != {"ticket"}
-                    or not isinstance(body["ticket"], str)
-                    or not re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", body["ticket"])):
+            if not isinstance(body, dict) or len(body) != 1:
+                return self.reply(400, {"error": "invalid_dispatch"})
+            kind, ticket = next(iter(body.items()))
+            if (kind not in ("ticket", "geocode_ticket") or not isinstance(ticket, str)
+                    or not re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", ticket)):
                 return self.reply(400, {"error": "invalid_dispatch"})
         except (ValueError, TypeError):
             return self.reply(400, {"error": "invalid_dispatch"})
+        if kind == "geocode_ticket":
+            return self.invoke_geocoder_wake(ticket)
         try:
-            result = run_triggered(body["ticket"], oidc_token=self.headers.get("x-vercel-oidc-token", ""))
+            result = run_triggered(ticket, oidc_token=self.headers.get("x-vercel-oidc-token", ""))
             return self.reply(503 if result.get("stop_reason") == "research_unconfigured" else 200, result)
         except Exception:
             return self.reply(503, {"error": "venue_research_unavailable"})
+
+    def invoke_geocoder_wake(self, ticket):
+        if os.environ.get("VERCEL_ENV") != "production":
+            return self.reply(403, {"error": "unauthorized"})
+        try:
+            if geocoder_rpc("claim_demand_wake", {"ticket": ticket}) is not True:
+                return self.reply(403, {"error": "unauthorized"})
+            result = run_geocoder()
+            print("geocoder_demand_wake", result["stop_reason"], result["attempted"], result["resolved"])
+            return self.reply(200, result)
+        except Exception:
+            return self.reply(503, {"error": "geocoder_unavailable"})
 
     def do_POST(self):
         # The established route supports two separately authorized operations:
@@ -76,6 +93,6 @@ class handler(BaseHTTPRequestHandler):
         if self.path not in ("/api/geocode", "/api/geocode.py"):
             return self.reply(404, {"error": "not_found"})
         if not self.headers.get("Authorization"):
-            return self.invoke_venue_research()
+            return self.invoke_dispatch()
         return self.invoke("ROOMQUEST_PREVIEW_SECRET")
 
