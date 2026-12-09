@@ -19,3 +19,4 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest tests/test_virginia_supplemental_canary.py tests/test_virginia_event_details.py tests/test_virginia_state_parks_html.py tests/test_virginia_offsite_addresses.py tests/test_virginia_relative_event_links.py -q
+# rerun after local-time test fixture correction
