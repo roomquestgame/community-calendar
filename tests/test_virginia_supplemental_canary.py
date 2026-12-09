@@ -61,15 +61,15 @@ def parse(page, event_id=EVENT_IDS[0], park=PARK):
         return va.parse_event(page, url, park, retain_original=True)
 
 @pytest.mark.parametrize("event_id,when,hour", (
-    (EVENT_IDS[0], "Jan. 1, 2027. 10:00 a.m. - 12:00 p.m.", "15:00:00"),
-    (EVENT_IDS[1], "Jan. 1, 2027. 2:00 p.m. - 4:00 p.m.", "19:00:00"),
+    (EVENT_IDS[0], "Jan. 1, 2027. 10:00 a.m. - 12:00 p.m.", "10:00:00"),
+    (EVENT_IDS[1], "Jan. 1, 2027. 2:00 p.m. - 4:00 p.m.", "14:00:00"),
 ))
 def test_two_publisher_occurrences_preserve_identity_and_sections(event_id, when, hour):
     first = parse(html(when),event_id)
     second = parse(html(when),event_id)
     assert first == second, "Same publisher inputs must normalize deterministically"
     assert first["details_evidence_url"].endswith(event_id)
-    assert hour in first["starts_at"]
+    assert hour in first["starts_at"] and first["starts_at"].endswith("-05:00")
     assert first["description"].startswith(MAIN)
     assert "\n\nAbout First Day Hikes\n" + BACKGROUND in first["description"]
     assert "\n\nPark Contact\nPhone: 434-374-2210\nEmail: Occoneechee@dcr.virginia.gov" in first["description"]
