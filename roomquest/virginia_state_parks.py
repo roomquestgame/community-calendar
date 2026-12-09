@@ -345,6 +345,75 @@ def detail_section(section, heading):
     return nodes
 
 
+
+def occoneechee_supplement(section, narrative):
+    """Read only clearly labeled supplementary content from this DCR event page.
+
+    This Stage-2 pilot does not alter the source registry, demand, collection
+    windows, pagination, image handling, metadata version or publishing.
+    The additional meaningful text becomes ordinary source description input,
+    so the existing content hash notices a change exactly once.
+    """
+    if not narrative:
+        return narrative
+
+    background_nodes = detail_section(section, "About First Day Hikes")
+    background = ""
+    if background_nodes:
+        body = BeautifulSoup("".join(str(node) for node in background_nodes), "html.parser")
+        for node in body.select(
+            "script,style,nav,header,footer,aside,form,iframe,template,[hidden],[aria-hidden='true']"
+        ):
+            node.decompose()
+        candidate = clean(body.get_text(" ", strip=True))
+        if (40 <= len(candidate) <= 2500 and candidate.casefold() not in narrative.casefold()):
+            background = candidate
+
+    contact_nodes = detail_section(section, "Other details")
+    phone_values, email_values = set(), set()
+    for node in contact_nodes:
+        body = BeautifulSoup(str(node), "html.parser")
+        for blocked in body.select(
+            "script,style,nav,header,footer,aside,form,iframe,template,[hidden],[aria-hidden='true']"
+        ):
+            blocked.decompose()
+        for br in body.select("br"):
+            br.replace_with("\n")
+        for tag in body.select("p,li,tr,dt,dd"):
+            tag.insert_before("\n")
+            tag.insert_after("\n")
+        for line in body.get_text("", strip=False).splitlines():
+            line = clean(line)
+            match = re.fullmatch(r"Phone:\s*(.+)", line, re.I)
+            if match:
+                phone = clean(match.group(1)).rstrip(".")
+                if re.fullmatch(r"(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}", phone):
+                    phone_values.add(phone)
+            match = re.fullmatch(r"Email Address:\s*(.+)", line, re.I)
+            if match:
+                email = clean(match.group(1))
+                if re.fullmatch(r"[A-Z0-9._%+\-]+@dcr\.virginia\.gov", email, re.I):
+                    email_values.add(email)
+    phone = next(iter(phone_values)) if len(phone_values) == 1 else ""
+    email = next(iter(email_values)) if len(email_values) == 1 else ""
+    additions = []
+    if background:
+        additions.append("About First Day Hikes\n" + background)
+    if phone or email:
+        contact_lines = ["Park Contact"]
+        if phone:
+            contact_lines.append("Phone: " + phone)
+        if email:
+            contact_lines.append("Email: " + email)
+        additions.append("\n".join(contact_lines))
+    if not additions:
+        return narrative
+
+    appended = narrative + "\n\n" + "\n\n".join(additions)
+    # Avoid clipping a heading or contact. Leave room for any meeting-point note.
+    return appended if len(appended) <= MAX_DESCRIPTION - 500 else narrative
+
+
 def publisher_categories(section, url):
     """Retain raw event-type labels; the shared classifier owns their meaning."""
     categories, seen = [], set()
@@ -570,6 +639,8 @@ def parse_event(html, url, park, *, retain_original=False):
     start, end = parse_schedule(primary_when(section))
 
     desc = event_description(section)
+    if str(park.get("code", "")).lower() == "oc":
+        desc = occoneechee_supplement(section, desc)
     location_note = ""
     if offsite:
         # Preserve a verified venue's room instructions if they would otherwise
