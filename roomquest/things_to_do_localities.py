@@ -23,14 +23,14 @@ PROFILES = {
             "Oakton", "Reston", "Springfield", "Vienna")),
         "zip": re.compile(r"^(?:201|220|221|223)\d{2}(?:-\d{4})?$"),
     },
-    # Prepared 2026-12-13 for the EVE-219 Loudoun test (needs owner review
-    # before Loudoun becomes a production source). USPS place names and ZIPs
-    # used for addresses inside Loudoun County.
+    # Reviewed by Ben 2026-12-14 (EVE-219). USPS place names and ZIPs used for
+    # addresses inside Loudoun County. Chantilly and Dulles are excluded: both
+    # names also cover Fairfax County addresses.
     "loudoun-county-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (
             "Aldie", "Arcola", "Ashburn", "Bluemont", "Brambleton", "Broadlands",
-            "Chantilly", "Dulles", "Hamilton", "Hillsboro", "Lansdowne", "Leesburg",
+            "Hamilton", "Hillsboro", "Lansdowne", "Leesburg",
             "Lincoln", "Lovettsville", "Lucketts", "Middleburg", "Paeonian Springs",
             "Philomont", "Potomac Falls", "Purcellville", "Round Hill", "South Riding",
             "Sterling", "Stone Ridge", "Waterford")),
