@@ -33,6 +33,8 @@ HINT = re.compile(
     r"|(?:recreation|rec|community|aquatics?) (?:center|centre)s?|pools?|swimming|picnic"
     r"|fields?|courts?|golf|marinas?|beach(?:es)?|arboretums?|farms?|lakes?|preserves?"
     r"|skate ?parks?|splash pads?|spray ?grounds?|greenways?)\b", re.I)
+# Headings that are not activity names: FAQs, questions and full sentences.
+NOISY_TITLE = re.compile(r"frequently asked|\bfaqs?\b|[.?!]$|^(?:\S+\s+){12,}\S", re.I)
 # Dated listings are events, not evergreen activities.
 EVENTISH = re.compile(
     r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b"
@@ -250,6 +252,8 @@ def records(raw, page_url, context, *, root_selector=None, exclude=(), locality=
     found, ids, titles = [], set(), set()
 
     def add(record):
+        if NOISY_TITLE.search(record["title"]):
+            return  # a FAQ heading or a sentence is not an activity name (EVE-219)
         if record["external_id"] not in ids and len(found) < MAX_RECORDS:
             ids.add(record["external_id"])
             titles.add(norm_title(record["title"]))
