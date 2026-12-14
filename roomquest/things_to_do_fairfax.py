@@ -21,25 +21,25 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+from roomquest.things_to_do_localities import PROFILES
 from roomquest.things_to_do_search import canonical_url
 
 HOST = "www.fairfaxcounty.gov"
 PREFIX = "https://www.fairfaxcounty.gov/parks/"
-# USPS place names used for street addresses inside Fairfax County. Reviewed
+# USPS place names used for street addresses inside Fairfax County, reviewed
 # 2026-11-29; a park address outside this list is held for review, not guessed.
-POSTAL_LOCALITIES = frozenset(name.casefold() for name in (
-    "Alexandria", "Annandale", "Burke", "Centreville", "Chantilly", "Clifton",
-    "Dunn Loring", "Fairfax", "Fairfax Station", "Falls Church", "Fort Belvoir",
-    "Great Falls", "Herndon", "Lorton", "McLean", "Merrifield", "Mount Vernon",
-    "Oakton", "Reston", "Springfield", "Vienna"))
-ZIP = re.compile(r"^(?:201|220|221|223)\d{2}(?:-\d{4})?$")
+# The list now lives in the shared locality profile (EVE-219).
+POSTAL_LOCALITIES = PROFILES["fairfax-county-va"]["towns"]
+ZIP = PROFILES["fairfax-county-va"]["zip"]
 HINT = re.compile(r"\b(parks?|playgrounds?|trails?|gardens?|museums?|nature centers?|swimming|picnics?)\b", re.I)
 ADDRESS = re.compile(
     r"(?P<street>\d{1,6}\s+[A-Za-z0-9 .'’-]{2,80}?)\s*\n\s*"
     r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*(?:VA|Virginia)\s*,?\s*(?P<zip>\d{5}(?:-\d{4})?)\b")
-LOCATION_LINK = re.compile(r"^/parks/[a-z0-9-]+-location$")
+# Both Location-node forms: /parks/<park>-location and /parks/<park>/location
+# (EVE-219: Ellanor C. Lawrence, Frying Pan Farm and Green Spring use the latter).
+LOCATION_LINK = re.compile(r"^/parks/[a-z0-9-]+(?:-|/)location$")
 # Assets, location nodes, dated event pages and policy/hours/contact pages.
-SKIP_PATH = re.compile(r"(?:^/parks/sites/|^/parks/contact/|-location$|/events?$|/\d{6}$"
+SKIP_PATH = re.compile(r"(?:^/parks/sites/|^/parks/contact/|[-/]location$|/events?$|/\d{6}$"
                        r"|/(?:rules|hours|operational-hours|holiday-hours)$|\.(?:pdf|jpe?g|png|docx?)$)", re.I)
 
 
@@ -118,8 +118,15 @@ def parse_page(raw, url, context):
     for tag in block.select("br"):
         tag.replace_with("\n")
     heading = names[0].find_parent("h3")
-    text = "".join(str(node) if isinstance(node, str) else node.get_text("\n")
-                   for node in heading.next_siblings)
+    # The facility's primary address is printed between the Location heading
+    # and its "Link to Google Maps"; later lines may list other buildings
+    # (E.C. Lawrence's pond shelter) and must not make the block ambiguous.
+    parts = []
+    for node in heading.next_siblings:
+        if getattr(node, "name", None) == "a" and "google.com/maps" in node.get("href", ""):
+            break
+        parts.append(str(node) if isinstance(node, str) else node.get_text("\n"))
+    text = "".join(parts)
     found = _address(text)
     if not found:
         return []
@@ -152,7 +159,7 @@ def discover_links(raw, url, context):
 
 
 MD_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.M)
-MD_LOCATION = re.compile(r"^#{2,6}\s+\[([^\]]{1,300})\]\((/parks/[a-z0-9-]+-location)\)\s*$", re.M)
+MD_LOCATION = re.compile(r"^#{2,6}\s+\[([^\]]{1,300})\]\((/parks/[a-z0-9-]+(?:-|/)location)\)\s*$", re.M)
 
 
 def extract_retained(metadata, url, context):
