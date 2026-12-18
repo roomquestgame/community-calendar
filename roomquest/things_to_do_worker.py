@@ -32,8 +32,10 @@ MAX_RECORDS = 40
 # Database-owned autonomous policies. evergreen-v1 is the finished canary;
 # evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
 # directory extraction, the daily robots cache and pause refunds (2026-11-30);
-# evergreen-v4 is the EVE-219 template-reader window (owner-approved 2026-12-14).
-AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4'})
+# evergreen-v4 is the EVE-219 template-reader window (owner-approved 2026-12-14);
+# evergreen-v5 reruns that window after v4 stalled with no wake (2026-12-17).
+AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
+                                 'evergreen-v5'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
