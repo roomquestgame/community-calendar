@@ -56,3 +56,10 @@ def test_regular_location_parser_still_works():
     extract_venue_addresses(values)
     assert values[0]['venue_address']=='44 Park Ave, Auburn, WA 98001'
     assert values[1]['venue_address']==''
+
+@pytest.mark.parametrize('title', ["Christian Men&#39;s Meeting", 'LEGO&#8482; League', 'DIY @ the Library'])
+def test_title_punctuation_is_not_location_ambiguity(title):
+    value=row()
+    value['title']=title
+    extract_venue_addresses([value])
+    assert value['venue_address']=='1770 N. McCulloch Blvd, Lake Havasu City, AZ 86403'

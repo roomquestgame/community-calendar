@@ -261,7 +261,7 @@ def extract_venue_addresses(rows):
         if (not row.get('venue_name') and not row.get('venue_address')
                 and row.get('lat') is None and row.get('lng') is None
                 and row.get('attendance_mode') in (None, 'in_person')
-                and not _UNUSABLE.search(row.get('title') or '')):
+                and not re.search(r'\b(?:online|virtual|zoom|webinar)\b', row.get('title') or '', re.I)):
             result = labeled_location_details(row.get('description'))
             if result and (not row.get('venue_city') or row['venue_city'].casefold() == result[1].casefold()):
                 row['venue_address'], row['venue_city'] = result
