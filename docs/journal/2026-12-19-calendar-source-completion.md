@@ -36,6 +36,14 @@ This requires the matching app/database native-evidence exception before retryin
 
 ## Verification and remaining work
 
+### Capitol canonical street correction (follow-up, not deployed)
+
+Production source8914 collected270 events after PR792 deployed as ec08b818. Twenty Capitol occurrences initially held on a legitimate street mismatch: the Warren directory and ICS label say `416 East Main Street`, but the venue's own official https://capitolbg.org/rentals/ publishes `416 E Main Ave., Bowling Green, KY 42101`. The directory explicitly links to that venue website. Prefer this more specific primary venue address for the exact already-reviewed Capitol input; do not make Street and Avenue globally interchangeable.
+
+The persistent mapping now emits `416 East Main Avenue, Bowling Green, KY 42101` from that exact source/label. Root independently verified the venue page and queued the existing source-scoped address lookup with this evidence. No point override, coordinate inference or matching relaxation. This follow-up must not deploy while Yuma's current capture is active, because deployment changes its capture context.
+
+Final production receipt: awaiting parent verification of normal geocoding, publication and count/peak results. The persistent mapping's deployment receipt is also pending.
+
 111 focused tests passed, covering actual registration and collection entrypoints, archived copied UIDs, stable repeated snapshot identity, revised masters, detached exceptions, bounds, exact branch addresses, museum fixtures, Eagle manifest/native evidence and full BiblioCommons capture/resume. No remote CI dispatched. Existing Spektrix tests were run with their December5 fixture clock: six passed and two failed identically on isolated current-main35183fd and this branch (existing missing venue-city and error-code expectation). Ordinary current-date execution also encounters expired fixtures. These unrelated failures were not modified. Broader partial-checkout tests also encountered missing unrelated worker dependencies; do not claim a clean full suite.
 
 Parent owns coordinated deployment, eligible normal retries, completed source receipts, location/policy holds, promotion and metro count/peak reruns. Neither native registration nor local candidate totals constitute published-event recovery.

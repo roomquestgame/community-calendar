@@ -28,7 +28,7 @@ WARREN_VENUES = {
     '9222 nashville road': ('Buchanon Park Branch', '9222 Nashville Road', 'Bowling Green', '42101'),
     '115 second street': ('Smiths Grove Branch', '115 Second Street', 'Smiths Grove', '42171'),
     '1005 boatlanding rd': ('HOTEL INC Satellite', '1005 Boatlanding Rd', 'Bowling Green', '42101'),
-    '416 east main street': ('The Capitol', '416 East Main Street', 'Bowling Green', '42101'),
+    '416 east main street': ('The Capitol', '416 East Main Avenue', 'Bowling Green', '42101'),
     '636 center st.': ('SOKY Center', '636 Center Street', 'Bowling Green', '42101'),
 }
 
