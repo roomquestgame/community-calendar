@@ -1,3 +1,11 @@
+# December 19 — Native calendar recovery
+
+Warren County Public Library's Sugar Calendar exposes its full subscription inside the publisher-rendered modal JSON. Discovery now reads that exact declared URL as data and sends it through ordinary registration. Its ICS failed strict UTF-8 decoding because RFC 5545 line folding split multibyte characters. The shared transport now unfolds complete UTF-8 calendar envelopes only after strict decoding fails, then strictly decodes again. Raw response bytes remain unchanged for receipts; malformed bytes, other formats and partial calendars still fail.
+
+BiblioCommons' duplicated responsive pager now requires matching typed publisher inventory and visible next-page links. Detail clocks require exact same-event UTC indexes, branch timezone and full address before normal JSON-LD parsing. Existing robots/pacing/checkpoint rules remain intact; Yuma's 120-second crawl delay means a full capture can take roughly 48 minutes.
+
+Validation: 47 focused discovery/decoding/BiblioCommons tests passed and modified Python files compiled. The live publisher feed contains 1,360 VEVENTs; repaired decoding yields 194 occurrences in the December 19–February 18 window before normal policy/location filtering. These are candidate occurrences, not published metro counts. Full transport/worker integration tests were not run in this partial checkout. No remote CI was dispatched. See [recovery journal](journal/2026-12-19-calendar-feed-recovery.md) for registration receipts, verified branch addresses, blockers and pending production checks.
+
 # December 19 — Labeled ICS location details
 
 The shared registered-ICS address parser now recovers one explicit complete US street from a standalone Location Details line when LOCATION is absent. Lake Havasu Trumba source 8899 has 154 staged rows with this evidence but no LOCATION. Preserve source facts, event identity, existing location fields, online/coordinate gates and geocoder validation; never infer a venue name or map point. Reject multiple fields, partial addresses, ambiguous slash suffixes and conflicting locality. No extra network requests.

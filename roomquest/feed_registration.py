@@ -271,6 +271,10 @@ def classify(url, payload, hint=None, endpoint_only=False, venue_website=False):
     libcal = subscription(url, body)
     if libcal:
         parser.links[libcal] = 'ical'
+    from roomquest.sugar_calendar_subscription import subscription as sugar_subscription
+    sugar = sugar_subscription(url, body)
+    if sugar:
+        parser.links[sugar] = 'ical'
     # A monthly/weekly/daily calendar export is not evidence of a complete
     # recurring source. Never silently choose it over a publisher-wide feed.
     # For example, a TEC /events/month/?ical=1 export can contain only past
