@@ -44,6 +44,14 @@ The persistent mapping now emits `416 East Main Avenue, Bowling Green, KY 42101`
 
 Final production receipt: awaiting parent verification of normal geocoding, publication and count/peak results. The persistent mapping's deployment receipt is also pending.
 
+### Warren explicit cancellation prefixes (same pending follow-up)
+
+The live Bowling Green search exposed three explicitly cancelled records (source8914 staging1138409,1138410,1138412). The retained publisher ICS confirms `CANCELLED:`/`CANCELED:` titles can still carry `STATUS:CONFIRMED`. For the already-reviewed exact Warren feed and Sugar PRODID only, a whole-title cancellation prefix now becomes standard ICS `STATUS:CANCELLED` before ordinary recurrence normalization. Both spellings and recurring/standalone records are covered. Incidental mentions, questions, cancellation-policy text and other publishers are unchanged; no broad keyword filter is added.
+
+Parent handles immediate exact staged exclusions and normal publication withdrawal. Persistent cancellation deployment and final production receipts remain pending, together with the Capitol address correction, until Yuma's active capture finishes.
+
+Follow-up validation: all38 Warren archive/address/cancellation tests pass. With the same retained real publisher snapshot and normal production parser, the rule changes270 candidates to267, removing exactly the two explicitly cancelled self-defense occurrences and one Power Flow Yoga occurrence. Retained occurrence IDs remain stable. This offline comparison is not a publication receipt.
+
 111 focused tests passed, covering actual registration and collection entrypoints, archived copied UIDs, stable repeated snapshot identity, revised masters, detached exceptions, bounds, exact branch addresses, museum fixtures, Eagle manifest/native evidence and full BiblioCommons capture/resume. No remote CI dispatched. Existing Spektrix tests were run with their December5 fixture clock: six passed and two failed identically on isolated current-main35183fd and this branch (existing missing venue-city and error-code expectation). Ordinary current-date execution also encounters expired fixtures. These unrelated failures were not modified. Broader partial-checkout tests also encountered missing unrelated worker dependencies; do not claim a clean full suite.
 
 Parent owns coordinated deployment, eligible normal retries, completed source receipts, location/policy holds, promotion and metro count/peak reruns. Neither native registration nor local candidate totals constitute published-event recovery.
