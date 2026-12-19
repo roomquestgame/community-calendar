@@ -2,6 +2,15 @@
 
 Real-world lessons from source discovery across cities. These complement the strategies in [AGENTS.md](../AGENTS.md).
 
+## December 19, 2026: Registration failures are not empty calendars
+
+A zero metro count is not proof that a publisher has no events. Check registration reason, complete collection receipt, staging holds, promotion and the app's cache/peak separately. Do not report an unknown downstream outcome as success. A parser fix and a local count are not a deployment or a published-count receipt.
+
+- Sugar Calendar can declare its full ICS subscription inside `sc_feeds_vars.ui`, a JSON string containing the subscription modal. Read only the exact marked, non-executable publisher data and require one same-origin full-feed URL. Keep native feed validation and robots checks.
+- RFC 5545 content-line folding can split UTF-8 octets. For a complete calendar envelope only, unfold CRLF plus one space/tab before retrying strict UTF-8 decoding. Never replace undecodable bytes. Preserve original payload bytes for snapshot receipts.
+- A multi-branch feed's partial street addresses must resolve to actual publisher branches, not a metro centroid or a single guessed default venue. Warren's primary locations page supplies complete branch addresses; the registration and geocoding pipeline still needs to consume that evidence.
+- A capture-context change after deployment intentionally invalidates an old HTML continuation. A normal eligible registration retry rebuilds it; do not disable the context check. A subsequent missing-JSON-LD result is a different unresolved blocker.
+
 ## Table of Contents
 
 - ["Curl-and-Done" Sources: No Scraper Needed](#curl-and-done-sources-no-scraper-needed)

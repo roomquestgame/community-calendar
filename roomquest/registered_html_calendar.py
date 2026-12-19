@@ -515,6 +515,10 @@ def _hnm_ajax_pagination(soup, url, collection_url, previous_pages):
 
 
 def _pagination(soup, url, *, collection_url=None, previous_pages=()):
+    from roomquest import bibliocommons
+    biblio = bibliocommons.pagination(soup, url, collection_url, previous_pages)
+    if biblio is not None:
+        return biblio
     root = _content(soup)
     # A FacetWP template with an otherwise empty client-side pager can be
     # certified complete only when its publisher preload says there is exactly
@@ -905,12 +909,18 @@ def _detail(source, payload, url, *, listing_evidence=None):
             prior = images.get(identity)
             if prior is None or jsonld_adapter.definition_contains(node, prior):
                 images[identity] = node
+    # BiblioCommons publishes exact UTC indexes and branch timezone beside
+    # its naive Event JSON-LD. Corroborate both before the generic clock path.
+    from roomquest import bibliocommons
+    biblio = bibliocommons.detail_candidates(soup, url, candidates)
+    if biblio is not None:
+        candidates = biblio
     # An explicit Event URL proves page identity but does not make a naive
     # publisher clock timezone-aware. Reuse the same independently displayed
     # schedule proof used for otherwise unidentified Events before the ordinary
     # JSON-LD parser rejects that clock. Exact offset timestamps stay on the
     # established path.
-    if len(candidates) == 1:
+    if len(candidates) == 1 and biblio is None:
         from roomquest.registered_page_event import (
             LOCAL_STAMP, UTC_STAMP, candidates as page_candidates)
         raw = candidates[0].get('startDate')
@@ -1284,3 +1294,4 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
             if exc.url != request[0] or exc.url not in targets:
                 raise
             payload = exc
+

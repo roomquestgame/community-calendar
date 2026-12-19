@@ -1250,7 +1250,8 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                     return payload
                 try:
                     payload = b"".join(chunks)
-                    decoded = payload.decode(encoding, errors="strict" if respect_robots else "replace")
+                    from roomquest.publisher_text import decode_text
+                    decoded = decode_text(payload, encoding, errors="strict" if respect_robots else "replace")
                     if calendar_subscription:
                         try:
                             validate_calendar_subscription(decoded)
