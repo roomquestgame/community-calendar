@@ -804,6 +804,12 @@ def parse(payload, source, *, legacy=False, include_description=False):
             except (ValueError,TypeError,OverflowError) as exc:raise ValueError("recurrence_invalid") from exc
     if repaired_archive:
         payload = cal.to_ical().decode()
+    from roomquest.sugar_calendar_archive import normalize as normalize_sugar_archive
+    sugar_calendar = normalize_sugar_archive(cal, source, min(datetime.now(timezone.utc), window_start))
+    if sugar_calendar is not cal:
+        cal = sugar_calendar
+        events = cal.walk('VEVENT')
+        payload = cal.to_ical().decode()
     finite_subscription = _finite_calendar_subscription(source, cal, events)
     if mecklenburg:
         # Do not let pruning evade the original raw-component ceiling. All
@@ -939,3 +945,4 @@ def parse(payload, source, *, legacy=False, include_description=False):
     # snapshots above the incremental-manifest bound use its full-staging path.
     if len(result)>(MAX_RAW_ICS_COMPONENTS if finite_subscription else 500):raise ValueError("source_record_limit")
     return result
+

@@ -75,6 +75,9 @@ def event_url_matches(source, link):
     if failte_ireland.is_source(source.get('feed_url')):
         return failte_ireland.enabled(source) and failte_ireland.event_url_allowed(link)
     if html_details(source):
+        from roomquest.camino_eventbrite import event_url_allowed
+        if event_url_allowed(source, link):
+            return True
         # Detail pages were actually fetched under the exact listing host.
         # A www alias is not implicit permission to crawl another origin.
         return (link != source['feed_url']
@@ -391,3 +394,4 @@ def media_claim(claim):
         return event_url_matches(claim, claim.get('event_url'))
     except (ValueError, TypeError, KeyError):
         return False
+

@@ -19,8 +19,31 @@ SWEET_BRIAR_VENUES = {
     'prothro natatorium',
 }
 
+# Exact branch/street pairs published at https://warrenpl.org/locations/,
+# read 2026-12-19. Never use a default branch for this multi-venue calendar.
+WARREN = 'https://warrenpl.org/events/ics/'
+WARREN_VENUES = {
+    '1225 state street': ('Lisa Rice Library', '1225 State Street', 'Bowling Green', '42101'),
+    '175 iron skillet court': ('Bob Kirby Branch', '175 Iron Skillet Court', 'Bowling Green', '42104'),
+    '9222 nashville road': ('Buchanon Park Branch', '9222 Nashville Road', 'Bowling Green', '42101'),
+    '115 second street': ('Smiths Grove Branch', '115 Second Street', 'Smiths Grove', '42171'),
+    '1005 boatlanding rd': ('HOTEL INC Satellite', '1005 Boatlanding Rd', 'Bowling Green', '42101'),
+    '416 east main street': ('The Capitol', '416 East Main Street', 'Bowling Green', '42101'),
+    '636 center st.': ('SOKY Center', '636 Center Street', 'Bowling Green', '42101'),
+}
+
 
 def complete_address(row, source):
+    if (source.get('url', source.get('feed_url')) == WARREN
+            and source.get('source_key') == 'municipal_' + md5(('feed_registration:' + WARREN).encode()).hexdigest()[:24]):
+        venue = ' '.join(str(row.get('venue_name') or '').split()).casefold()
+        address = ' '.join(str(row.get('venue_address') or '').split()).casefold()
+        profile = WARREN_VENUES.get(venue)
+        if (profile and address in ('', venue) and not row.get('venue_city')
+                and row.get('lat') is None and row.get('lng') is None):
+            name, street, city, postal = profile
+            row.update(venue_name=name, venue_address=f'{street}, {city}, KY {postal}', venue_city=city)
+        return
     # CSHC publishes the complete venue/street/town/postcode in LOCATION.
     # The legacy normalizer only recognizes numbered US addresses. Retain this
     # publisher street evidence without assigning a venue point or guessing one.
@@ -91,3 +114,4 @@ def complete_tec_venues(payload, source):
                                       'city': city, 'state': state, 'zip': postal}}
         events.append(event)
     return {**payload, 'events': events}
+

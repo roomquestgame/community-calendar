@@ -14,3 +14,10 @@ were removed. Synthetic changes in tests exercise conflicting evidence.
 The actual listing reported 22 events across two pages. The actual detail's
 December 28, 17:30–18:30 America/Phoenix schedule matched its UTC indexes,
 December 29, 00:30–01:30Z. No inferred timezone or coordinates are added.
+
+`full-listing.html.zlib.b64`, `full-page2.html.zlib.b64` and
+`full-detail.html.zlib.b64` retain the complete public HTML responses (base64
+of zlib-compressed UTF-8). These exercise actual checkpoint sizes and replay;
+the second listing URL is the listing URL above with `?page=2`.
+They are public publisher application configuration and test data only;
+the test suite makes no network requests.

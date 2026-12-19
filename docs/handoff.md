@@ -1,3 +1,9 @@
+# December 19 — Complete calendar recovery paths
+
+PR791 is live, but normal retries exposed another Warren archive/UID blocker and a Yuma checkpoint-size failure. Warren now uses reviewed source-scoped UID+event-page identity and existing conservative archive pruning, with unchanged raw/recurrence/output bounds. Real registration and registered-source collection paths produce271 unique candidate rows,253 with exact publisher branch addresses; these are not published counts. Museum Sitefinity support adds two verified in-window candidates. BiblioCommons capture compaction preserves event evidence and adds count-only size diagnostics; the exact live revision-0 failure is not yet reproduced or proven fixed.
+
+See [completion journal](journal/2026-12-19-calendar-source-completion.md) for production receipts, semantics, evidence and rollout limits. Parent coordinates one deployment before normal retries and count/peak checks, preserving Yuma's120-second publisher delay.
+
 # December 19 — Native calendar recovery
 
 Warren County Public Library's Sugar Calendar exposes its full subscription inside the publisher-rendered modal JSON. Discovery now reads that exact declared URL as data and sends it through ordinary registration. Its ICS failed strict UTF-8 decoding because RFC 5545 line folding split multibyte characters. The shared transport now unfolds complete UTF-8 calendar envelopes only after strict decoding fails, then strictly decodes again. Raw response bytes remain unchanged for receipts; malformed bytes, other formats and partial calendars still fail.
@@ -17,3 +23,4 @@ Local validation: 22 new parser cases and 20 existing address cases passed; Pyth
 Collection-owned image candidate starts from collector762 /764d0cf. Ben approved extraction repairs and retirement of the separate image hunt, followed by venue work. Shared extraction from already-fetched responses; no extra image-only network pass. 78 focused tests pass including the existing29TEC continuation checks. Release collector first, verify canonical production alias, then app091044/60→64exact compatibility receipts through normal protected deployment. Preserve762, weekly clocks, full manifests, accepted images, rights, cancellations and held756. No publication replay or native Production release.
 
 See [image journal](journal/2026-12-06-collection-owned-images.md). Production receipts will supersede this checkpoint.
+

@@ -8,12 +8,25 @@ import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import logging
 import zlib
 
 VERSION = 'national_feed_v1'
 MAX_BYTES = 850_000
 MAX_EXPANDED = 12_000_000
 MAX_AGE = timedelta(hours=4)
+logger = logging.getLogger(__name__)
+
+
+def _size_failure(source, state, phase, cursor, expanded_bytes, envelope_bytes=None):
+    # Counts only: never log response text, checkpoint payloads, or credentials.
+    pages = state.get('pages')
+    logger.warning('national_feed_checkpoint_size_limit source_key=%s phase=%s '
+                   'cursor=%s pages=%s expanded_bytes=%s envelope_bytes=%s',
+                   source.get('source_key'), phase, cursor,
+                   len(pages) if isinstance(pages, list) else None,
+                   expanded_bytes, envelope_bytes)
+    raise ValueError('national_feed_checkpoint_size_limit')
 
 
 def now(value=None):
@@ -26,7 +39,7 @@ def now(value=None):
 def encode(source, state, *, phase, cursor, count, stage_cursor=0):
     raw = json.dumps(state, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
     if len(raw) > MAX_EXPANDED:
-        raise ValueError('national_feed_checkpoint_size_limit')
+        _size_failure(source, state, phase, cursor, len(raw))
     result = {
         'version': 1, 'adapter': VERSION, 'source_key': source['source_key'],
         'feed_url': source['feed_url'], 'started_at': state['started_at'],
@@ -36,8 +49,9 @@ def encode(source, state, *, phase, cursor, count, stage_cursor=0):
         'sha256': hashlib.sha256(raw).hexdigest(),
         'payload': base64.b64encode(zlib.compress(raw, 9)).decode(),
     }
-    if len(json.dumps(result).encode()) > MAX_BYTES:
-        raise ValueError('national_feed_checkpoint_size_limit')
+    envelope_bytes = len(json.dumps(result).encode())
+    if envelope_bytes > MAX_BYTES:
+        _size_failure(source, state, phase, cursor, len(raw), envelope_bytes)
     return result
 
 
@@ -79,3 +93,4 @@ def decode(source, checkpoint, *, at=None):
         if str(exc) == 'national_feed_checkpoint_expired':
             raise
         raise ValueError('national_feed_checkpoint_invalid') from exc
+
