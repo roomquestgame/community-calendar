@@ -379,10 +379,11 @@ def verify_html_calendar(listing_url, listing_body, deadline, *, continuation=No
               CAPABILITY: 1, HTML_CAPABILITY: 1}
 
     def fetch_detail(target, accept):
+        from roomquest.registered_html_scope import transport_hosts
         try:
             return fetch_publisher(target, accept, respect_robots=True,
                                    deadline_at=deadline,
-                                   allowed_hosts=(urlsplit(listing_url).hostname,))
+                                   allowed_hosts=transport_hosts(source, target))
         except PreviewError as exc:
             if event_rss.RSS_PATH.search(urlsplit(listing_url).path):
                 event_rss.log_transport_error(target, 'detail', exc)
@@ -418,7 +419,7 @@ def _checkpoint_registration(candidate, ticket, pacing, deadline, *, listing=Non
     source = {'source_key': source_key(url), 'feed_url': url, 'kind': 'html',
               'platform_adapter': 'html', CAPABILITY: 1, HTML_CAPABILITY: 1,
               capture.CAPABILITY: 1}
-    from roomquest.registered_html_spektrix import transport_hosts
+    from roomquest.registered_html_scope import transport_hosts
     try:
         saved = capture.read(source, 'registration', ticket, supabase_rpc)
         if resume and saved['checkpoint'] is None:
@@ -726,7 +727,9 @@ def _register_claimed(ticket, candidate):
                          or (body.lstrip().lstrip(chr(0xfeff)).lstrip().startswith('<')
                              and document_kind(body) != 'xml'
                              and result.get('p_reason') in {'html_adapter_needed',
-                                 'no_reusable_calendar', 'collection_scope_unverified'}))):
+                                 'no_reusable_calendar', 'collection_scope_unverified'}
+                             or (result.get('p_reason') == 'eventbrite_linked_events_adapter_needed'
+                                 and url == 'https://caminorealcs.org/mental-health-first-aid')))):
                 from roomquest import registered_event_search
                 if (durable and url != candidate['url']
                         and scoped_endpoint(candidate['url'], url)
@@ -829,3 +832,4 @@ def _register_claimed(ticket, candidate):
                     else 'noncanonical_provider_error',
             }, separators=(',', ':')))
         raise
+

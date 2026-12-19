@@ -11,6 +11,12 @@ A zero metro count is not proof that a publisher has no events. Check registrati
 - A multi-branch feed's partial street addresses must resolve to actual publisher branches, not a metro centroid or a single guessed default venue. Warren's primary locations page supplies complete branch addresses; the registration and geocoding pipeline still needs to consume that evidence.
 - A capture-context change after deployment intentionally invalidates an old HTML continuation. A normal eligible registration retry rebuilds it; do not disable the context check. A subsequent missing-JSON-LD result is a different unresolved blocker.
 
+## December 19 follow-up: exercise the production registration and collection path
+
+Warren's direct recurrence expansion undercounted copied UIDs and did not exercise the production recurrence cap. After repairing decoding, normal registration exposed the next real failure. Verify actual registration/probe and registered-source collection, with only external transport/RPC mocked; do not call a standalone parser total a recovered source. Preserve the original snapshot for reproduction. For publisher-copied UIDs, prove stable event identity and revision/exception behavior before changing normalization. Exact source activation prevents unreviewed identity migrations.
+
+A local raw Yuma checkpoint already fit the limit despite a live revision-0 size error. Compact only proven irrelevant replay fields, test real capture/resume and add count-only boundary diagnostics. Keep the production cause marked unresolved until a live receipt establishes it.
+
 ## Table of Contents
 
 - ["Curl-and-Done" Sources: No Scraper Needed](#curl-and-done-sources-no-scraper-needed)
@@ -690,3 +696,4 @@ https://calendar.google.com/calendar/ical/{ID}/public/basic.ics
 **Example:** The Toronto Tango Calendar (`sites.google.com/view/torontotangocalendar/calendar`) embeds 16 separate Google Calendars from different tango organizers — milongas, classes, practicas, workshops. All 16 calendar IDs are in the static HTML. Together they yield 691 events, all from authoritative first-party sources (each organizer maintains their own calendar). A single Google Sites page surfaced an entire community's event infrastructure.
 
 **Why this matters:** Google Sites pages are often invisible to standard discovery methods (they don't show up in WordPress plugin searches, Meetup, or Eventbrite). Yet they frequently host the only machine-readable calendar for small community groups. The `site:sites.google.com` search is a distinct discovery pass worth running for every city.
+

@@ -149,7 +149,7 @@ def _decode(source, checkpoint, context, *, at=None):
                 and all(urlsplit(task).hostname == api_host
                         for task in plan['tasks'][first_api:])):
             evidence = pages[first_api - 1]
-            from roomquest.registered_html_spektrix import verified_api_host
+            from roomquest.registered_html_scope import verified_api_host
             branded_scope = (isinstance(evidence, dict)
                              and verified_api_host(source['feed_url'],
                                                    evidence.get('body'),
@@ -349,9 +349,14 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         from roomquest.wix_custom_collection import compact_capture
         stored_page = {'url': target, 'body': compact_capture(body)} if isinstance(body, str) else {
             'url': target, 'body': '', 'http_status': body.status}
+        if isinstance(body, str):
+            from roomquest.bibliocommons import compact_capture as compact_bibliocommons
+            stored_page['body'] = compact_bibliocommons(target, stored_page['body'])
+            from roomquest.camino_eventbrite import compact_capture as compact_camino
+            stored_page['body'] = compact_camino(source, target, stored_page['body'])
         if (next_request is not None
                 and urlsplit(next_request[0]).hostname not in plan['allowed_hosts']):
-            from roomquest.registered_html_spektrix import verified_api_host
+            from roomquest.registered_html_scope import verified_api_host
             api_host = verified_api_host(url, body, next_request[0])
             source_host = urlsplit(url).hostname
             if (plan['allowed_hosts'] != [source_host]
@@ -438,3 +443,4 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
             or ack['revision'] != saved['revision'] + 1):
         raise ValueError('fetch_checkpoint_invalid_response')
     return chunk
+

@@ -3893,6 +3893,7 @@ def preview_source(source: dict, *, deadline_at=None, read_communico_evidence=No
             if not native_enabled(source, adapter='html'):
                 raise PreviewError('registered_native_capability_required')
             from roomquest.registered_html_calendar import collect as collect_html
+            from roomquest.registered_html_scope import transport_hosts as registered_html_hosts
             allowed_hosts = (urlparse(source['feed_url']).hostname,)
         elif source.get('feed_url') in registered_listings.URLS and source_key == registered_listings.source_key(source['feed_url']):
             collect_html = registered_listings.collect
@@ -4175,7 +4176,8 @@ def preview_source(source: dict, *, deadline_at=None, read_communico_evidence=No
             records = collect_html(
                 source, lambda url, accept: fetch_publisher(
                     url, accept, respect_robots=True, deadline_at=deadline,
-                    allowed_hosts=allowed_hosts, **html_fetch_options,
+                    allowed_hosts=(registered_html_hosts(source, url) if
+                        source.get("registered_html_calendar_version") == 1 else allowed_hosts), **html_fetch_options,
                 ), deadline_at=deadline, **extra)
         except PreviewError:
             raise
@@ -5293,7 +5295,7 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                     'p_venue_count':sum(row.get('lat') is not None for row in records),
                     'p_error':None,'p_events':records,'p_parser_capability':NATIVE_VERSION}
         elif registered_capture.enabled(source):
-            from roomquest.registered_html_spektrix import transport_hosts
+            from roomquest.registered_html_scope import transport_hosts
             if (not isinstance(collection_context, dict)
                     or collection_context.get("p_category") != "html"
                     or not isinstance(collection_context.get("p_ticket"), str)):
@@ -5686,3 +5688,4 @@ def collect_bulk_previews(max_sources=15, concurrency=3, deadline_seconds=48) ->
                 for key in ("complete", "failed", "staged"):
                     result[key] += item[key]
     return result
+

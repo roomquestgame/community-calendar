@@ -5,6 +5,7 @@ robots, pacing, checkpoint replay, detail fetching and staging.
 """
 from copy import deepcopy
 from datetime import datetime
+from hashlib import sha256
 import json
 import re
 from urllib.parse import parse_qsl, urlsplit
@@ -15,6 +16,51 @@ EVENT_ID = re.compile(r"[a-f0-9]{24}")
 LOCAL = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?")
 UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 MAX_PAGES = 8
+
+
+def compact_capture(url, payload):
+    """Drop only repeated SSR translations/templates after ordinary traversal.
+
+    All event, branch, pager and application identity fields remain intact, as
+    does every byte outside this one JSON script. The checkpoint hashes the
+    retained replay; inert attributes also record the original decoded body
+    digest and size. The transport layer separately owns wire-byte receipts.
+    No size bound, request bound, fetch, or source permission changes here.
+    """
+    if not isinstance(payload, str) or len(payload.encode('utf-8')) > 3_000_000:
+        return payload
+    parts = urlsplit(url)
+    if not HOST.fullmatch(parts.hostname or '') or not re.fullmatch(
+            r'/v2/events(?:/[a-f0-9]{24})?/?', parts.path):
+        return payload
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(payload, 'html.parser')
+    state = _state(soup, url)
+    if state is None or not {'localization', 'templates'}.intersection(state):
+        return payload
+    # These keys are application text dictionaries and UI templates, never
+    # events or branch facts. Unknown shapes stay on the unchanged size guard.
+    if any(not isinstance(state[k], dict) for k in ('localization', 'templates') if k in state):
+        return payload
+    script = soup.select_one('script[type="application/json"][data-iso-key="_0"]')
+    raw = script.string
+    if not isinstance(raw, str) or payload.count(raw) != 1:
+        return payload
+    kept = {k: v for k, v in state.items() if k not in ('localization', 'templates')}
+    replacement = json.dumps(kept, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    # Preserve the original markup instead of serializing the full soup.
+    start = payload.index(raw)
+    before = payload[:start]
+    tag_start = before.rfind('<script')
+    if tag_start < 0 or not before.endswith('>'):
+        return payload
+    if 'data-eq-original-' in before[tag_start:]:
+        return payload
+    original = payload.encode('utf-8')
+    provenance = (' data-eq-original-sha256="' + sha256(original).hexdigest()
+                  + '" data-eq-original-bytes="' + str(len(original)) + '"')
+    result = before[:-1] + provenance + '>' + replacement + payload[start + len(raw):]
+    return result if len(result.encode('utf-8')) < len(original) else payload
 
 
 def _fail(reason):

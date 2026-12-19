@@ -340,6 +340,9 @@ def _venue_program_cards(url, soup):
 
 def supports_listing(url, body):
     """Read-only scope evidence; final acceptance still runs every detail."""
+    from roomquest import camino_eventbrite
+    if camino_eventbrite.supports_listing(url, body):
+        return True
     try:
         rss_details = event_rss.manifest(url, body)
     except ValueError:
@@ -1104,6 +1107,11 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     # carry their own venue address in the shared header/footer even when they
     # do not expose a uniquely labelled Contact/Visit link. Binding still uses
     # the same strict single-address and exact venue-identity checks below.
+    from roomquest import camino_eventbrite
+    if camino_eventbrite.supports_listing(url, payload):
+        return (yield from camino_eventbrite.stream(
+            source, url, payload, deadline_at=deadline_at,
+            detail_limit=detail_limit, total_limit=total_limit))
     publisher_listing_payload = payload
     from roomquest import registered_event_search
     if registered_event_search.supports_listing(url, payload):

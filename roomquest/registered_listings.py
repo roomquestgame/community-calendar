@@ -14,6 +14,7 @@ from roomquest.mapsee_adapter import record
 from roomquest.registration_formats import source_key
 from roomquest import registered_schedule_calendars as schedules
 from roomquest import liberty_calendar, uk_registered_listings, wix_embedded_calendar, wildlife_trusts
+from roomquest import victoria_sitefinity
 
 BOPLEX = 'https://www.boplex.com/events'
 BROADWAY = 'https://www.broadwaycomedyclub.com/'
@@ -25,7 +26,7 @@ STATE_THEATRE = 'https://statetheatreportland.com/calendar/'
 SHANK = 'https://shankhall.com/'
 MAINE_JEWISH = 'https://mainejewishmuseum.org/programs-and-events/'
 URLS = ((BOPLEX, BROADWAY, RESIDENT, PLAZA, INDY) + schedules.URLS
-        + uk_registered_listings.URLS + wix_embedded_calendar.URLS + wildlife_trusts.URLS
+        + uk_registered_listings.URLS + wix_embedded_calendar.URLS + wildlife_trusts.URLS + victoria_sitefinity.URLS
         + (liberty_calendar.ORIGINAL, LYNCHBURG, STATE_THEATRE, SHANK, MAINE_JEWISH))
 EASTERN = ZoneInfo('America/New_York')
 CLOCK = r'(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*[ap]m'
@@ -39,6 +40,8 @@ def allowed_hosts(url):
         return uk_registered_listings.allowed_hosts(url)
     if url in wildlife_trusts.URLS:
         return wildlife_trusts.allowed_hosts(url)
+    if url in victoria_sitefinity.URLS:
+        return victoria_sitefinity.allowed_hosts(url)
     return (urlsplit(url).hostname,)
 
 
@@ -584,6 +587,8 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
         raise ValueError('unregistered_html_source')
     if url == liberty_calendar.ORIGINAL:
         return liberty_calendar.collect(source, fetch, deadline_at=deadline_at, listing=listing)
+    if url in victoria_sitefinity.URLS:
+        return victoria_sitefinity.collect(source, fetch, deadline_at=deadline_at, listing=listing)
     if url in wildlife_trusts.URLS:
         return wildlife_trusts.collect(source, fetch, deadline_at=deadline_at, listing=listing)
     if url in uk_registered_listings.URLS:
@@ -625,3 +630,4 @@ def collect(source, fetch, *, deadline_at=None, listing=None):
     if not result:
         raise ValueError('no_extractable_events')
     return sorted(result.values(), key=lambda row: (row['starts_at'], row['id']))
+

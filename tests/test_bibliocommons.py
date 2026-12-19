@@ -5,10 +5,53 @@ import json
 from bs4 import BeautifulSoup
 import pytest
 
-from roomquest.bibliocommons import pagination, detail_candidates
+from roomquest.bibliocommons import pagination, detail_candidates, compact_capture
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bibliocommons"
 URL = "https://yumalibrary.bibliocommons.com/v2/events"
+
+
+def test_compaction_preserves_all_event_state_markup_and_original_receipt():
+    from hashlib import sha256
+    soup = fixture('detail')
+    mutate(soup, lambda s: s.update(localization={'text': 'translated text ' * 20000},
+                                    templates={'ui': '<div>shell</div>' * 20000}))
+    raw = str(soup)
+    url = event(soup)[0]['url']
+    compact = compact_capture(url, raw)
+    restored = BeautifulSoup(compact, 'html.parser')
+    original_script = soup.select_one('script[data-iso-key="_0"]')
+    restored_script = restored.select_one('script[data-iso-key="_0"]')
+    original_state = json.loads(original_script.string)
+    assert json.loads(restored_script.string) == {
+        k: v for k, v in original_state.items() if k not in ('localization', 'templates')}
+    assert restored_script['data-eq-original-sha256'] == sha256(raw.encode()).hexdigest()
+    assert restored_script['data-eq-original-bytes'] == str(len(raw.encode()))
+    assert detail_candidates(restored, url, event(restored)) == detail_candidates(soup, url, event(soup))
+    assert compact_capture(url, compact) == compact
+    assert len(compact.encode()) < len(raw.encode()) / 10
+    # Everything outside the one state script remains exact, including JSON-LD.
+    import re
+    script_pattern = r'<script\b[^>]*data-iso-key="_0"[^>]*>.*?</script>'
+    assert re.sub(script_pattern, '', raw, flags=re.S) == re.sub(script_pattern, '', compact, flags=re.S)
+
+
+def test_compaction_retains_pagination_and_does_not_cross_hosts():
+    soup = fixture('listing')
+    mutate(soup, lambda s: s.update(localization={'text': 'translated text ' * 1000}, templates={}))
+    raw = str(soup)
+    result = compact_capture(URL, raw)
+    restored = BeautifulSoup(result, 'html.parser')
+    assert pagination(restored, URL, URL, ()) == pagination(soup, URL, URL, ())
+    assert compact_capture('https://other.example/v2/events', raw) == raw
+    assert compact_capture(URL + '/account', raw) == raw
+
+
+def test_compaction_does_not_discard_unknown_template_shapes():
+    soup = fixture('listing')
+    mutate(soup, lambda s: s.update(localization=['unrecognized'] * 1000))
+    raw = str(soup)
+    assert compact_capture(URL, raw) == raw
 
 
 def fixture(name):
