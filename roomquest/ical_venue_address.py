@@ -215,6 +215,38 @@ def extract_civicplus_venue_addresses(rows):
         row['venue_city'] = row.get('venue_city') or city
 
 
+
+def labeled_location_details(narrative):
+    """Recover one explicit postal location when ICS LOCATION is absent.
+
+    Trumba's published descriptions can place the complete street in a
+    standalone Location Details field. Do not infer a venue name, state, map
+    point or timezone, and reject multiple fields or ambiguous suffixes.
+    """
+    if not isinstance(narrative, str) or len(narrative) > 20000:
+        return None
+    fields = re.findall(r'^\s*Location Details:[ \t]*([^\r\n]+)$',
+                        narrative, flags=re.I | re.M)
+    if len(fields) != 1:
+        return None
+    raw = fields[0].strip()
+    # Only the provider's trailing phone separator is disposable. A second
+    # address, URL, directions or other slash suffix must not be truncated.
+    raw = re.sub(r'\s+/\s+(?:\+1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}$', '', raw)
+    if '/' in raw or _UNUSABLE.search(raw):
+        return None
+    raw = re.sub(r'\s+-\s+', ', ', raw)
+    parts = _parts(raw)
+    if not parts:
+        return None
+    prefix, street, city, state, postal = parts
+    if (prefix or state not in _STATES or not postal
+            or not re.search(rf'\b{_SUFFIX}\.?$', street, re.I)
+            or _NUMBER.search(street.split(' ', 1)[1])):
+        return None
+    return f'{street}, {city}, {state} {postal}', city
+
+
 def extract_venue_addresses(rows):
     """A damaged state needs a unique complete match within this same snapshot."""
     for row in rows:
@@ -225,6 +257,14 @@ def extract_venue_addresses(rows):
                 row['venue_address'] = address
                 # Keep locality components in the address rather than guessing
                 # which neighbourhood/county is the publisher's postal town.
+    for row in rows:
+        if (not row.get('venue_name') and not row.get('venue_address')
+                and row.get('lat') is None and row.get('lng') is None
+                and row.get('attendance_mode') in (None, 'in_person')
+                and not re.search(r'\b(?:online|virtual|zoom|webinar)\b', row.get('title') or '', re.I)):
+            result = labeled_location_details(row.get('description'))
+            if result and (not row.get('venue_city') or row['venue_city'].casefold() == result[1].casefold()):
+                row['venue_address'], row['venue_city'] = result
     parsed = {}
     states = defaultdict(set)
     for row in rows:
