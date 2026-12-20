@@ -340,6 +340,9 @@ def _venue_program_cards(url, soup):
 
 def supports_listing(url, body):
     """Read-only scope evidence; final acceptance still runs every detail."""
+    from roomquest import morristown_imgoing
+    if morristown_imgoing.supports_listing(url, body):
+        return True
     from roomquest import yavapai_arts
     if yavapai_arts.supports_listing(url, body):
         return True
@@ -1115,6 +1118,11 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     from roomquest import camino_eventbrite
     if camino_eventbrite.supports_listing(url, payload):
         return (yield from camino_eventbrite.stream(
+            source, url, payload, deadline_at=deadline_at,
+            detail_limit=detail_limit, total_limit=total_limit))
+    from roomquest import morristown_imgoing
+    if morristown_imgoing.supports_listing(url, payload):
+        return (yield from morristown_imgoing.stream(
             source, url, payload, deadline_at=deadline_at,
             detail_limit=detail_limit, total_limit=total_limit))
     from roomquest import yavapai_arts

@@ -634,6 +634,21 @@ def _register_claimed(ticket, candidate):
 
             result, body = check(url, candidate.get('endpoint_only', False),
                                  candidate.get('verified_venue_website', False))
+            # This exact publisher embeds an active native calendar alongside
+            # an empty legacy WordPress plugin. Verify the displayed calendar
+            # before subscription discovery can choose that unrelated feed.
+            from roomquest import morristown_imgoing
+            if (type(candidate.get('registered_html_calendar_version')) is int
+                    and candidate['registered_html_calendar_version'] == 1
+                    and not candidate.get('endpoint_only')
+                    and body and morristown_imgoing.supports_listing(url, body)):
+                continuation = (lambda target, listing: _checkpoint_registration(
+                    candidate, ticket, pacing, deadline, listing=listing)
+                    ) if durable and url == candidate['url'] else None
+                result = verify_html_calendar(url, body, deadline,
+                                              continuation=continuation)
+                if result is None:
+                    result = review('morristown_imgoing_scope_unverified', 'html')
             # Retain the category while following the explicitly advertised
             # CivicPlus subscription index. The normal child verifies the ICS.
             if (not candidate.get('endpoint_only') and body

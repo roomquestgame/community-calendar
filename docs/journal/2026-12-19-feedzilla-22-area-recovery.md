@@ -12,9 +12,11 @@ At the start of this continuation, normal 25-mile discovery returned events for 
 - Tangipahoa Parish Library has 111 freshly collected candidates. Exact reviewed room labels map to six official branch addresses. Contradictory or unknown branch labels remain held; no headquarters coordinates are substituted.
 - CivicPlus category discovery follows only the publisher's explicitly linked same-host subscription index and matching category feed. Lawton candidate 5820 retains its lineage. Exact Lawton LOCATION flyer markup is stripped before truncation; seven actual records retain their separate library/off-site addresses.
 - Yavapai Arts uses the listing's linked JavaScript and public native API, verifies the event-modal link contract, and combines its UTC date container with explicit Arizona wall clocks. The December 19 sixty-day fixture yields five Prescott events and one Clarkdale event. Untimed exhibitions and a conflicting Wayne Newton start time remain excluded.
+- Morristown tourism's active imGoing widget takes precedence over its empty legacy WordPress subscription. The exact first-party widget route authorizes only its published provider API endpoint. Actual capture yields 34 upcoming occurrences (25 Morristown, five Greeneville, four White Pine), with explicit UTC occurrence times, stable native parent/occurrence IDs, complete streets and publisher points. The original homepage registration 5832 and failed subscription child 5852 remain intact; the actual calendar `/events/` has no prior registration and will be submitted through Feedzilla after release with lineage notes.
+- Lima's advertised Main Calendar uses the same bounded reviewed HTML-location normalization as Lawton. Its seven records retain stable IDs; five published streets become usable and two unresolved venues stay held. No council-category duplicate is added.
 - Exact source/venue mappings complete Merced Theatre, Italo Lodge and TRAHC ArtSpace street addresses from official venue evidence. Existing complete/conflicting addresses and coordinates are preserved. Merced's publisher content envelope is unchanged; live database validators accept all three enriched records with unchanged IDs and original fingerprint inputs.
 
-145 focused combined tests passed before the two additional actual Merced integration tests. Merced's completed nine-response checkpoint replays without network access. Broader partial-checkout suites have missing unrelated fixtures and pre-existing failures; no clean full-suite result is claimed.
+177 focused combined tests passed, including actual Merced and Morristown checkpoint and registration integration. Another 51 existing BiblioCommons capture/robots-continuation/pacing checks passed after integration. Completed checkpoint replay performs no network access, and unchanged snapshots preserve fingerprints. Broader partial-checkout suites have missing unrelated fixtures and pre-existing failures; no clean full-suite result is claimed.
 
 ## Feedzilla actions and freshness verification
 
@@ -23,6 +25,8 @@ Signed-in Feedzilla queued the overdue Hammond source 8739; collection completed
 Official Lima Main Calendar was submitted through Feedzilla as registration 5856:
 https://limaohio.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar
 The overlapping council category 32 was not submitted.
+
+The separately advertised Johnny Appleseed Metropolitan Park District feed was submitted as registration 5857 at `https://jampd.com/events/?ical=1`. It contains two dated park activities; any incomplete location remains held for ordinary verification.
 
 All 22 canonical metro searches were rerun. Alexandria reached a visible count/peak of 12; Walla Walla reached 51; Panama City advanced from seven to thirteen as publication continued. Bowling Green's current 248 correctly retains historical peak 251. These are intermediate receipts, not final completion of all 22 areas.
 
@@ -35,6 +39,10 @@ App PR3034 deployed through protected run50559977189. It admits due valid captur
 PR3035's initial scheduler follow-up failed atomically because hosted postgres cannot directly row-lock cron.job. No migration or partial helpers applied. PR3036 corrected the unapplied migration to use the supported cron API, without broader grants; protected run50561198482 succeeded. Fifty-three assertions reproduce the restricted grants, and live function bodies/security metadata match tested SQL. The existing registration job rearms for active captures and restores baseline recovery cadence when idle. The extension API lacks schedule compare-and-swap; concurrent schedule-only operator edits are not claimed fully protected.
 
 Yuma's active capture must finish before the collector release changes its parser context. Autonomous continuation and completed publication remain acceptance work; no manual timestamp/capture reset is authorized by this journal.
+
+At 00:53Z the existing scheduler autonomously renewed Yuma's expired robots receipt, then advanced its page cursor from two to three at the next scheduled wake. Brief competing intake work drained normally; no stuck lease reset or concurrency increase was needed. The capture began 00:14:25Z and expires 04:14:25Z.
+
+Two additional existing Admin recovery gaps are being repaired in the app repository: legitimate query-bearing leaf registration URLs were excluded from adapter rechecks; US staged venues lacked the existing GB reviewed-address path. Neither repair should bypass a fresh source's collection gate. Address reviews should reuse current staged observations and the normal geocoder/publication path.
 
 ## Pending acceptance
 
