@@ -166,6 +166,16 @@ def test_warren_mapping_preserves_unknown_or_existing_location(change):
     assert row == before
 
 
+def test_capitol_uses_venue_official_avenue_address_for_library_street_label():
+    from roomquest.reviewed_venue_addresses import complete_address, WARREN
+    row = {'venue_name': '416 East Main Street', 'venue_address': '', 'venue_city': '', 'lat': None, 'lng': None}
+    complete_address(row, {'url': WARREN, 'source_key': source_key(WARREN)})
+    assert row['venue_name'] == 'The Capitol'
+    assert row['venue_address'] == '416 East Main Avenue, Bowling Green, KY 42101'
+    assert row['venue_city'] == 'Bowling Green'
+    assert row['lat'] is None and row['lng'] is None
+
+
 def test_registered_source_worker_uses_same_archive_and_branch_evidence():
     from unittest.mock import patch
     from roomquest.preview_worker import preview_source
@@ -177,3 +187,29 @@ def test_registered_source_worker_uses_same_archive_and_branch_evidence():
     assert result['p_future_count'] == len(result['p_events']) == 2
     assert len({row['id'] for row in result['p_events']}) == 2
     assert all(row['venue_city'] == 'Bowling Green' and row['lat'] is None for row in result['p_events'])
+
+
+@pytest.mark.parametrize('title', ['CANCELLED: Self Defense', 'CANCELED: Power Flow Yoga',
+                                  '  Cancelled: Workshop'])
+@pytest.mark.parametrize('recurring', [False, True])
+def test_explicit_publisher_cancelled_title_uses_standard_status(title, recurring):
+    cancelled = event(title=title, recurring=recurring)
+    cancelled.add('status', 'CONFIRMED')
+    cal = calendar(cancelled, event(uid='keep', page='keep', title='Still scheduled'))
+    normalized = normalize(cal, SOURCE, NOW)
+    assert str(normalized.walk('VEVENT')[0]['STATUS']) == 'CANCELLED'
+    assert str(cancelled['STATUS']) == 'CONFIRMED'
+    assert [row['title'] for row in production(cal)] == ['Still scheduled']
+
+
+@pytest.mark.parametrize('title', ['Not CANCELLED: Workshop', 'Workshop: CANCELLED registration',
+                                  'Cancelled Culture Book Discussion', 'CANCELLED? Ask us',
+                                  'Cancellation policy: class runs as scheduled'])
+def test_cancellation_mentions_do_not_remove_scheduled_event(title):
+    assert [row['title'] for row in production(calendar(event(title=title)))] == [title]
+
+
+def test_title_cancellation_repair_does_not_apply_to_other_publishers():
+    cal = calendar(event(title='CANCELLED: Workshop'))
+    cal['PRODID'] = 'Different publisher'
+    assert production(cal)[0]['title'] == 'CANCELLED: Workshop'

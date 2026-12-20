@@ -49,6 +49,11 @@ def normalize(calendar, source, now):
         event['UID'] = 'sugar-' + sha256((uid + '\n' + target).encode()).hexdigest()
         if 'X-EVENTQUEST-ORIGINAL-UID' not in event:
             event.add('X-EVENTQUEST-ORIGINAL-UID', uid)
+        # This reviewed publisher leaves STATUS:CONFIRMED on explicitly
+        # cancelled events. Reuse ordinary ICS cancellation semantics only
+        # for an unambiguous whole-title prefix, never incidental mentions.
+        if re.match(r'^CANCEL(?:L)?ED:', str(event.get('SUMMARY', '')).strip(), re.I):
+            event['STATUS'] = 'CANCELLED'
     # This existing proof preserves ongoing events, moved exceptions, unknown
     # durations and ambiguous revisions. It never discards a live UID group.
     from roomquest.ics_adapter import _prune_expired_until_groups

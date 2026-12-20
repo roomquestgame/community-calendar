@@ -422,7 +422,8 @@ def _checkpoint_registration(candidate, ticket, pacing, deadline, *, listing=Non
     from roomquest.registered_html_scope import transport_hosts
     try:
         saved = capture.read(source, 'registration', ticket, supabase_rpc)
-        if resume and saved['checkpoint'] is None:
+        from roomquest.bibliocommons import supports_feed_url
+        if resume and saved['checkpoint'] is None and not supports_feed_url(url):
             return None  # Expired capture: repeat normal guarded discovery.
         if not resume and saved['checkpoint'] is not None:
             raise PreviewError('fetch_checkpoint_invalid_response')
@@ -491,7 +492,8 @@ def _register_claimed(ticket, candidate):
             deadline = monotonic() + 35
             from roomquest import registered_html_checkpoint as capture
             durable = capture.enabled(candidate)
-            if durable and candidate.get('html_capture_pending') is True:
+            from roomquest.bibliocommons import supports_feed_url
+            if durable and (candidate.get('html_capture_pending') is True or supports_feed_url(url)):
                 result = _checkpoint_registration(candidate, ticket, pacing, deadline, resume=True)
                 if result is not None:
                     result = auto_defer_nonactionable(result)
@@ -832,4 +834,5 @@ def _register_claimed(ticket, candidate):
                     else 'noncanonical_provider_error',
             }, separators=(',', ':')))
         raise
+
 

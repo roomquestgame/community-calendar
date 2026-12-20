@@ -13,7 +13,6 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from email.utils import parsedate_to_datetime
 from math import ceil
 import re
-from urllib.robotparser import RobotFileParser
 
 MAX_PUBLISHER_WAIT = 86400
 _capture = ContextVar("publisher_pacing", default=None)
@@ -77,21 +76,38 @@ def robots_crawl_delay(lines, user_agent):
     authority for path permissions. A sentinel above the RPC bound survives
     group selection so an oversized applicable wait becomes a review hold.
     """
-    normalized = []
+    # Blank/comment lines do not detach directives from their user-agent.
+    # urllib.robotparser drops a group on a blank line immediately after its
+    # agent, unlike our permission parser and real BiblioCommons policies.
+    groups, agents, delays, saw_directive = [], [], [], False
     for line in lines:
-        field, separator, raw = line.partition(":")
-        if separator and field.strip().casefold() == "crawl-delay":
-            value = raw.split("#", 1)[0].strip()
-            seconds, unbounded = _bounded_number(value)
-            normalized.append("Crawl-delay: " + str(MAX_PUBLISHER_WAIT + 1 if unbounded else seconds))
-        else:
-            normalized.append(line)
-    parser = RobotFileParser()
-    parser.parse(normalized)
-    selected = parser.crawl_delay(user_agent)
-    if selected is None:
-        selected = parser.crawl_delay("*")
-    return max(1, selected if selected is not None else 1)
+        field, separator, value = line.split('#', 1)[0].partition(':')
+        if not separator:
+            continue
+        field, value = field.strip().casefold(), value.strip()
+        if field == 'user-agent':
+            if saw_directive:
+                groups.append((agents, delays))
+                agents, delays, saw_directive = [], [], False
+            if value:
+                agents.append(value.casefold())
+        elif agents:
+            saw_directive = True
+            if field == 'crawl-delay':
+                seconds, unbounded = _bounded_number(value)
+                delays.append(MAX_PUBLISHER_WAIT + 1 if unbounded else seconds)
+    if agents:
+        groups.append((agents, delays))
+    product = user_agent.split('/', 1)[0].casefold()
+    best, selected = -1, []
+    for agents, delays in groups:
+        specificity = max((0 if agent == '*' else len(agent)
+                           for agent in agents if agent == '*' or agent in product), default=-1)
+        if specificity > best:
+            best, selected = specificity, list(delays)
+        elif specificity == best and specificity >= 0:
+            selected.extend(delays)
+    return max([1, *selected])
 
 
 def pacing_rpc_fields(state):
@@ -101,3 +117,4 @@ def pacing_rpc_fields(state):
     return {"p_publisher_crawl_delay_seconds": state["crawl_delay_seconds"],
             "p_publisher_retry_after_seconds": state["retry_after_seconds"],
             "p_publisher_wait_unbounded": False}
+
