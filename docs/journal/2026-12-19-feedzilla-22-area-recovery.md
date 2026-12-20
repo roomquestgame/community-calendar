@@ -47,3 +47,20 @@ Two additional existing Admin recovery gaps are being repaired in the app reposi
 ## Pending acceptance
 
 Consolidated collector release, original-receipt rechecks, completed collection/publication, exact venue holds, final 22-area current counts/peaks, repeat-search freshness checks, and final bulk-renewal accounting are still pending.
+
+## Shared-export integration
+
+Integrates shared-export PR794 at e931be47c4c7f1a5bc1c04d1f0061b242fd9dc92 with 22-area recovery PR795 at f7483211adb2a1f89ded9a9caac4996115b512a4. The generic Apptegy declared-timezone contract and shared ZIP-before-state address parser are the sole Grand Island implementations. Its separate exact-source closure filter runs after normal calendar validation; explicit UTC and DATE values are never assigned an inferred timezone. All CivicPlus, Morristown, Yavapai, Merced, Lima and reviewed branch repairs remain included.
+
+Hammond uses the complete published street `314 East Thomas Street, Hammond, LA 70401`, supported by the library's [2026 program schedule](https://www.tangilibrary.com/portals/51/Images/Sliders/SRP2026/SRP2026-Sign-Up/2026-SRP-Special-Programs-Schedule.pdf). Original receipts and unresolved source holds remain intact.
+
+Validation: 155 adapter checks and 166 existing collection/checkpoint/timezone/address/registration checks plus six subtests pass. Actual Grand Island full previews at the fixed December 19–February 17 window yield 77 identical rows before and after integration; changing only DTSTAMP also leaves every event and fingerprint input unchanged. The raw parsing comparison excludes exactly three timed closure notices; DATE-only notices remain held by normal policy. Offline counts are not public metro counts. Missing unchanged modules were restored only to complete the partial-checkout test environment.
+
+Release remains held while Yuma5784 has an active paced capture. Parent coordinates one reviewed collector release, normal Feedzilla rechecks and subsequent collection/count/peak verification. No production deployment or public-count recovery is claimed by this integration.
+
+
+Latest shared CivicPlus integration requires the publisher checked category and explicit subscription control, then follows only its matching actual same-host feed. The captured Lawton listing passes this stricter contract. Generic complete HTML location extraction runs before display truncation; exact reviewed Lawton/Lima cleanup remains to preserve event content and Lima Square addresses. Square/Sq provider comparison changes only terminal street-type equivalence, preserving durable address keys and all physical-address checks.
+
+Final integration validation: the latest e931 shared-export changes plus Square/Sq pass 353 tests and six subtests. The 22 Square/private-diagnostic checks pass against real imports. Broader existing geocoder regression coverage passes 85 tests and 182 subtests; one unchanged cron assertion is stale (test expects every five minutes, checked-in vercel.json schedules minutes 2,22,42). No scheduling changes are included. Private diagnostics retain only bounded printable provider components for approved staged-address demand, with the database independently validating retention; acceptance and runtime log contents are unchanged.
+
+Final single-run validation: 428 passed, 188 subtests passed, one pre-existing stale cron assertion failed, in 30.06 seconds. The unchanged remote test expects `2-59/5 * * * *`; unchanged remote vercel.json uses `2,22,42 * * * *`. This same failure was reproduced separately with those unmodified files. No unrelated schedule change is included. Exact command is recorded locally in integration-test-command.txt; this count includes each selected test once, including private diagnostics.

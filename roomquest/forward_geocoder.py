@@ -88,7 +88,8 @@ def sanitize_us_candidate(value: dict | None) -> dict | None:
 
     This does not accept the point or alter geocoding. The database independently
     validates the shape and requires active approved staged-address demand before
-    retaining it. Addresses, arbitrary provider text and response fields are omitted.
+    retaining it. Only bounded address components may accompany the point;
+    arbitrary provider text and response fields are omitted.
     """
     if not isinstance(value, dict) or value.get("country_code") != "US":
         return None
@@ -104,9 +105,21 @@ def sanitize_us_candidate(value: dict | None) -> dict | None:
             or not isinstance(value.get("state_code"), str)
             or re.fullmatch(r"[A-Z]{2}", value["state_code"]) is None):
         return None
-    return {"latitude": lat, "longitude": lng, "accuracy": score,
+    clean = {"latitude": lat, "longitude": lng, "accuracy": score,
             "accuracy_type": value["accuracy_type"], "country_code": "US",
             "state_code": value["state_code"]}
+    components = value.get("address_components")
+    if isinstance(components, dict):
+        limits = {"number": 16, "predirectional": 16, "street": 96,
+                  "suffix": 24, "postdirectional": 16, "city": 96,
+                  "state_province": 2, "zip": 10, "postal_code": 10}
+        bounded = {name: components[name] for name, limit in limits.items()
+                   if isinstance(components.get(name), str)
+                   and 1 <= len(components[name]) <= limit
+                   and re.fullmatch(r"[ -~]+", components[name])}
+        if bounded:
+            clean["address_components"] = bounded
+    return clean
 
 
 def canonical(value: str) -> str:
@@ -258,6 +271,13 @@ def _numbered_street_key(core: str, *, allow_cardinals: bool) -> tuple[str, int,
 
 def _street_words_match(actual: str, expected: str, state: str) -> bool:
     if actual == expected:
+        return True
+    # Compare only the terminal Square/Sq type. Keep durable query keys and
+    # street-name words untouched; the caller still checks house/city/state.
+    square_type = r"\s+(?:square|sq)$"
+    if (re.search(square_type, actual) and re.search(square_type, expected)
+            and re.sub(square_type, " square", actual)
+            == re.sub(square_type, " square", expected)):
         return True
     allow_cardinals = state == "ny"
     actual_key = _numbered_street_key(actual, allow_cardinals=allow_cardinals)
@@ -446,7 +466,7 @@ def reservation_matches(reservation: dict, address: str, country_code: str) -> b
 
 
 def _result_diagnostic(payload: dict, address: str, country_code: str, http_status=None) -> dict:
-    """Explain rejection using the existing verifier, without retaining its data."""
+    """Explain rejection with bounded private evidence; keep acceptance unchanged."""
     rows = payload.get("results") if isinstance(payload, dict) else None
     is_array = isinstance(rows, list)
     first = rows[0] if is_array and rows else None
@@ -491,7 +511,8 @@ def _result_diagnostic(payload: dict, address: str, country_code: str, http_stat
     else:
         cause = "result_mismatch"
     # Only the first provider-ranked US candidate is retained privately. No
-    # fabricated midpoint, lower-ranked replacement, address, or provider text.
+    # fabricated midpoint or lower-ranked replacement. Components are bounded
+    # exact provider strings, gated again by approved staged demand in the DB.
     candidate = None
     if (country_code == "US" and components.get("country") in ("US", "USA")
             and coordinates_valid and score_valid):
@@ -500,6 +521,7 @@ def _result_diagnostic(payload: dict, address: str, country_code: str, http_stat
             "latitude": latitude, "longitude": longitude, "accuracy": score,
             "accuracy_type": first.get("accuracy_type"), "country_code": "US",
             "state_code": components.get("state_province"),
+            "address_components": components,
         })
     return sanitize_diagnostic({
         "version": 1, "cause": cause, "http_status": http_status,

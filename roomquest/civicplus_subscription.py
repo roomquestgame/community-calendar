@@ -1,5 +1,6 @@
 """Follow an advertised CivicPlus subscription index without losing category scope."""
 from html.parser import HTMLParser
+from bs4 import BeautifulSoup
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
@@ -17,21 +18,33 @@ class _Links(HTMLParser):
                 self.links.add(urljoin(self.url, raw))
 
 
-def subscription_index(url, body):
-    """Return only a linked first-party index for an exact category listing."""
-    parts = urlsplit(url)
-    selectors = parse_qsl(parts.query, keep_blank_values=True)
-    if (parts.scheme != 'https' or parts.username or parts.password or parts.fragment
-            or parts.port is not None or parts.path.lower() != '/calendar.aspx'
-            or len(selectors) != 1 or selectors[0][0].lower() != 'cid'
-            or not re.fullmatch(r'[1-9][0-9]{0,8}', selectors[0][1])):
+def subscription_page(url, body):
+    p = urlsplit(url)
+    if (p.scheme != 'https' or p.username or p.password or p.fragment
+            or p.path.lower() != '/calendar.aspx' or len(body) > 3_000_000):
         return None
-    links = {target for target in _Links(url, body).links
-             if urlsplit(target).scheme == parts.scheme
-             and urlsplit(target).netloc == parts.netloc
-             and urlsplit(target).path.lower() == '/icalendar.aspx'
-             and not urlsplit(target).query and not urlsplit(target).fragment}
-    return (next(iter(links)), selectors[0][1]) if len(links) == 1 else None
+    pairs = parse_qsl(p.query, keep_blank_values=True)
+    if len(pairs) != 1 or pairs[0][0] != 'CID' or not re.fullmatch(r'[1-9][0-9]*', pairs[0][1]):
+        return None
+    category = pairs[0][1]
+    soup = BeautifulSoup(body, 'html.parser')
+    selected = soup.select('input[name="chkCalendarID"][checked]')
+    if len(selected) != 1 or selected[0].get('value') != category:
+        return None
+    destinations = set()
+    for a in soup.select('a[href]'):
+        if not str(a.get('id', '')).endswith('_lnkiCal'):
+            continue
+        target = urljoin(url, a['href'])
+        t = urlsplit(target)
+        if (t.scheme == 'https' and t.netloc == p.netloc
+                and t.path == '/iCalendar.aspx' and not t.query and not t.fragment):
+            destinations.add(target)
+    return (next(iter(destinations)), category) if len(destinations) == 1 else None
+
+
+
+subscription_index = subscription_page
 
 
 def subscription_endpoint(index_url, body, category):
@@ -56,7 +69,13 @@ def discover(url, body, fetch):
     if not index:
         return None
     target, category = index
-    return subscription_endpoint(target, fetch(target, 'text/html'), category)
+    document = fetch(target, 'text/html')
+    if not isinstance(document, str) or len(document) > 3_000_000:
+        return None
+    return subscription_endpoint(target, document, category)
+
+
+subscription = discover
 
 
 LAWTON_LIBRARY_FEED = 'https://www.lawtonok.gov/common/modules/iCalendar/iCalendar.aspx?catID=25&feed=calendar'

@@ -43,7 +43,9 @@ TANGIPAHOA_BRANCHES = {
         'Large Meeting Room, Amite Branch Library',
         "Children's Plaza, Amite Branch Library", "Children's Room, Amite Branch Library",
         'Computer Lab, Amite Branch Library')),
-    'Hammond': ('314 East Thomas', '70401', (
+    # Official program schedule spells out the street suffix:
+    # https://www.tangilibrary.com/portals/51/Images/Sliders/SRP2026/SRP2026-Sign-Up/2026-SRP-Special-Programs-Schedule.pdf
+    'Hammond': ('314 East Thomas Street', '70401', (
         'Hammond Branch Children Room, Hammond Branch Library',
         'Hammond Branch Children Room', 'Teen Area, Hammond Branch Library',
         'Community Room, Hammond Branch Library')),
@@ -72,18 +74,12 @@ TANGIPAHOA_VENUES = {
 def complete_address(row, source):
     from roomquest.reviewed_metro_venues import complete_address as complete_metro_address
     complete_metro_address(row, source)
-    from roomquest.thrillshare_ical import URL as GRAND_ISLAND, KEY as GRAND_ISLAND_KEY
     url = source.get('url', source.get('feed_url'))
     key = source.get('source_key')
     venue = ' '.join(str(row.get('venue_name') or '').split()).casefold()
     address = ' '.join(str(row.get('venue_address') or '').split()).casefold()
     profile = None
-    if url == GRAND_ISLAND and key == GRAND_ISLAND_KEY:
-        # Feed LOCATION reverses the state/postal order. Publisher confirms the
-        # same street at https://www.grand-island.com/o/gipl/page/hours-and-contact-info
-        if venue == 'grand island public library, 1124 w 2nd st., grand island 68801 ne':
-            profile = ('1124 W 2nd St., Grand Island, NE 68801', 'Grand Island')
-    elif url == TANGIPAHOA and key == 'municipal_' + md5(('feed_registration:' + TANGIPAHOA).encode()).hexdigest()[:24]:
+    if url == TANGIPAHOA and key == 'municipal_' + md5(('feed_registration:' + TANGIPAHOA).encode()).hexdigest()[:24]:
         profile = TANGIPAHOA_VENUES.get(venue)
     if profile and address in ('', venue) and not row.get('venue_city') and row.get('lat') is None and row.get('lng') is None:
         row.update(venue_address=profile[0], venue_city=profile[1])

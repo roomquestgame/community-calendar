@@ -7,14 +7,14 @@ p=Path(__file__).resolve().parents[1]/'roomquest/civicplus_subscription.py'
 s=importlib.util.spec_from_file_location('civicplus_subscription',p); m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 URL=m.LAWTON_LIBRARY_FEED
 LISTING='https://www.lawtonok.gov/calendar.aspx?CID=25'
-INDEX='<a href="/iCalendar.aspx">Subscribe</a>'
+INDEX='<input name="chkCalendarID" checked value="25"><a id="content_lnkiCal" href="/iCalendar.aspx">Subscribe</a>'
 FEED='<a href="/common/modules/iCalendar/iCalendar.aspx?catID=25&amp;feed=calendar">Library</a>'
 def test_advertised_chain_and_other_city():
  for host,cid in [('www.lawtonok.gov','25'),('city.example','14')]:
   calls=[]
   def fetch(url,accept):
    calls.append((url,accept));return FEED.replace('25',cid)
-  assert m.discover(f'https://{host}/calendar.aspx?CID={cid}',INDEX,fetch)==URL.replace('www.lawtonok.gov',host).replace('25',cid)
+  assert m.discover(f'https://{host}/calendar.aspx?CID={cid}',INDEX.replace('25',cid),fetch)==URL.replace('www.lawtonok.gov',host).replace('25',cid)
   assert calls==[(f'https://{host}/iCalendar.aspx','text/html')]
 @pytest.mark.parametrize('suffix',['CID=25&year=2026','CID=25&CID=25','CID=0','CID=1,25','EID=25','CID=25#x'])
 def test_selector_preserved(suffix):
