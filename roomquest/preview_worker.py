@@ -1336,7 +1336,7 @@ def _preview(title, start, end, venue, lat, lng, url, identity="",
     }
 
 
-def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True, include_description=False, sanitize_description=False, include_source_semantics=False) -> list[dict]:
+def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True, include_description=False, sanitize_description=False, include_source_semantics=False, civicplus_locations=False) -> list[dict]:
     """Use upstream combine_ics recurrence expansion and icalendar VEVENT parsing."""
     from icalendar import Calendar
     from scripts.combine_ics import expand_rrules
@@ -1372,6 +1372,9 @@ def parse_ics_preview(payload: str, *, allow_ongoing=False, include_images=True,
                 lat, lng = geo
             location = str(item.get("LOCATION", ""))
             physical = meeting_location_block(location)
+            if physical is None and civicplus_locations:
+                from roomquest.ical_venue_address import civicplus_location_block
+                physical = civicplus_location_block(location)
             record = _preview(str(item.get("SUMMARY", "")), started, ended,
                               physical[0] if physical else location, lat, lng,
                               str(item.get("URL", "")),
