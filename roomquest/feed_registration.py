@@ -259,6 +259,11 @@ def classify(url, payload, hint=None, endpoint_only=False, venue_website=False):
         return {'p_outcome': 'discovered', 'p_endpoint': venuepilot, 'p_type': 'venuepilot'}
     parser = CalendarLinks(url)
     parser.feed(body)
+    if not endpoint_only:
+        from roomquest.livewhale_subscription import subscription as livewhale_subscription
+        livewhale = livewhale_subscription(url, body)
+        if livewhale:
+            return {'p_outcome': 'discovered', 'p_endpoint': livewhale, 'p_type': 'ical'}
     stale_destination = reviewed_stale_calendar_page(url, body)
     if not endpoint_only and stale_destination:
         return {'calendar_page': stale_destination}

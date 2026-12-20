@@ -30,3 +30,13 @@ Base: collector main 12601ff5581eec3ea43861b22b6bd6aa740643d7 (PR793). At 2026-1
 After deployment, use Feedzilla's existing-registration recheck flow for 5796 (library export), 5805 (SOKY wrapper), and 5808 (city wrapper). Verify original registration receipts, child subscriptions, normal collection/publication and unchanged repeat freshness before claiming live recovery. Review other matching registrations for the same shared fixes. Do not retry robots/403 holds.
 
 Remaining unsupported Wix, WordPress, Webflow, Blackbaud and other calendars require further evidence and shared adapter work. These repairs do not imply that every calendar on those platforms is supported.
+
+## Follow-up: LiveWhale and database contract
+
+The shared LiveWhale bootstrap adapter reads the publisher's actual calendar configuration as JSON data, requires matching host/request plus calendar markup, and preserves declared category/group/tag exclusions in the documented public iCalendar operation. Unknown filter keys, query/hash filters, duplicate bootstraps and malformed operations remain held. It uses the existing ICS probe, worker, timestamps, source facts and publication checks.
+
+Official provider contract: https://support.livewhale.com/calendar-onboarding/widgets-and-api/. Retained actual HTML from https://calendar.southeastern.edu/ and https://www.angelo.edu/events/calendar/ supplies the configured exclusions. Robots-permitted public exports were fetched and their exact filtered forms both returned HTTP200. Filtered Southeastern contains323 VEVENTs and yields57 in-window occurrences; Angelo contains485 VEVENTs and yields178 occurrences,106 with publisher coordinates. Both repeat identically. These remain parser results, not publication receipts; Southeastern's location facts still need normal resolution.
+
+The database's separate subscription predicate also required both provider URL contracts. App PR3037 (merge eea57b09750c0b7898ccb75c6b41c4d9c03543cb) adds migration20261220005820, with27 PGlite URL cases plus repeated-patch refusal passing. Verify protected deployment before rechecking. No source rows, permissions, capture contexts or freshness clocks are changed by that migration.
+
+Collector validation now includes261 focused tests plus three subtests. Add original registrations5814 and5839 to the post-release recheck batch. Yuma is progressing through normal paced continuations; retain the runtime release hold until its capture completes.

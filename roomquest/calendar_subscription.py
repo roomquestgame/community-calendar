@@ -54,8 +54,10 @@ def is_calendar_subscription_url(url):
             return False
         feed = [value for key, value in params if key.lower() == "feed"]
         from roomquest.apptegy_calendar import is_subscription as apptegy_subscription
+        from roomquest.livewhale_subscription import is_subscription as livewhale_subscription
         return bool(
-            apptegy_subscription(url) or path.endswith(".ics") or ical == ["1"]
+            apptegy_subscription(url) or livewhale_subscription(url)
+            or path.endswith(".ics") or ical == ["1"]
             or path.rstrip("/") == "/events/feed/ical"
             or path.endswith("/ical_subscribe.php")
             or (path.endswith("/icalendar.aspx") and feed == ["calendar"])

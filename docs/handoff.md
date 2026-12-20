@@ -1,6 +1,6 @@
 # December 19 — Shared calendar exports (release held for active capture)
 
-See [shared export journal](journal/2026-12-19-shared-calendar-exports.md): tenant-independent Apptegy discovery/declared clocks, CMS-independent embedded Google subscriptions, and shared ZIP-before-state address normalization. 240 focused tests plus three subtests pass. Production rollout and original-registration rechecks 5796/5805/5808 remain pending. Yuma 5784 retained an active revision-6 capture at 00:46 UTC December 20; do not merge/deploy runtime changes while that capture is active because the parser context will change.
+See [shared export journal](journal/2026-12-19-shared-calendar-exports.md): tenant-independent Apptegy discovery/declared clocks, CMS-independent embedded Google subscriptions, shared ZIP-before-state address normalization, and LiveWhale calendar discovery with preserved exclusions. 261 focused tests plus three subtests pass. App PR3037 supplies matching database URL contracts (27 local PGlite cases). Verify its protected deployment first. Production runtime rollout and original-registration rechecks 5796/5805/5808/5814/5839 remain pending. Yuma5784 is progressing through paced checkpoints; do not merge/deploy runtime changes while that capture is active because the parser context will change.
 
 # December 19 — Complete calendar recovery paths
 
