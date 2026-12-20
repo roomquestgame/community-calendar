@@ -33,9 +33,10 @@ MAX_RECORDS = 40
 # evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
 # directory extraction, the daily robots cache and pause refunds (2026-11-30);
 # evergreen-v4 is the EVE-219 template-reader window (owner-approved 2026-12-14);
-# evergreen-v5 reruns that window after v4 stalled with no wake (2026-12-17).
+# evergreen-v5 reruns that window after v4 stalled with no wake (2026-12-17);
+# evergreen-v6 adds the evidence-checked AI fallback and venue fields (2026-12-20).
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
-                                 'evergreen-v5'})
+                                 'evergreen-v5', 'evergreen-v6'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
@@ -159,7 +160,23 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
     return response
 
 
-def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=None, request_database=None):
+def _ai_fallback(raw, claim, context, complete):
+    """Verified AI candidates for a page the templates could not read; [] on any failure."""
+    from roomquest import things_to_do_ai as ai
+    from roomquest.things_to_do_extract import in_scope
+    try:
+        records = ai.extract(raw, claim['page_url'], context, in_scope, complete=complete)
+        status = 'records' if records else 'none'
+    except Exception:
+        # Budget deferrals, provider errors and invalid responses all mean "no
+        # AI reading": the page keeps its conventional outcome. No body is logged.
+        records, status = [], 'unavailable'
+    print('activity_ai_fallback=' + status, flush=True)
+    return records
+
+
+def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=None, request_database=None,
+              oidc_token=None, ai_complete=None):
     """Claim/fetch/finish once. Injected dependencies support offline checks."""
     if database is None and os.environ.get("VERCEL_ENV") != "production":
         return {"status": "disabled_environment"}
@@ -186,6 +203,13 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
     autonomous = claim.get('policy_version') in AUTONOMOUS_POLICIES
     context = claim['park_context']
     index = None
+    general = autonomous and claim['scope']['parser'] == 'general'
+    # AI is a fallback for general pages in an AI-enabled window only.
+    from roomquest.things_to_do_ai import AI_POLICIES, gateway_completion
+    token = oidc_token if oidc_token is not None else os.environ.get('VERCEL_OIDC_TOKEN', '')
+    if general and claim.get('policy_version') in AI_POLICIES and ai_complete is None and token:
+        ai_complete = gateway_completion(token.strip(), deadline)
+    ai_ready = general and claim.get('policy_version') in AI_POLICIES and ai_complete is not None
     if autonomous and claim['scope']['parser'] == 'general':
         from roomquest.things_to_do_extract import parse_page, discover_links, index_links
         parse = parse or parse_page
@@ -210,9 +234,10 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
             return _finish(database, claim, 'paused', error_code='retained_content_unavailable')
         if retained.get('status') == 'ready':
             from roomquest.things_to_do_content import extract_retained
+            from roomquest.things_to_do_records import annotate, dedupe
             metadata = retained['metadata']
-            activities = extract_retained(metadata, claim['page_url'], claim['source_key'],
-                                          context=claim['scope'])
+            activities = dedupe(annotate(extract_retained(metadata, claim['page_url'], claim['source_key'],
+                                                          context=claim['scope'])))
             if clock() >= deadline:
                 return _finish(database, claim, 'paused', error_code='collection_deadline')
             return _finish(database, claim, 'success' if activities else 'held',
@@ -245,9 +270,19 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
                 # activities and links are already staged. Nothing to reparse.
                 return _finish(database, claim, "success", pacing=pacing, content_hash=digest,
                                robots_snapshot=_robots_payload(admission))
-            activities = parse(raw, claim["page_url"], context)
-            links = discover(raw, claim["page_url"], context)
-            pages = index(raw, claim["page_url"], context) if index else []
+            try:
+                activities = parse(raw, claim["page_url"], context)
+                links = discover(raw, claim["page_url"], context)
+                pages = index(raw, claim["page_url"], context) if index else []
+            except ValueError as exc:
+                if not (ai_ready and str(exc) == 'unusable_activity_page'):
+                    raise
+                activities, links, pages = [], [], []
+            if general and isinstance(activities, list) and all(isinstance(x, dict) for x in activities):
+                from roomquest.things_to_do_records import annotate, dedupe
+                activities = dedupe(annotate(activities))
+            if ai_ready and not activities and not links and not pages:
+                activities = _ai_fallback(raw, claim, context, ai_complete)
             if autonomous and not activities and not links and not pages:
                 raise PreviewError('unusable_activity_page')
             if (not isinstance(activities, list) or len(activities) > MAX_RECORDS

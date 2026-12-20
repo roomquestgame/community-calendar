@@ -12,7 +12,7 @@ def discovery_rpc(action, payload):
                         {'p_action': action, 'p_payload': payload}, timeout=4)
 
 
-def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=None):
+def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=None, oidc_token=None):
     if database is None and os.environ.get('VERCEL_ENV') != 'production':
         return {'status': 'disabled_environment'}
     clock = clock or monotonic
@@ -27,7 +27,10 @@ def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=No
                                           job=probe, database=database)
     except Exception:
         pass
-    result = (page_worker or run_batch)()
+    if page_worker is None:
+        def page_worker():
+            return run_batch(oidc_token=oidc_token)
+    result = page_worker()
     # The last known good route remains authoritative while the additive backend
     # is unavailable, disabled, under pressure, or servicing requested evidence.
     if result.get('status') not in ('idle', 'expired', 'disabled') or clock()-started > 3:
@@ -40,7 +43,7 @@ def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=No
         benchmark_only = plan.get('status') in ('disabled', 'expired')
         admission = {'status': 'disabled'} if benchmark_only else database('admit', {})
         if admission.get('status') == 'admitted':
-            return (page_worker or run_batch)()  # admission already committed; fetch now
+            return page_worker()  # admission already committed; fetch now
         if clock()-started > 8:
             return {'status': 'planning_deadline'}
         job = database('next_search', {'planner': 'benchmark'} if benchmark_only else {})
