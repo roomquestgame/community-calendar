@@ -40,6 +40,16 @@ _FIELDS = frozenset(("version", "source_key", "feed_url", "host", "robots_url",
 def profile(source, allowed_hosts=None):
     if not isinstance(source, dict):
         return None
+    from roomquest.bibliocommons import supports_feed_url
+    from roomquest.registration_formats import source_key
+    from urllib.parse import urlsplit
+    url = source.get('feed_url')
+    if (supports_feed_url(url) and source.get('source_key') == source_key(url)
+            and source.get('kind') == source.get('platform_adapter') == 'html'
+            and type(source.get('registered_html_checkpoint_version')) is int
+            and source['registered_html_checkpoint_version'] == 1):
+        host = urlsplit(url).hostname
+        return host if allowed_hosts is None or tuple(allowed_hosts) == (host,) else None
     expected = PROFILES.get(source.get("source_key"))
     if (expected is None or (source.get("feed_url"), source.get("kind"),
             source.get("platform_adapter"), source.get("timezone")) !=
@@ -61,7 +71,9 @@ def _encoded(value):
 
 def response_evidence(host, raw, status, *, now):
     """Called only after an ordinary guarded robots response completed."""
-    if (host not in HOSTS or type(raw) is not bytes or len(raw) > MAX_ROBOTS_BYTES
+    from roomquest.bibliocommons import supports_feed_url
+    if ((host not in HOSTS and not supports_feed_url('https://' + str(host) + '/v2/events'))
+            or type(raw) is not bytes or len(raw) > MAX_ROBOTS_BYTES
             or type(status) is not int or status not in (200, 404, 410)
             or (status != 200 and raw) or now.tzinfo is None):
         return None
@@ -164,3 +176,4 @@ def attach(checkpoint, snapshot):
         if len(json.dumps(candidate, ensure_ascii=False).encode()) <= MAX_CHECKPOINT_BYTES:
             return candidate
     return state
+

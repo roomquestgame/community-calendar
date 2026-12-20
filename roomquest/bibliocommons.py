@@ -18,11 +18,24 @@ UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 MAX_PAGES = 8
 
 
-def compact_capture(url, payload):
-    """Drop only repeated SSR translations/templates after ordinary traversal.
+def supports_feed_url(url):
+    """Exact public BiblioCommons index; no filters or alternative origins."""
+    if not isinstance(url, str):
+        return False
+    try:
+        p = urlsplit(url)
+        return (p.scheme == 'https' and bool(HOST.fullmatch(p.hostname or ''))
+                and p.netloc == p.hostname and p.path == '/v2/events'
+                and not p.query and not p.fragment)
+    except ValueError:
+        return False
 
-    All event, branch, pager and application identity fields remain intact, as
-    does every byte outside this one JSON script. The checkpoint hashes the
+
+def compact_capture(url, payload):
+    """Keep the exact SSR parser contract after ordinary traversal.
+
+    All selected event, branch, pager and application identity fields remain
+    intact, as does every byte outside this one JSON script. The checkpoint hashes the
     retained replay; inert attributes also record the original decoded body
     digest and size. The transport layer separately owns wire-byte receipts.
     No size bound, request bound, fetch, or source permission changes here.
@@ -46,7 +59,21 @@ def compact_capture(url, payload):
     raw = script.string
     if not isinstance(raw, str) or payload.count(raw) != 1:
         return payload
-    kept = {k: v for k, v in state.items() if k not in ('localization', 'templates')}
+    # The parser consumes these exact publisher facts. Account/catalog UI,
+    # translations and templates repeat on every detail and are not event
+    # evidence. Keep complete selected event/search/location objects, not a
+    # regenerated event or inferred venue. JSON-LD and rendered HTML are exact.
+    try:
+        kept = {
+            'app': {'apiGatewayURL': state['app']['apiGatewayURL']},
+            'analytics': {'siteDataLayer': {k: state['analytics']['siteDataLayer'][k]
+                                          for k in ('bc.domain', 'bc.libraryId')}},
+            'library': {'id': state['library']['id']},
+            'events': {k: state['events'][k] for k in ('eventsSearch', 'eventsDetails') if k in state['events']},
+            'entities': {'locations': state.get('entities', {}).get('locations', {})},
+        }
+    except (KeyError, TypeError):
+        return payload
     replacement = json.dumps(kept, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     # Preserve the original markup instead of serializing the full soup.
     start = payload.index(raw)

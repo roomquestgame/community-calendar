@@ -23,8 +23,11 @@ def test_compaction_preserves_all_event_state_markup_and_original_receipt():
     original_script = soup.select_one('script[data-iso-key="_0"]')
     restored_script = restored.select_one('script[data-iso-key="_0"]')
     original_state = json.loads(original_script.string)
-    assert json.loads(restored_script.string) == {
-        k: v for k, v in original_state.items() if k not in ('localization', 'templates')}
+    restored_state = json.loads(restored_script.string)
+    assert restored_state['events'] == original_state['events']
+    assert restored_state['entities']['locations'] == original_state['entities']['locations']
+    assert restored_state['library']['id'] == original_state['library']['id']
+    assert set(restored_state) == {'app', 'analytics', 'library', 'events', 'entities'}
     assert restored_script['data-eq-original-sha256'] == sha256(raw.encode()).hexdigest()
     assert restored_script['data-eq-original-bytes'] == str(len(raw.encode()))
     assert detail_candidates(restored, url, event(restored)) == detail_candidates(soup, url, event(soup))
@@ -52,6 +55,24 @@ def test_compaction_does_not_discard_unknown_template_shapes():
     mutate(soup, lambda s: s.update(localization=['unrecognized'] * 1000))
     raw = str(soup)
     assert compact_capture(URL, raw) == raw
+
+
+def test_compaction_round_trips_selected_html_and_literal_backslashes():
+    soup = fixture('detail')
+    value = '<p>text</p><script>literal</script> C:\\folder\\name \\/path'
+    def change(state):
+        state['events']['eventsDetails']['event']['definition']['description'] = value
+        state['localization'] = {'shell': 'repeated UI text ' * 1000}
+    mutate(soup, change)
+    script = soup.select_one('script[data-iso-key="_0"]')
+    # Match publisher-safe JSON serialization; HTML script termination cannot
+    # be represented literally inside an application/json script.
+    script.string = script.string.replace('</', '<\\/')
+    raw = str(soup)
+    compact = compact_capture(event(soup)[0]['url'], raw)
+    restored = BeautifulSoup(compact, 'html.parser')
+    state = json.loads(restored.select_one('script[data-iso-key="_0"]').string)
+    assert state['events']['eventsDetails']['event']['definition']['description'] == value
 
 
 def fixture(name):

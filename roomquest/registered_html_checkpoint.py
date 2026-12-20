@@ -25,6 +25,14 @@ def enabled(source):
     return type(source.get(CAPABILITY)) is int and source[CAPABILITY] == 1
 
 
+def _biblio_robots_snapshot(source):
+    from roomquest.bibliocommons import supports_feed_url
+    if not supports_feed_url(source.get('feed_url')):
+        return None
+    from roomquest.preview_worker import _checkpoint_robots_snapshot
+    return _checkpoint_robots_snapshot(source)
+
+
 def context_hash(source):
     from roomquest.incremental_snapshot import fingerprint, parser_context
     return fingerprint({'version': CONTEXT_VERSION,
@@ -315,7 +323,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
                 # The stream separately requires this item to be absent from the
                 # current index before it accepts an exact negative receipt.
                 body = exc
-            elif (can_yield and transient) or (requests > 0 and reason == 'source_network_error'):
+            elif ((can_yield or _biblio_robots_snapshot(source) is not None) and transient) or (requests > 0 and reason == 'source_network_error'):
                 # Save newly verified pages. A network error on the first
                 # request of a claim must still consume a transport retry.
                 break
@@ -373,7 +381,7 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
         request = next_request
         requests += 1
     complete = progress.complete(plan, at=at)
-    if not plan['cursor']:
+    if not plan['cursor'] and _biblio_robots_snapshot(source) is None:
         raise ValueError('collection_deadline')
     if complete:
         if not isinstance(rows, list):
@@ -407,6 +415,15 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
                   ('event_rss_previous_items_v1', 'event_rss_previous_items_overflow_v1')}
     _source(source)
     saved = read(source, category, ticket, rpc) if saved is None else saved
+    from roomquest.bibliocommons import supports_feed_url
+    biblio = supports_feed_url(source.get('feed_url'))
+    if biblio and saved['checkpoint'] is not None:
+        from roomquest import publisher_robots_checkpoint as robots
+        from roomquest.preview_worker import _restore_checkpoint_robots
+        checkpoint, snapshot = robots.detach(saved['checkpoint'])
+        if snapshot is not None:
+            _restore_checkpoint_robots(source, snapshot)
+        saved = dict(saved, checkpoint=checkpoint)
     rotating = False
     try:
         chunk = collect_chunk(source, fetch, checkpoint=saved['checkpoint'],
@@ -432,6 +449,9 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
             rotating = True
     if pacing['wait_unbounded']:
         raise ValueError('publisher_wait_requires_review')
+    if biblio:
+        from roomquest import publisher_robots_checkpoint as robots
+        chunk['checkpoint'] = robots.attach(chunk['checkpoint'], _biblio_robots_snapshot(source))
     ack = rpc(('community_collector_rotate_fetch_checkpoint' if rotating
                else 'community_collector_write_fetch_checkpoint'), {
         'p_category': category, 'p_ticket': ticket,

@@ -85,3 +85,39 @@ def test_size_rejection_keeps_reason_and_logs_only_counts(boundary, caplog):
     assert 'must never appear in logs' not in caplog.text
     assert 'pages=0' in caplog.text and 'cursor=0' in caplog.text
     assert 'expanded_bytes=' in caplog.text and 'envelope_bytes=' in caplog.text
+
+
+def test_complete_23_response_cohort_fits_and_replays_identical_records():
+    # Actual full two-page publisher listing (21 event IDs) and a full real
+    # detail shell. Clone only its ID for each listed URL: this is deliberately
+    # synthetic regression data, not a claim that all live events are alike.
+    pages = {URL: body('full-listing'), URL+'?page=2': body('full-page2')}
+    raw_detail = body('full-detail')
+    detail_soup = BeautifulSoup(raw_detail, 'html.parser')
+    event = next(json.loads(n.string)['@graph'][0] for n in detail_soup.select('script[type="application/ld+json"]')
+                 if '@graph' in json.loads(n.string))
+    old_id = event['@id']
+    for listing in list(pages.values()):
+        state = json.loads(BeautifulSoup(listing, 'html.parser').select_one('script[data-iso-key="_0"]').string)
+        for identity in state['events']['eventsSearch']['results']:
+            pages[URL+'/'+identity] = raw_detail.replace(old_id, identity)
+    assert len(pages) == 23
+    calls = []
+    def fetch(url, accept):
+        calls.append(url)
+        return pages[url]
+    checkpoint = None
+    for _ in range(3):
+        result = capture.collect_chunk(source(), fetch, checkpoint=checkpoint, deadline_at=monotonic()+60)
+        checkpoint = result['checkpoint']
+    assert result['complete'] and checkpoint['cursor'] == 23 and checkpoint['phase'] == 'stage'
+    assert len(result['events']) == 21
+    assert len(calls) == len(set(calls)) == 23
+    assert len(json.dumps(checkpoint).encode()) < codec.MAX_BYTES
+    assert checkpoint['uncompressed_bytes'] < codec.MAX_EXPANDED
+    # Full terminal replay must require no network and preserve normalized rows.
+    def forbidden(*args):
+        raise AssertionError('terminal replay fetched again')
+    replayed = capture.collect_chunk(source(), forbidden, checkpoint=checkpoint, deadline_at=monotonic()+60)
+    assert replayed['complete'] and replayed['events'] == result['events']
+    assert replayed['checkpoint'] == checkpoint
