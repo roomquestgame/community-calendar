@@ -1,3 +1,7 @@
+# December 19 — Shared calendar exports (release held for active capture)
+
+See [shared export journal](journal/2026-12-19-shared-calendar-exports.md): tenant-independent Apptegy discovery/declared clocks, CMS-independent embedded Google subscriptions, and shared ZIP-before-state address normalization. 240 focused tests plus three subtests pass. Production rollout and original-registration rechecks 5796/5805/5808 remain pending. Yuma 5784 retained an active revision-6 capture at 00:46 UTC December 20; do not merge/deploy runtime changes while that capture is active because the parser context will change.
+
 # December 19 — Complete calendar recovery paths
 
 PR791 is live, but normal retries exposed another Warren archive/UID blocker and a Yuma checkpoint-size failure. Warren now uses reviewed source-scoped UID+event-page identity and existing conservative archive pruning, with unchanged raw/recurrence/output bounds. Real registration and registered-source collection paths produce271 unique candidate rows,253 with exact publisher branch addresses; these are not published counts. Museum Sitefinity support adds two verified in-window candidates. BiblioCommons capture compaction preserves event evidence and adds count-only size diagnostics; the exact live revision-0 failure is not yet reproduced or proven fixed.

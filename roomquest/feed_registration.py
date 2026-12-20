@@ -102,9 +102,22 @@ class CalendarLinks(HTMLParser):
         self.growthzone_details = set()
 
     def handle_starttag(self, tag, attributes):
-        if tag not in ('link', 'a', 'input'):
+        if tag not in ('link', 'a', 'input', 'iframe'):
             return
         attrs = dict(attributes)
+        if tag == 'iframe':
+            from roomquest.linked_google_calendar import subscriptions
+            raw = attrs.get('src') or ''
+            # Only a real embedded calendar, never a single-event link or
+            # arbitrary script text. Existing selector/ambiguity checks apply.
+            try:
+                embedded_calendar = urlsplit(raw).path == '/calendar/embed'
+            except ValueError:
+                embedded_calendar = False
+            if embedded_calendar:
+                for target in subscriptions(raw):
+                    self.wrapped_links[target] = 'ical'
+            return
         raw = (attrs.get('href') if tag != 'input' else attrs.get('value')) or ''
         if not raw:
             return
@@ -132,6 +145,7 @@ class CalendarLinks(HTMLParser):
         if is_tec_collection(url):
             self.links[url] = 'wordpress'
         elif (webcal or attrs.get('type') == 'text/calendar' or parts.path.lower().endswith('.ics')
+              or is_calendar_subscription_url(url)
               or query.get('ical') == ['1']
               or publisher_linked_ical_subscription(url)
               or (parts.path.lower().endswith('/icalendar.aspx')

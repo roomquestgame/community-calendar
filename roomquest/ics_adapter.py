@@ -608,7 +608,20 @@ def apply_declared_calendar_timezone(calendar, source=None):
     Explicit TZIDs/offsets and DATE values retain their existing meaning.
     Floating recurrence rules require a separate recurrence contract.
     """
+    floating = [(event, key, event.get(key)) for event in calendar.walk('VEVENT')
+                for key in ('DTSTART', 'DTEND')
+                if isinstance(getattr(event.get(key), 'dt', None), datetime)
+                and event.get(key).dt.tzinfo is None and not event.get(key).params.get('TZID')]
+    if not floating:
+        return False
     declared = calendar.get('X-WR-TIMEZONE')
+    if source:
+        from roomquest.apptegy_calendar import declared_timezone as apptegy_timezone
+        provider_zone = apptegy_timezone(calendar, source)
+        if provider_zone:
+            if declared is not None and str(declared).strip() != provider_zone:
+                raise ValueError('calendar_timezone_conflict')
+            declared = provider_zone
     if declared is None and source:
         # PlaceCal exports finite local timestamps without TZID. Its published
         # application clock is Europe/London (config/application.rb in
@@ -621,12 +634,6 @@ def apply_declared_calendar_timezone(calendar, source=None):
                 and str(calendar.get('PRODID', '')) == 'icalendar-ruby'):
             declared = 'Europe/London'
     if declared is None:
-        return False
-    floating = [(event, key, event.get(key)) for event in calendar.walk('VEVENT')
-                for key in ('DTSTART', 'DTEND')
-                if isinstance(getattr(event.get(key), 'dt', None), datetime)
-                and event.get(key).dt.tzinfo is None and not event.get(key).params.get('TZID')]
-    if not floating:
         return False
     if isinstance(declared, list):
         raise ValueError('calendar_timezone_conflict')

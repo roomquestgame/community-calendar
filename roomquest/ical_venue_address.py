@@ -92,6 +92,11 @@ def _parts(raw):
     text = re.sub(r'\s+', ' ', raw.replace('\n', ', ')).strip(' ,-')
     text = re.sub(r',\s*(?:USA|US|United States(?: of America)?)$', '', text, flags=re.I)
     text = _STATE_NAME_END.sub(lambda m: _STATE_CODES[m.group().lower()], text)
+    # Some calendar exporters render a complete locality as "City ZIP ST".
+    # Reorder only an explicit terminal postal code and valid US state; the
+    # existing full street/locality and conflict checks still decide admission.
+    text = re.sub(rf'\b(?P<zip>{_ZIP})\s+(?P<state>{US_STATES})$',
+                  r'\g<state> \g<zip>', text, flags=re.I)
     text = _REPEAT_LOCALITY.sub(r'\g<local>', text)
     number = _NUMBER.search(text)
     if not number:

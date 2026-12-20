@@ -53,8 +53,9 @@ def is_calendar_subscription_url(url):
         if ical and re.search(r"/events/[1-9][0-9]{2,}/?$", path):
             return False
         feed = [value for key, value in params if key.lower() == "feed"]
+        from roomquest.apptegy_calendar import is_subscription as apptegy_subscription
         return bool(
-            path.endswith(".ics") or ical == ["1"]
+            apptegy_subscription(url) or path.endswith(".ics") or ical == ["1"]
             or path.rstrip("/") == "/events/feed/ical"
             or path.endswith("/ical_subscribe.php")
             or (path.endswith("/icalendar.aspx") and feed == ["calendar"])
