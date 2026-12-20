@@ -417,10 +417,12 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
     saved = read(source, category, ticket, rpc) if saved is None else saved
     from roomquest.bibliocommons import supports_feed_url
     biblio = supports_feed_url(source.get('feed_url'))
+    retained_snapshot = None
     if biblio and saved['checkpoint'] is not None:
         from roomquest import publisher_robots_checkpoint as robots
         from roomquest.preview_worker import _restore_checkpoint_robots
         checkpoint, snapshot = robots.detach(saved['checkpoint'])
+        retained_snapshot = snapshot
         if snapshot is not None:
             _restore_checkpoint_robots(source, snapshot)
         saved = dict(saved, checkpoint=checkpoint)
@@ -451,7 +453,15 @@ def collect_and_save(source, fetch, rpc, pacing, *, category, ticket,
         raise ValueError('publisher_wait_requires_review')
     if biblio:
         from roomquest import publisher_robots_checkpoint as robots
-        chunk['checkpoint'] = robots.attach(chunk['checkpoint'], _biblio_robots_snapshot(source))
+        snapshot = _biblio_robots_snapshot(source)
+        if (snapshot is None and retained_snapshot is not None and not rotating
+                and chunk['complete'] and chunk['requests'] == 0
+                and chunk['checkpoint'] == saved['checkpoint']):
+            # Completed cached pages need no transport permission. Retain the
+            # exact stored receipt as CAS evidence, including its original
+            # expiry; it is never installed as usable network authorization.
+            snapshot = retained_snapshot
+        chunk['checkpoint'] = robots.attach(chunk['checkpoint'], snapshot)
     ack = rpc(('community_collector_rotate_fetch_checkpoint' if rotating
                else 'community_collector_write_fetch_checkpoint'), {
         'p_category': category, 'p_ticket': ticket,

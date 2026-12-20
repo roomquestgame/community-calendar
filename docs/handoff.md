@@ -1,3 +1,12 @@
+## December 20 — Resume registered source captures and preserve terminal handoff
+
+Yuma registration 5784 completed at 02:37 UTC and transferred its terminal capture to source 8921. The source writer rejected replay because an expired optional robots receipt was dropped, violating the unchanged terminal-envelope CAS rule. Its original capture then expired. Subsequent accepted robots-only captures accumulated the unrelated publication watchdog’s 15-minute backoff, so their 300-second transport cache expired before the next calendar page.
+
+Migration 20261220019000 treats accepted checkpoint writes as progress in the existing continuation watchdog, preserving request retry times, publisher waits, active leases, four-global worker cap and canonical eligibility. It adds at most one rounded minute to the existing job 80 before its next five-minute recovery tick, and restores baseline 1-59/5 when no eligible unexpired capture remains. No new job, queue, provider alarm, network dispatch or freshness mutation is introduced. The bounded one-time repair only shortens a stranded watchdog for existing valid captures. Supported cron.alter_job retains exact command/owner/database guards and hosted SELECT-only table permissions; pg_cron's API has no CAS for concurrent schedule-only operator edits, so that limitation remains.
+
+Validation: 44 PGlite assertions cover accepted progress versus bookkeeping, source/request/lease/publisher gates, fixed expiry, job drift, rollback, hour boundaries and unchanged expired terminal evidence. Existing broad source eligibility and enqueue dependencies are isolated; real envelope validators and new scheduling/trigger bodies execute. Companion collector tests replay the 23-response fixture into 21 staged records without network after expired transport evidence; 27 tests plus 6 subtests pass. Protected deployment and live autonomous completion/count acceptance remain pending.
+
+
 # December 19 — Combined Feedzilla adapter integration
 
 Integrates shared-export PR794 at e931be47c4c7f1a5bc1c04d1f0061b242fd9dc92 with 22-area recovery PR795 at f7483211adb2a1f89ded9a9caac4996115b512a4. The generic Apptegy declared-timezone contract and shared ZIP-before-state address parser are the sole Grand Island implementations. Its separate exact-source closure filter runs after normal calendar validation; explicit UTC and DATE values are never assigned an inferred timezone. All CivicPlus, Morristown, Yavapai, Merced, Lima and reviewed branch repairs remain included.
