@@ -198,6 +198,33 @@ def meeting_location_block(raw):
     return venue, f'{street}, {city}, {state.upper()} {postal}', city
 
 
+def civicplus_location_block(raw):
+    """Read a complete postal suffix before CivicPlus HTML hits display limits."""
+    if not isinstance(raw, str) or len(raw) > 4096 or '<' not in raw:
+        return None
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(raw, 'html.parser')
+    if any(tag.name not in {'p', 'img', 'br'} for tag in soup.find_all(True)):
+        return None
+    # Images carry no location facts. Never read their alt/src as an address.
+    for image in soup.find_all('img'):
+        image.decompose()
+    text = ' '.join(soup.stripped_strings)
+    venue, separator, address = text.rpartition(' - ')
+    name = venue.strip().removeprefix('@').strip()
+    if (not separator or not 3 <= len(name) <= 120 or _UNUSABLE.search(name)
+            or _NUMBER.search(name) or ' - ' in venue):
+        return None
+    parts = _parts(address)
+    if not parts:
+        return None
+    prefix, street, city, state, postal = parts
+    if prefix or state not in _STATES or not postal or _NUMBER.search(street.split(' ', 1)[1]):
+        return None
+    return name, f'{street}, {city}, {state} {postal}', city
+
+
 def extract_civicplus_venue_addresses(rows):
     """Extract the postal suffix from CivicPlus's combined venue and address."""
     from roomquest.mapsee_adapter import plain

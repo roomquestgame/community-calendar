@@ -857,6 +857,7 @@ def parse(payload, source, *, legacy=False, include_description=False):
     for normalized_payload in payloads:
         result.extend(parse_ics_preview(normalized_payload,allow_ongoing=True,include_images=True, include_description=True,
                                        sanitize_description=not include_description,
+                                       civicplus_locations=urlsplit(source.get('url') or '').path.lower() == '/common/modules/icalendar/icalendar.aspx',
                                        include_source_semantics=source.get('ical_optimization_enabled') is True))
     if batch_explicit and len({(row['id'], row['starts_at']) for row in result}) != len(result):
         raise ValueError('recurrence_identity_conflict')

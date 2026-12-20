@@ -653,6 +653,16 @@ def _register_claimed(ticket, candidate):
 
             result, body = check(url, candidate.get('endpoint_only', False),
                                  candidate.get('verified_venue_website', False))
+            if (not candidate.get('endpoint_only') and body
+                    and result.get('p_outcome') == 'review'):
+                from roomquest.civicplus_subscription import subscription as civicplus_subscription
+                civicplus = civicplus_subscription(url, body, lambda target, accept:
+                    fetch_publisher(target, accept, respect_robots=True,
+                                    deadline_at=deadline, allowed_hosts=(urlsplit(url).hostname,)))
+                if civicplus:
+                    # The selected CID is matched to an actual catID link.
+                    # Its child receipt still verifies the complete feed.
+                    result = {'p_outcome': 'discovered', 'p_endpoint': civicplus, 'p_type': 'ical'}
             # Known native WordPress/Squarespace feeds take precedence over
             # SEO event summaries too, not only over failed HTML extraction.
             # Reuse the existing bounded discovery and collection verification.

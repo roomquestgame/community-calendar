@@ -40,3 +40,13 @@ Official provider contract: https://support.livewhale.com/calendar-onboarding/wi
 The database's separate subscription predicate also required both provider URL contracts. App PR3037 (merge eea57b09750c0b7898ccb75c6b41c4d9c03543cb) adds migration20261220005820, with27 PGlite URL cases plus repeated-patch refusal passing. Verify protected deployment before rechecking. No source rows, permissions, capture contexts or freshness clocks are changed by that migration.
 
 Collector validation now includes261 focused tests plus three subtests. Add original registrations5814 and5839 to the post-release recheck batch. Yuma is progressing through normal paced continuations; retain the runtime release hold until its capture completes.
+
+## Follow-up: selected CivicPlus categories and HTML locations
+
+Lawton registration5820 has seven actual upcoming library events. Its filtered calendar links to a separate subscription directory. The shared discovery adapter now requires one exact CID, a matching checked category input, and the publisher's real iCalendar navigation link. It fetches that directory through normal robots/pacing and selects only the same-host explicit catID subscription matching the original category. Extra date/search selectors, mismatched categories, unknown operations and cross-host links stay held. A discovered child receipt must still validate the full subscription before source creation.
+
+CivicPlus LOCATION fields can include a long image element before the full postal suffix. The shared ICS path now extracts a complete explicit street/city/state/ZIP before the display limit, only for the CivicPlus feed route. Image attributes provide no address facts and are not fetched. Unknown HTML, online labels, missing postal evidence and multiple addresses stay unresolved. Other ICS sources retain their existing parsing behavior.
+
+The actual Lawton category25 export returned HTTP200 after its ten-second crawl delay. Normal preview returns seven stable occurrences with seven full addresses: six at110 SW4th Street and one at2301 NW Cache Rd, Lawton OK. No coordinates are inferred. These are parsing receipts, not published counts. Add original5820 to the reviewed post-release recheck batch.
+
+Validation:283 focused tests plus three subtests passed, including ordinary registration dispatch, access denial retention, multiple municipalities, category preservation, source scoping, and ambiguous address rejection. Database PR3037 is verified deployed (run50562449101; migration20261220005820). At8:37PM ET, Yuma remains in fetch phase, revision23/cursor12; collector deployment remains held.
