@@ -1,0 +1,41 @@
+# Feedzilla recovery for 22 low-count areas
+
+## Scope and production baseline
+
+Continue the 22-area audit through normal signed-in Feedzilla intake, coverage edits, reviewed rechecks, collection, geocoding and publication. A registration receipt or offline candidate count is not a public-event receipt. Existing access restrictions and exact venue requirements remain in force.
+
+At the start of this continuation, normal 25-mile discovery returned events for 16 of 22 areas. Grand Island, Hammond, Lawton, Morristown, Prescott and Yuma returned zero. Historical peaks of one in five of those areas were retained correctly after their events ended. Yuma's historical peak was zero.
+
+## Collector repairs prepared
+
+- Grand Island library's exact Thrillshare feed declares one America/Chicago VTIMEZONE but omits property-level TZID and X-WR-TIMEZONE. Scoped normalization retains the existing timezone validation. Actual preview replay yields 78 stable event IDs with usable addresses; timed closure notices are excluded.
+- Tangipahoa Parish Library has 111 freshly collected candidates. Exact reviewed room labels map to six official branch addresses. Contradictory or unknown branch labels remain held; no headquarters coordinates are substituted.
+- CivicPlus category discovery follows only the publisher's explicitly linked same-host subscription index and matching category feed. Lawton candidate 5820 retains its lineage. Exact Lawton LOCATION flyer markup is stripped before truncation; seven actual records retain their separate library/off-site addresses.
+- Yavapai Arts uses the listing's linked JavaScript and public native API, verifies the event-modal link contract, and combines its UTC date container with explicit Arizona wall clocks. The December 19 sixty-day fixture yields five Prescott events and one Clarkdale event. Untimed exhibitions and a conflicting Wayne Newton start time remain excluded.
+- Exact source/venue mappings complete Merced Theatre, Italo Lodge and TRAHC ArtSpace street addresses from official venue evidence. Existing complete/conflicting addresses and coordinates are preserved. Merced's publisher content envelope is unchanged; live database validators accept all three enriched records with unchanged IDs and original fingerprint inputs.
+
+145 focused combined tests passed before the two additional actual Merced integration tests. Merced's completed nine-response checkpoint replays without network access. Broader partial-checkout suites have missing unrelated fixtures and pre-existing failures; no clean full-suite result is claimed.
+
+## Feedzilla actions and freshness verification
+
+Signed-in Feedzilla queued the overdue Hammond source 8739; collection completed with 111 candidates at 2026-12-20T00:33:44Z. Its missing Hammond demand mapping was saved using the existing metro reference. Merced source 8916 and Whitman source 8918 also received missing city coverage through the UI. These mappings affect demand routing only; event locations remain separately verified.
+
+Official Lima Main Calendar was submitted through Feedzilla as registration 5856:
+https://limaohio.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar
+The overlapping council category 32 was not submitted.
+
+All 22 canonical metro searches were rerun. Alexandria reached a visible count/peak of 12; Walla Walla reached 51; Panama City advanced from seven to thirteen as publication continued. Bowling Green's current 248 correctly retains historical peak 251. These are intermediate receipts, not final completion of all 22 areas.
+
+All nine source IDs 8910–8918 retained identical last-success and preview timestamps across the repeat searches. Sampled publication steps used bulk same-observation reuse with zero physical freshness rewrites because those observations were already fresh. Reuse-operation totals may include replayed batches and must not be reported as unique renewed events.
+
+## Registration scheduling
+
+App PR3034 deployed through protected run50559977189. It admits due valid capture continuations to the existing spare-capacity exception without changing concurrency, locks, publisher waits or freshness.
+
+PR3035's initial scheduler follow-up failed atomically because hosted postgres cannot directly row-lock cron.job. No migration or partial helpers applied. PR3036 corrected the unapplied migration to use the supported cron API, without broader grants; protected run50561198482 succeeded. Fifty-three assertions reproduce the restricted grants, and live function bodies/security metadata match tested SQL. The existing registration job rearms for active captures and restores baseline recovery cadence when idle. The extension API lacks schedule compare-and-swap; concurrent schedule-only operator edits are not claimed fully protected.
+
+Yuma's active capture must finish before the collector release changes its parser context. Autonomous continuation and completed publication remain acceptance work; no manual timestamp/capture reset is authorized by this journal.
+
+## Pending acceptance
+
+Consolidated collector release, original-receipt rechecks, completed collection/publication, exact venue holds, final 22-area current counts/peaks, repeat-search freshness checks, and final bulk-renewal accounting are still pending.

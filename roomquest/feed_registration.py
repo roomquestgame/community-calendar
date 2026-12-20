@@ -634,6 +634,18 @@ def _register_claimed(ticket, candidate):
 
             result, body = check(url, candidate.get('endpoint_only', False),
                                  candidate.get('verified_venue_website', False))
+            # Retain the category while following the explicitly advertised
+            # CivicPlus subscription index. The normal child verifies the ICS.
+            if (not candidate.get('endpoint_only') and body
+                    and result.get('p_outcome') == 'review'
+                    and result.get('p_reason') == 'no_reusable_calendar'):
+                from roomquest.civicplus_subscription import discover
+                endpoint = discover(url, body, lambda target, accept: fetch_publisher(
+                    target, accept, respect_robots=True, deadline_at=deadline,
+                    allowed_hosts=(urlsplit(url).hostname,)))
+                if endpoint:
+                    result = {'p_outcome': 'discovered', 'p_type': 'ical',
+                              'p_endpoint': endpoint}
             # Known native WordPress/Squarespace feeds take precedence over
             # SEO event summaries too, not only over failed HTML extraction.
             # Reuse the existing bounded discovery and collection verification.

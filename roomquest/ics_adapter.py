@@ -727,7 +727,11 @@ def parse(payload, source, *, legacy=False, include_description=False):
         header = re.sub(r'(?m)^(REFRESH-INTERVAL|X-PUBLISHED-TTL):P15M(?=\r?$)', r'\1:PT15M', header)
         payload = header + separator + body
     cal=Calendar.from_ical(payload)
-    if apply_declared_calendar_timezone(cal, source):
+    from roomquest.thrillshare_ical import prepare_calendar
+    reviewed_calendar_changed = prepare_calendar(cal, source)
+    from roomquest.civicplus_subscription import prepare_locations
+    reviewed_calendar_changed = prepare_locations(cal, source) or reviewed_calendar_changed
+    if apply_declared_calendar_timezone(cal, source) or reviewed_calendar_changed:
         payload = cal.to_ical().decode()
     odu_addresses = odu_campusgroups.filter_snapshot(cal, source) if odu else {}
     if odu:

@@ -32,8 +32,62 @@ WARREN_VENUES = {
     '636 center st.': ('SOKY Center', '636 Center Street', 'Bowling Green', '42101'),
 }
 
+# Reviewed 2026-12-19 against the publisher's branch directory:
+# https://www.tangilibrary.com/Contact-Your-Branch
+# Exact event room labels retain their branch identity; no default headquarters.
+TANGIPAHOA = 'https://tangilibrary.libcal.com/ical_subscribe.php?src=p&cid=20553'
+TANGIPAHOA_BRANCHES = {
+    'Amite': ('204 NE Central Ave.', '70422', (
+        'Amite Branch Library', 'Teen Area, Amite Branch Library',
+        'Amite Branch (Large) Meeting Room, Amite Branch Library',
+        'Large Meeting Room, Amite Branch Library',
+        "Children's Plaza, Amite Branch Library", "Children's Room, Amite Branch Library",
+        'Computer Lab, Amite Branch Library')),
+    'Hammond': ('314 East Thomas', '70401', (
+        'Hammond Branch Children Room, Hammond Branch Library',
+        'Hammond Branch Children Room', 'Teen Area, Hammond Branch Library',
+        'Community Room, Hammond Branch Library')),
+    'Independence': ('290 S. Pine Street', '70443', (
+        'Independence Branch Storytime Area, Independence Branch Library',
+        'Community Room, Independence Branch Library', 'Independence Branch Library')),
+    'Kentwood': ('213 Avenue F', '70444', (
+        'Kentwood Branch Storytime Area, Kentwood Branch Library', 'Kentwood Branch Library',
+        'Kentwood Branch Library (Large) Meeting Room, Kentwood Branch Library')),
+    'Loranger': ('54283 Hwy 1062', '70446', (
+        'Loranger Branch Storytime Area, Loranger Branch Library',
+        'Community Room, Loranger Branch Library', 'Loranger Branch Library',
+        "Children's Room, Loranger Branch Library", 'Loranger Community Rm, Loranger Branch Library')),
+    'Ponchatoula': ('380 North Fifth Street', '70454', (
+        'Ponchatoula Branch (Large) Meeting Room, Ponchatoula Branch Library',
+        'Meeting Room, Ponchatoula Branch Library', "Children's Room, Ponchatoula Branch Library",
+        'Ponchatoula Branch Children Room',
+        'Ponchatoula Branch Children Room, Ponchatoula Branch Library')),
+}
+TANGIPAHOA_VENUES = {
+    label.casefold(): (f'{street}, {city}, LA {postal}', city)
+    for city, (street, postal, labels) in TANGIPAHOA_BRANCHES.items() for label in labels
+}
+
 
 def complete_address(row, source):
+    from roomquest.reviewed_metro_venues import complete_address as complete_metro_address
+    complete_metro_address(row, source)
+    from roomquest.thrillshare_ical import URL as GRAND_ISLAND, KEY as GRAND_ISLAND_KEY
+    url = source.get('url', source.get('feed_url'))
+    key = source.get('source_key')
+    venue = ' '.join(str(row.get('venue_name') or '').split()).casefold()
+    address = ' '.join(str(row.get('venue_address') or '').split()).casefold()
+    profile = None
+    if url == GRAND_ISLAND and key == GRAND_ISLAND_KEY:
+        # Feed LOCATION reverses the state/postal order. Publisher confirms the
+        # same street at https://www.grand-island.com/o/gipl/page/hours-and-contact-info
+        if venue == 'grand island public library, 1124 w 2nd st., grand island 68801 ne':
+            profile = ('1124 W 2nd St., Grand Island, NE 68801', 'Grand Island')
+    elif url == TANGIPAHOA and key == 'municipal_' + md5(('feed_registration:' + TANGIPAHOA).encode()).hexdigest()[:24]:
+        profile = TANGIPAHOA_VENUES.get(venue)
+    if profile and address in ('', venue) and not row.get('venue_city') and row.get('lat') is None and row.get('lng') is None:
+        row.update(venue_address=profile[0], venue_city=profile[1])
+        return
     if (source.get('url', source.get('feed_url')) == WARREN
             and source.get('source_key') == 'municipal_' + md5(('feed_registration:' + WARREN).encode()).hexdigest()[:24]):
         venue = ' '.join(str(row.get('venue_name') or '').split()).casefold()

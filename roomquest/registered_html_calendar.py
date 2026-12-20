@@ -340,6 +340,9 @@ def _venue_program_cards(url, soup):
 
 def supports_listing(url, body):
     """Read-only scope evidence; final acceptance still runs every detail."""
+    from roomquest import yavapai_arts
+    if yavapai_arts.supports_listing(url, body):
+        return True
     from roomquest import camino_eventbrite
     if camino_eventbrite.supports_listing(url, body):
         return True
@@ -1004,6 +1007,8 @@ def _detail(source, payload, url, *, listing_evidence=None):
         for row in rows:
             if _url_key(row['event_url']) != _url_key(url):
                 _fail('html_calendar_detail_identity_conflict')
+            from roomquest.reviewed_metro_venues import complete_address
+            complete_address(row, source)
             from roomquest.registered_native_content import attach
             description_value, description_field = _description(soup, original, row)
             extra = ({'description_field': description_field}
@@ -1110,6 +1115,11 @@ def _request_stream(source, url, *, deadline_at, page_limit, detail_limit, total
     from roomquest import camino_eventbrite
     if camino_eventbrite.supports_listing(url, payload):
         return (yield from camino_eventbrite.stream(
+            source, url, payload, deadline_at=deadline_at,
+            detail_limit=detail_limit, total_limit=total_limit))
+    from roomquest import yavapai_arts
+    if yavapai_arts.supports_listing(url, payload):
+        return (yield from yavapai_arts.stream(
             source, url, payload, deadline_at=deadline_at,
             detail_limit=detail_limit, total_limit=total_limit))
     publisher_listing_payload = payload
