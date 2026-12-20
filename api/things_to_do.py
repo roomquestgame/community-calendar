@@ -31,7 +31,7 @@ class handler(BaseHTTPRequestHandler):
         if self.headers.get("Content-Length", "0") not in ("", "0"):
             return self.reply(400, {"error": "unexpected_body"})
         try:
-            result = run_batch()
+            result = run_batch(oidc_token=self.headers.get("x-vercel-oidc-token", ""))
             # Only a constrained status code enters logs, never payloads, URLs,
             # credentials, provider responses, or exception text.
             status = result.get("status", "unknown") if isinstance(result, dict) else "unknown"
@@ -64,7 +64,7 @@ class handler(BaseHTTPRequestHandler):
         try:
             if discovery_rpc("claim_dispatch", body).get("status") != "accepted":
                 return self.reply(403, {"error": "invalid_dispatch"})
-            result = run_batch()
+            result = run_batch(oidc_token=self.headers.get("x-vercel-oidc-token", ""))
             print("activity_dispatch_completed", flush=True)
             discovery_rpc("finish_dispatch", body)
             return self.reply(200, result)

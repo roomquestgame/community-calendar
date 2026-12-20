@@ -332,10 +332,13 @@ def search_urls(query, hosts, *, api_key, deadline_at, clock=monotonic,
     return [r.get("url") for r in data["results"] if isinstance(r, dict) and allowed_url(r.get("url"), hosts)]
 
 
-def _messages_body(payload, *, model, system, max_tokens):
+def _messages_body(payload, *, model, system, max_tokens, max_tokens_limit=512):
+    # 512 is the shared default; only a reviewed caller (EVE-219 things-to-do
+    # extraction) raises it, and the reservation always covers max_tokens.
     serialized = json.dumps(payload)
     if (not isinstance(system, str) or type(max_tokens) is not int
-            or not 1 <= max_tokens <= 512
+            or max_tokens_limit not in (512, 2048)
+            or not 1 <= max_tokens <= max_tokens_limit
             or len(system.encode()) + len(serialized.encode()) > MAX_MODEL_INPUT_BYTES):
         raise ValueError("model_input_bound")
     return {"model": model, "max_tokens": max_tokens, "system": system,
@@ -353,12 +356,13 @@ def _messages_text(data):
 
 def gateway_messages(payload, *, api_key, model, system, max_tokens,
                      deadline_at, clock=monotonic, capability="venue_address",
-                     resource_database=None):
+                     resource_database=None, max_tokens_limit=512, timeout=5):
     """Bounded Messages transport; callers own exact model and task admission."""
     if (not api_key or not isinstance(model, str) or "/" not in model
             or len(model) > 100):
         raise ValueError("model_not_configured")
-    body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens)
+    body = _messages_body(payload, model=model, system=system, max_tokens=max_tokens,
+                          max_tokens_limit=max_tokens_limit)
     body["thinking"] = {"type": "disabled"}
     # Include the Messages envelope in the byte/token reservation bound.
     if len(json.dumps(body).encode()) > MAX_MODEL_INPUT_BYTES:
@@ -376,7 +380,8 @@ def gateway_messages(payload, *, api_key, model, system, max_tokens,
         data = bounded_json("https://ai-gateway.vercel.sh/v1/messages",
                             {"anthropic-version": "2023-06-01",
                              "Authorization": "Bearer " + api_key}, body,
-                            deadline_at=deadline_at, max_body=MAX_RESPONSE, timeout=5, clock=clock)
+                            deadline_at=deadline_at, max_body=MAX_RESPONSE,
+                            timeout=min(max(timeout, 1), 20), clock=clock)
     except Exception:
         reservation.complete()
         raise
