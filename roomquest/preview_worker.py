@@ -4509,7 +4509,41 @@ _COMPLETION_REJECTIONS = {
 }
 
 
-def _observe_completion_rejection(error):
+def _completion_shape(payload):
+    """Return bounded structural diagnostics without publisher content or identifiers."""
+    receipt = payload.get("p_receipt") if isinstance(payload, dict) else None
+    preview = payload.get("p_preview") if isinstance(payload, dict) else None
+    def size(value):
+        try:
+            return len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+        except (TypeError, ValueError, OverflowError):
+            return None
+    def extra_count(value, allowed):
+        return len(set(value) - allowed) if isinstance(value, dict) else None
+    return {
+        "receipt_object": isinstance(receipt, dict),
+        "preview_object": isinstance(preview, dict),
+        "receipt_bytes_estimate": size(receipt),
+        "preview_bytes_estimate": size(preview),
+        "receipt_extra_keys": extra_count(receipt, {
+            "version", "policy_context", "baseline_id", "context_hash",
+            "request_context_hash", "events", "requests", "not_modified"}),
+        "preview_extra_keys": extra_count(preview, {
+            "version", "samples", "future_count", "venue_count", "parser_capability",
+            "publisher_crawl_delay_seconds", "publisher_retry_after_seconds", "publisher_wait_unbounded"}),
+        "receipt_version_ok": isinstance(receipt, dict) and type(receipt.get("version")) is int and receipt["version"] == 1,
+        "preview_version_ok": isinstance(preview, dict) and str(preview.get("version")) in ("1", "2", "3"),
+        "events_array": isinstance(receipt, dict) and isinstance(receipt.get("events"), list),
+        "requests_array": isinstance(receipt, dict) and isinstance(receipt.get("requests"), list),
+        "requests_count": len(receipt["requests"]) if isinstance(receipt, dict) and isinstance(receipt.get("requests"), list) else None,
+        "requests_bytes_estimate": size(receipt.get("requests")) if isinstance(receipt, dict) else None,
+        "wait_unbounded": preview.get("publisher_wait_unbounded") is True if isinstance(preview, dict) else False,
+        "not_modified_type_ok": isinstance(receipt, dict) and (
+            "not_modified" not in receipt or type(receipt["not_modified"]) is bool),
+    }
+
+
+def _observe_completion_rejection(error, request_payload=None):
     """Log only fixed reason codes from the private completion contract."""
     if error.code != 400:
         return
@@ -4522,11 +4556,11 @@ def _observe_completion_rejection(error):
                 or not isinstance(payload.get("message"), str)):
             return
         reason = _COMPLETION_REJECTIONS.get(payload["message"], "other_validation")
-        logging.getLogger(__name__).warning(json.dumps({
-            "event": "collector_incremental_completion_rejected",
-            "sqlstate": "22023",
-            "reason": reason,
-        }, separators=(",", ":"), sort_keys=True))
+        diagnostic = {"event": "collector_incremental_completion_rejected",
+                      "sqlstate": "22023", "reason": reason}
+        if reason == "invalid_completion" and request_payload is not None:
+            diagnostic["shape"] = _completion_shape(request_payload)
+        logging.getLogger(__name__).warning(json.dumps(diagnostic, separators=(",", ":"), sort_keys=True))
     except Exception:
         # Diagnostics must never replace the original transport exception.
         pass
@@ -4595,7 +4629,7 @@ def supabase_rpc(path: str, payload: dict, *, timeout: float = 4):
                 and _staging_statement_timed_out(exc)):
             raise StagingStatementTimeout("database_unavailable") from exc
         if path == "community_collector_complete_incremental":
-            _observe_completion_rejection(exc)
+            _observe_completion_rejection(exc, payload)
         raise PreviewError("database_unavailable") from exc
     except (URLError, ValueError, OSError) as exc:
         raise PreviewError("database_unavailable") from exc
