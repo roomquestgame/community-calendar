@@ -698,3 +698,14 @@ def test_recovered_ical_occurrence_street_stages_once_then_bulk_renews():
     assert again['publication_required'] is False
     assert again['staged'] == 0
     assert db.completions[0]['p_receipt']['events'][0]['id'] == '7'
+
+
+def test_completion_shape_reports_structure_without_publisher_content():
+    payload = {"p_receipt": {"version": 1, "events": [], "requests": [], "not_modified": False},
+               "p_preview": {"version": 1, "samples": [{"description": "private narrative " * 2000}]}}
+    shape = worker._completion_shape(payload)
+    assert shape["receipt_version_ok"] and shape["preview_version_ok"]
+    assert shape["preview_bytes_estimate"] > 24000
+    assert shape["receipt_extra_keys"] == shape["preview_extra_keys"] == 0
+    assert "private narrative" not in str(shape)
+    assert worker._completion_shape(None)["receipt_object"] is False
