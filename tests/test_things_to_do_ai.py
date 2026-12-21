@@ -210,6 +210,13 @@ def test_ai_is_not_called_when_the_page_has_links():
     assert complete.calls == []
 
 
+def test_evergreen_v7_uses_the_ai_fallback():
+    complete = stub(record())
+    result, [payload] = run(PAGE, policy='evergreen-v7', complete=complete)
+    assert result['outcome'] == 'success' and len(complete.calls) == 1
+    assert payload['activities'][0]['extraction_method'] == 'ai_fallback'
+
+
 def test_earlier_windows_never_use_ai():
     complete = stub(record())
     result, [payload] = run(PAGE, policy='evergreen-v5', complete=complete)
