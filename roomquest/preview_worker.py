@@ -4520,7 +4520,11 @@ def _bounded_incremental_preview(preview):
 
     def fits():
         # PostgreSQL jsonb::text uses UTF-8 and spaces after separators.
-        return len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) <= _INCREMENTAL_PREVIEW_BUDGET
+        encoded = json.dumps(result, ensure_ascii=False, allow_nan=False)
+        sample_text = json.dumps(samples, ensure_ascii=False, allow_nan=False)
+        # record_preview also limits samples::text to 20,000 characters.
+        return (len(encoded.encode("utf-8")) <= _INCREMENTAL_PREVIEW_BUDGET
+                and len(sample_text) <= 19000)
 
     while samples and not fits():
         if len(samples) > 1:
