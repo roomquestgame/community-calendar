@@ -709,3 +709,25 @@ def test_completion_shape_reports_structure_without_publisher_content():
     assert shape["receipt_extra_keys"] == shape["preview_extra_keys"] == 0
     assert "private narrative" not in str(shape)
     assert worker._completion_shape(None)["receipt_object"] is False
+
+
+def test_incremental_preview_budget_preserves_full_event_bodies():
+    rows = [event(i, description="é" * 7000) for i in range(4)]
+    original = preview(rows, source("wordpress"))
+    payload = {"version": 1, "samples": original["p_samples"],
+               "future_count": 4, "venue_count": 4}
+    bounded = worker._bounded_incremental_preview(payload)
+    assert len(json.dumps(bounded, ensure_ascii=False).encode("utf-8")) <= 23000
+    assert 0 < len(bounded["samples"]) < len(payload["samples"])
+    assert bounded["future_count"] == 4
+    assert all(len(row["description"]) == 7000 for row in original["p_events"])
+    assert len(payload["samples"]) == 4
+
+
+def test_incremental_preview_budget_handles_one_large_unicode_sample():
+    payload = {"version": 1, "samples": [{"description": "😀" * 12000}],
+               "future_count": 1, "venue_count": 0}
+    bounded = worker._bounded_incremental_preview(payload)
+    assert len(json.dumps(bounded, ensure_ascii=False).encode("utf-8")) <= 23000
+    assert bounded["samples"] and len(bounded["samples"][0]["description"]) < 12000
+    assert len(payload["samples"][0]["description"]) == 12000

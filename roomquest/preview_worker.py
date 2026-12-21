@@ -4509,6 +4509,42 @@ _COMPLETION_REJECTIONS = {
 }
 
 
+_INCREMENTAL_PREVIEW_BUDGET = 23000
+
+
+def _bounded_incremental_preview(preview):
+    """Fit preview samples to the SQL JSONB limit; leave event bodies untouched."""
+    result = dict(preview)
+    samples = list(preview["samples"])
+    result["samples"] = samples
+
+    def fits():
+        # PostgreSQL jsonb::text uses UTF-8 and spaces after separators.
+        return len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) <= _INCREMENTAL_PREVIEW_BUDGET
+
+    while samples and not fits():
+        if len(samples) > 1:
+            samples.pop()
+            continue
+        sample = samples[0]
+        if isinstance(sample, dict) and isinstance(sample.get("description"), str):
+            original = sample["description"]
+            samples[0] = dict(sample)
+            low, high = 0, len(original)
+            while low < high:
+                middle = (low + high + 1) // 2
+                samples[0]["description"] = original[:middle]
+                if fits():
+                    low = middle
+                else:
+                    high = middle - 1
+            samples[0]["description"] = original[:low]
+            if fits():
+                break
+        samples.pop()
+    return result
+
+
 def _completion_shape(payload):
     """Return bounded structural diagnostics without publisher content or identifiers."""
     receipt = payload.get("p_receipt") if isinstance(payload, dict) else None
@@ -5600,14 +5636,14 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
             result = supabase_rpc(operation, {
                 **incremental.collection_context, "p_source_key": source_key,
                 "p_receipt": incremental.receipt(incremental_plan),
-                "p_preview": {
+                "p_preview": _bounded_incremental_preview({
                     "version": 3 if publisher_media else 2 if html or ical or civic else 1,
                     "samples": output["p_samples"], "future_count": output["p_future_count"],
                     "venue_count": output["p_venue_count"],
                     **({"parser_capability": output["p_parser_capability"]}
                        if "p_parser_capability" in output else {}),
                     **{key.removeprefix("p_"): value for key, value in pacing_rpc_fields(pacing).items()},
-                },
+                }),
             })
             if (isinstance(result, dict) and result.get("accepted") is False
                     and result.get("requires_full") is True):
