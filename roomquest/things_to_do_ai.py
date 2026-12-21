@@ -31,6 +31,11 @@ NOISE = ("script, style, noscript, template, svg, iframe, form, nav, header, foo
 BLOCK_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "dt", "dd", "td", "th",
               "address", "figcaption", "blockquote")
 HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+# Content containers in priority order. A site alert banner can carry one of
+# these classes, so a candidate with almost no text is skipped.
+ROOTS = ("main", "[role=main]", "article", "#content", ".content")
+MIN_ROOT_TEXT = 200
+CLOSED = re.compile(r"\b(?:is|are|will be|remains?|temporarily|currently|permanently)\s+closed\b", re.I)
 HINT = re.compile(r"\b(parks?|playgrounds?|trails?|trailheads?|gardens?|museums?|nature centers?|"
                   r"dog parks?|swimming|pools?|picnic|preserves?|farms?|historic|heritage|"
                   r"fields?|courts?|lakes?|boat|fishing|camping|equestrian)\b", re.I)
@@ -64,7 +69,8 @@ SYSTEM = (
     "venue_name is the named park or facility the activity is in or at. link_id is the id of "
     "the listed link that is this record's own page, or null. One record per distinct place "
     "or activity; skip navigation, contact details, news, events, programs, rentals and "
-    "services. Return {\"records\": []} when the page lists no such places."
+    "services, and places or activities the page says are closed. "
+    "Return {\"records\": []} when the page lists no such places."
 )
 
 
@@ -74,12 +80,21 @@ def _squash(value):
     return " ".join(value.casefold().split())
 
 
+def _content_root(soup):
+    """The first substantial content container by priority, else the body."""
+    for selector in ROOTS:
+        for node in soup.select(selector):
+            if len(" ".join(node.get_text(" ", strip=True).split())) >= MIN_ROOT_TEXT:
+                return node
+    return soup.body or soup
+
+
 def page_sections(raw, url, context, in_scope):
     """Cleaned, relevant text plus the page's own in-scope links."""
     soup = BeautifulSoup(raw, "html.parser")
     for node in soup.select(NOISE):
         node.decompose()
-    root = soup.select_one("main, article, [role=main], #content, .content") or soup.body or soup
+    root = _content_root(soup)
     sections, heading, lines = [], None, []
     for element in root.find_all(BLOCK_TAGS):
         if element.name not in HEADINGS and element.find(BLOCK_TAGS) is not None:
@@ -142,7 +157,10 @@ def _claim(item, field, page, limit):
     if not isinstance(value, str) or not value.strip() or len(value) > limit or not isinstance(evidence, dict):
         return None, None
     quote = evidence.get(field)
-    if not isinstance(quote, str) or not 1 <= len(quote) <= MAX_QUOTE:
+    if not isinstance(quote, str):
+        return None, None
+    quote = re.sub(r"^\s*#+\s*", "", quote).strip()  # section marker added by page_sections
+    if not 1 <= len(quote) <= MAX_QUOTE:
         return None, None
     if _squash(quote) not in page or _squash(value) not in _squash(quote):
         return None, None
@@ -192,6 +210,8 @@ def validate(items, text, links, url, context):
             evidence["description"] = quote
         else:
             description = None
+        if any(CLOSED.search(q) for q in (evidence.get("title", ""), evidence.get("description", ""))):
+            continue  # the page says it is closed: not something to do
         if not address and not city:
             continue  # no stated location: never fill one in
         stated = re.search(r",\s*([A-Z]{2})\s+\d{5}\b", address or "")

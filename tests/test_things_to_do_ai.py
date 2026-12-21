@@ -111,6 +111,33 @@ def test_duplicates_in_one_response_collapse():
     assert len(extract(record(), record())) == 1
 
 
+def test_an_alert_banner_is_not_taken_as_the_page_content():
+    # County sites put a short alert banner with class "content" before the
+    # real body; the cleaned text must still be the page's places.
+    page = PAGE.replace('<main>', '<div class="alert"><div class="content">Alert:</div></div>'
+                                  '<div id="body">').replace('</main>', '</div>')
+    text, _ = ai.page_sections(page, URL, CTX, in_scope)
+    assert 'Example Nature Trail' in text and text != 'Alert:'
+    complete = stub(record())
+    assert len(ai.extract(page, URL, CTX, in_scope, complete=complete)) == 1 and complete.calls
+
+
+def test_a_heading_quote_is_stored_without_the_section_marker():
+    heading = record(evidence={**record()['evidence'], 'title': '## Trails in our parks'},
+                     title='Trails in our parks')
+    [out] = extract(heading)
+    assert out['claim_evidence']['title'] == 'Trails in our parks'
+
+
+def test_a_place_the_page_says_is_closed_is_dropped():
+    page = PAGE.replace('Wooded walking trail along the stream.',
+                        'Example Nature Trail will be closed during stream work.')
+    closed = record(description='Example Nature Trail will be closed during stream work.',
+                    evidence={**record()['evidence'],
+                              'description': 'Example Nature Trail will be closed during stream work.'})
+    assert ai.extract(page, URL, CTX, in_scope, complete=stub(closed)) == []
+
+
 def test_model_sees_no_locality_and_bounded_input():
     complete = stub(record())
     ai.extract(PAGE, URL, CTX, in_scope, complete=complete)
