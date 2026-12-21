@@ -731,3 +731,12 @@ def test_incremental_preview_budget_handles_one_large_unicode_sample():
     assert len(json.dumps(bounded, ensure_ascii=False).encode("utf-8")) <= 23000
     assert bounded["samples"] and len(bounded["samples"][0]["description"]) < 12000
     assert len(payload["samples"][0]["description"]) == 12000
+
+
+def test_incremental_preview_respects_nested_recorder_character_limit():
+    payload = {"version": 1, "samples": [{"description": "x" * 21000}],
+               "future_count": 1, "venue_count": 0}
+    bounded = worker._bounded_incremental_preview(payload)
+    assert len(json.dumps(bounded["samples"], ensure_ascii=False)) <= 19000
+    assert len(bounded["samples"]) == 1
+    assert len(payload["samples"][0]["description"]) == 21000
