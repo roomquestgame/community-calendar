@@ -1026,6 +1026,55 @@ def _detail(source, payload, url, *, listing_evidence=None):
     return records
 
 
+def compact_structured_detail(source, url, payload):
+    """Keep oversized Events Manager detail receipts replay-equivalent.
+
+    Never trim the listing or a speculative/visible schedule. Exact structured
+    event identity, full venue evidence and the ordinary parser's entire output
+    must survive the trim; otherwise retain the original capture unchanged.
+    """
+    if (url == source.get('feed_url') or not _is_detail(url)
+            or len(payload) < 64_000
+            or '/wp-content/plugins/events-manager/' not in payload):
+        return payload
+    try:
+        from roomquest import registered_html_spektrix
+        from roomquest.registered_publisher_venue import contact_link, CONTACT_LABELS, _key
+        from roomquest.wordpress_visible_event import read as wordpress_event
+        soup = _html(payload)
+        if (not soup.select_one('script[id="events-manager-js-extra"]')
+                or registered_html_spektrix.supports_listing(source['feed_url'], payload)
+                or wordpress_event(source, soup, url) is not None
+                or soup.select_one('.event-detail-box, header.entry-header .eventdates')):
+            return payload
+        # Only pages with their own explicit Event URL and offset-aware
+        # schedule may dispense with the visible HTML. Do not derive dates.
+        events = [node for node in _document(payload) if _event(node)
+                  and (link := _public_url(node.get('url') or node.get('@id'), url))
+                  and _url_key(link) == _url_key(url)]
+        if not events or any(
+                not isinstance(node.get('startDate'), str)
+                or not re.search(r'(?:Z|[+-]\d{2}:\d{2})$', node['startDate'])
+                for node in events):
+            return payload
+        before = _detail(source, payload, url)
+        if not before or any(not row.get('venue_address') for row in before):
+            return payload
+        tags = soup.select('link[rel~="canonical"], meta[property], script[type="application/ld+json"]')
+        contacts = [node for node in soup.select('a[href]')
+                    if _key(node.get_text(' ', strip=True)) in CONTACT_LABELS]
+        candidate = ('<html><head>' + ''.join(map(str, tags)) + '</head><body>'
+                     + ''.join(map(str, contacts)) + '</body></html>')
+        if (len(candidate) >= len(payload)
+                or contact_link(_html(candidate), url) != contact_link(soup, url)
+                or _detail(source, candidate, url) != before):
+            return payload
+        return candidate
+    except (ValueError, TypeError, KeyError):
+        # The already-validated original response is always the fallback.
+        return payload
+
+
 def _registered_url(source):
     from roomquest.registered_native_content import CAPABILITY as native_capability
     url = source.get('feed_url')

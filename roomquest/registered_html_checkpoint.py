@@ -362,6 +362,9 @@ def collect_chunk(source, fetch, *, checkpoint=None, listing=None,
             stored_page['body'] = compact_bibliocommons(target, stored_page['body'])
             from roomquest.camino_eventbrite import compact_capture as compact_camino
             stored_page['body'] = compact_camino(source, target, stored_page['body'])
+            if not rss_capture:
+                from roomquest.registered_html_calendar import compact_structured_detail
+                stored_page['body'] = compact_structured_detail(source, target, stored_page['body'])
         if (next_request is not None
                 and urlsplit(next_request[0]).hostname not in plan['allowed_hosts']):
             from roomquest.registered_html_scope import verified_api_host
