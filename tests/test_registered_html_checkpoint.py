@@ -332,3 +332,46 @@ class CaptureTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+def test_events_manager_detail_compaction_and_checkpoint_replay():
+    import base64
+    import random
+    from roomquest import registered_html_calendar as calendar
+    from test_registered_html_continuation import detail
+
+    pages, order = fixture(1, 12)
+    src = admitted()
+    random_bytes = random.Random(27)
+    for url in order[1:]:
+        # An oversized, non-event script represents repeated publisher app
+        # chrome and poorly compressible per-page configuration.
+        filler = base64.b64encode(random_bytes.randbytes(90_000)).decode()
+        pages[url] = detail(url).replace('</head>',
+            '<script id="events-manager-js-extra">var plugin={url:"https://venue.example.org/wp-content/plugins/events-manager/"};'
+            + filler + '</script></head><a href="/contact/">Contact us</a>')
+        small = calendar.compact_structured_detail(src, url, pages[url])
+        assert len(small) < 5_000
+        assert calendar._detail(src, small, url) == calendar._detail(src, pages[url], url)
+    # The published listing must never be compacted.
+    assert calendar.compact_structured_detail(src, FEED, pages[FEED]) == pages[FEED]
+    calls = []
+    def fetch(url, accept):
+        calls.append(url)
+        return pages[url]
+    first = capture.collect_chunk(src, fetch)
+    assert not first['complete']
+    assert len(codec.decode(src, first['checkpoint'])['pages']) == 8
+    second = capture.collect_chunk(src, fetch, checkpoint=first['checkpoint'])
+    assert second['complete']
+    assert len(second['events']) == 12
+    assert calls == order
+    assert second['events'] == calendar.collect(src, lambda u,a:pages[u])
+
+
+def test_structured_detail_compaction_does_not_reinterpret_other_providers():
+    from roomquest import registered_html_calendar as calendar
+    from test_registered_html_continuation import detail
+    url = FEED + '/example'
+    original = detail(url).replace('</head>', '<script>' + 'x' * 70_000 + '</script></head>')
+    assert calendar.compact_structured_detail(admitted(), url, original) == original

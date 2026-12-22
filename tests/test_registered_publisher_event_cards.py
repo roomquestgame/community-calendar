@@ -160,3 +160,37 @@ def test_us_publisher_card_fails_closed_on_conflicting_date_or_venue(day,venue,s
         body = body.replace('2026-12-05/', '2026-12-06/', 1)
     with pytest.raises(ValueError, match='html_calendar_event_jsonld_missing|html_calendar_detail_identity_conflict'):
         calendar._detail(source(US), body, US_EVENT)
+
+
+def tx_detail(city='Canyon', date='January 11, 2027', stamp='2027-01-11'):
+    url = 'https://brewery.example/event/trivia-' + stamp + '/'
+    return url, ('<html><head><link rel="canonical" href="' + url +
+        '"></head><main><h2 class="fl-heading">Trivia</h2>'
+        '<a class="event-info-location" href="https://brewery.example/location/canyon/">'
+        'Taproom</a><div class="fl-module-html">' + date + ' 7:00 pm - 9:00 pm</div>'
+        '</main><footer><div class="fl-col"><h2 class="fl-heading">Other Taproom</h2>'
+        '<address class="location-address">7500 SW 45th Ave<br>Amarillo, TX 79119</address>'
+        '</div><div class="fl-col"><h2 class="fl-heading">Taproom</h2>'
+        '<address class="location-address">1001 2nd Ave<br>' + city +
+        ', TX 79015</address></div></footer></html>')
+
+
+def test_shared_venue_card_resolves_labeled_locality_not_brand_and_explicit_year():
+    url, body = tx_detail()
+    rows = calendar._detail(source('https://brewery.example/events/'), body, url)
+    assert len(rows) == 1
+    assert rows[0]['venue_address'] == '1001 2nd Ave, Canyon, TX 79015'
+    assert rows[0]['venue_city'] == 'Canyon'
+    assert rows[0]['starts_at'] == '2027-01-12T01:00:00+00:00'
+    assert rows[0]['ends_at'] == '2027-01-12T03:00:00+00:00'
+
+
+@pytest.mark.parametrize('city,day', [
+    ('Canyon', 'January 11, 2026'),
+    ('Canyon', 'January 12, 2027'),
+    ('El Paso', 'January 11, 2027'),
+])
+def test_shared_venue_card_rejects_disagreeing_year_or_unknown_clock(city, day):
+    url, body = tx_detail(city, day)
+    with pytest.raises(ValueError, match='html_calendar_event_jsonld_missing'):
+        calendar._detail(source('https://brewery.example/events/'), body, url)
