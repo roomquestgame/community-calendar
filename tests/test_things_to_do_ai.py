@@ -217,6 +217,13 @@ def test_evergreen_v7_uses_the_ai_fallback():
     assert payload['activities'][0]['extraction_method'] == 'ai_fallback'
 
 
+def test_evergreen_v8_uses_the_ai_fallback():
+    complete = stub(record())
+    result, [payload] = run(PAGE, policy='evergreen-v8', complete=complete)
+    assert result['outcome'] == 'success' and len(complete.calls) == 1
+    assert payload['activities'][0]['extraction_method'] == 'ai_fallback'
+
+
 def test_earlier_windows_never_use_ai():
     complete = stub(record())
     result, [payload] = run(PAGE, policy='evergreen-v5', complete=complete)
