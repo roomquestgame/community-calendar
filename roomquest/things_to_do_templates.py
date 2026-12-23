@@ -426,11 +426,190 @@ class CivicPlusSubpages(Template):
         return out
 
 
+# -- South Florida county publishers (owner request 2026-12-23) ---------------
+
+PBC_HOSTS = frozenset({"discover.pbc.gov", "discover.pbcgov.org"})
+PBC_DETAIL = re.compile(r"^/parks/Locations/[A-Za-z0-9-]{1,80}\.aspx$", re.I)
+PBC_ENTRANCE = re.compile(r"^entrances?\s*:?$", re.I)
+PBC_STREET = re.compile(
+    r"^(?:[A-Za-z][A-Za-z &/'’-]{1,40}:\s*)?(?P<street>\d{1,6}\s+[A-Za-z0-9 .'’#/-]{2,80}?)\s*"
+    r"(?:,\s*(?:(?:north|south|east|west)\s+of\s+)?(?P<town>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*"
+    r"(?P<state>Florida|FL)\.?(?:\s+(?P<zip>\d{5}))?)?\s*$", re.I)
+PBC_TOWN = re.compile(
+    r"^(?:(?:north|south|east|west)\s+of\s+)?(?P<town>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*"
+    r"(?P<state>Florida|FL)\.?(?:\s+(?P<zip>\d{5}))?$", re.I)
+ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\ufeff]")
+
+
+def _pbc_root(page):
+    if urlsplit(page.url).hostname not in PBC_HOSTS:
+        return None
+    root = page.soup().select_one("#DeltaPlaceHolderMain")
+    if root is None:
+        return None
+    for junk in root.select(", ".join(directory.STRIP)):
+        junk.decompose()
+    return root
+
+
+class PalmBeachSharePoint(Template):
+    """Palm Beach County Parks (discover.pbc.gov, SharePoint 2013).
+
+    The pages have no ``main``/``article``: content sits in
+    ``#DeltaPlaceHolderMain``. The Parks A-Z page lists every park as a link
+    to ``/parks/Locations/<Park>.aspx``; each park page prints its name in an
+    ``h1`` and its address under ENTRANCE(S), sometimes without a ZIP
+    ("11500 Yamato Road, west of Boca Raton, Florida"). The town is checked
+    against the reviewed Palm Beach County profile.
+    """
+    name = "pbc_sharepoint"
+
+    def detect(self, page):
+        return urlsplit(page.url).hostname in PBC_HOSTS and "DeltaPlaceHolderMain" in page.raw
+
+    def records(self, page):
+        if not PBC_DETAIL.match(urlsplit(page.url).path):
+            return []
+        root = _pbc_root(page)
+        if root is None:
+            return []
+        for br in root.find_all("br"):
+            br.replace_with("\n")
+        lines = [_clean(ZERO_WIDTH.sub("", x)) for x in root.get_text("\n").splitlines()]
+        lines = [x for x in lines if x]
+        found = None
+        for i, line in enumerate(lines):
+            if not PBC_ENTRANCE.match(line):
+                continue
+            for j in range(i + 1, min(i + 8, len(lines))):
+                m = PBC_STREET.match(lines[j].lstrip("-– "))
+                if not m:
+                    continue
+                town, zip_ = m["town"], m["zip"]
+                quote = lines[j]
+                if not town and j + 1 < len(lines):
+                    t = PBC_TOWN.match(lines[j + 1])
+                    if t:
+                        town, zip_, quote = t["town"], t["zip"], lines[j] + " / " + lines[j + 1]
+                if town:
+                    found = (_clean(m["street"]).rstrip(" ,"), _clean(town), zip_, quote)
+                break
+            break
+        if not found:
+            return []
+        street, town, zip_, quote = found
+        ok = (localities.address_ok(town, "FL", zip_, page.context) if zip_
+              else localities.town_ok(page.context, town, "FL"))
+        if not ok:
+            return []
+        headings = [_clean(ZERO_WIDTH.sub("", h.get_text(" "))) for h in root.find_all(["h1", "h2"])]
+        headings = [h for h in headings if h and ACTIVITY.search(h) and not SUBAREA.search(h)]
+        if not headings:
+            return []
+        title = max(headings, key=len)[:300]
+        url = canonical_url(page.url)
+        record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                  "extracted_from_url": url,
+                  "location_text": f"{street}, {town}, FL {zip_}" if zip_ else f"{street}, {town}, FL",
+                  "source_key": page.context["source_key"], "evidence_level": "detail",
+                  "location_evidence": {"url": url, "method": "publisher_entrance_address", "quote": quote}}
+        try:
+            start = next(i for i, x in enumerate(lines) if x.casefold() == "amenities")
+            stop = next((i for i, x in enumerate(lines) if i > start and x.casefold() == "information"),
+                        len(lines))
+            amenities = " ".join(lines[start + 1:stop]).replace(" ,", ",")
+            if amenities:
+                record["description"] = ("Amenities: " + amenities)[:1500]
+        except StopIteration:
+            pass
+        return [record]
+
+    def leads(self, page):
+        root = _pbc_root(page)
+        if root is None:
+            return []
+        out = []
+        for a in root.select(".dfwp-item a[href], .link-item a[href]"):
+            target = directory.crawl_url(a["href"], page.url)
+            if (target and target != page.url and target not in out
+                    and urlsplit(target).hostname in PBC_HOSTS
+                    and PBC_DETAIL.match(urlsplit(target).path)
+                    and page.in_scope(target, page.context)):
+                out.append(target)
+            if len(out) >= directory.MAX_LEADS:
+                break
+        return out
+
+
+BROWARD_HOST = "www.broward.org"
+NEXT_PUSH = re.compile(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)')
+BROWARD_PARK = re.compile(r'\{"id":"([0-9A-Fa-f]{32})","parkName"')
+
+
+def _jv(obj, key):
+    """Sitecore ``{"key": {"jsonValue": {"value": ...}}}`` field as text."""
+    value = obj.get(key)
+    value = value.get("jsonValue", {}).get("value") if isinstance(value, dict) else None
+    return value if isinstance(value, str) else None
+
+
+class BrowardParkLocations(Template):
+    """Broward County Parks' Park Locations page (Next.js + Sitecore).
+
+    Every park is a record in the page's own server payload
+    (``self.__next_f.push``) with name, address and description; the cards'
+    "View Details" buttons have no links, so the records stay on this page.
+    """
+    name = "broward_park_locations"
+
+    def detect(self, page):
+        return (urlsplit(page.url).hostname == BROWARD_HOST
+                and '\\"parkName\\":{\\"jsonValue\\"' in page.raw)
+
+    def records(self, page):
+        try:
+            payload = "".join(json.loads('"' + chunk + '"') for chunk in NEXT_PUSH.findall(page.raw))
+        except ValueError:
+            return []
+        url = canonical_url(page.url)
+        decoder, out, seen = json.JSONDecoder(), [], set()
+        for m in BROWARD_PARK.finditer(payload):
+            if m.group(1) in seen:
+                continue
+            try:
+                park, _ = decoder.raw_decode(payload, m.start())
+            except ValueError:
+                continue
+            seen.add(m.group(1))
+            title = _text(_jv(park, "parkName"), 300)
+            street = _jv(park, "address")
+            if not title or not street:
+                continue
+            found = directory.address(_clean(street), page.context, locality=localities.address_ok)
+            if not found:
+                continue
+            location, quote = found
+            record = {"external_id": directory.item_identity(url, "broward-park:" + m.group(1).upper()),
+                      "title": title, "source_url": url, "extracted_from_url": url,
+                      "location_text": location, "source_key": page.context["source_key"],
+                      "evidence_level": "listing",
+                      "location_evidence": {"url": url, "method": "publisher_park_record", "quote": quote}}
+            description = _text(_jv(park, "description"), 4000)
+            amenities = _text(_jv(park, "amenities"), 1500)
+            if description or amenities:
+                record["description"] = " ".join(filter(None, [
+                    description, "Amenities: " + amenities if amenities else None]))[:6000]
+            out.append(record)
+            if len(out) >= MAX_RECORDS:
+                break
+        return out
+
+
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
-GENERAL_TEMPLATES = (JsonLdPlace(), HCardAddress(), HtmlDetail(), Directory(), NameTownList(),
-                     CivicPlusSubpages())
-STRUCTURAL = ("hcard_address", "civicplus_subpages")
+GENERAL_TEMPLATES = (BrowardParkLocations(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
+                     HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint")
 
 
 def read(raw, url, context, in_scope):
@@ -469,7 +648,7 @@ def extra_leads(raw, url, context, in_scope):
     """Leads only layout templates can see (added to the existing link logic)."""
     page = Page(raw, url, context, in_scope)
     out = []
-    for template in (CivicPlusSubpages(),):
+    for template in (CivicPlusSubpages(), PalmBeachSharePoint()):
         if template.detect(page):
             out.extend(link for link in template.leads(page) if link not in out)
     return out

@@ -37,6 +37,37 @@ PROFILES = {
         "zip": re.compile(r"^(?:2010[1-5]|2011[78]|20129|2013[1245]|2014[12789]|20152|2015[89]"
                           r"|20160|2016[4-7]|2017[5-8]|20180|20189|20197)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-23 (owner request: Palm Beach, Broward and Miami-Dade, FL).
+    # USPS place names used for street addresses inside each county. The ZIP
+    # ranges overlap at the county line (Deerfield Beach is 33441/33442), so
+    # the town list is the deciding check.
+    "palm-beach-county-fl": {
+        "state": "FL",
+        "towns": frozenset(name.casefold() for name in (
+            "Atlantis", "Belle Glade", "Boca Raton", "Boynton Beach", "Briny Breezes",
+            "Canal Point", "Cloud Lake", "Delray Beach", "Glen Ridge", "Golf", "Greenacres",
+            "Gulf Stream", "Haverhill", "Highland Beach", "Hypoluxo", "Juno Beach", "Jupiter",
+            "Jupiter Inlet Colony", "Lake Clarke Shores", "Lake Harbor", "Lake Park",
+            "Lake Worth", "Lake Worth Beach", "Lantana", "Loxahatchee", "Loxahatchee Groves",
+            "Manalapan", "Mangonia Park", "North Palm Beach", "Ocean Ridge", "Pahokee",
+            "Palm Beach", "Palm Beach Gardens", "Palm Beach Shores", "Palm Springs",
+            "Riviera Beach", "Royal Palm Beach", "South Bay", "South Palm Beach", "Tequesta",
+            "Wellington", "West Palm Beach", "Westlake")),
+        "zip": re.compile(r"^334\d{2}(?:-\d{4})?$"),
+    },
+    "broward-county-fl": {
+        "state": "FL",
+        "towns": frozenset(name.casefold() for name in (
+            "Coconut Creek", "Cooper City", "Coral Springs", "Dania", "Dania Beach", "Davie",
+            "Deerfield Beach", "Fort Lauderdale", "Ft. Lauderdale", "Hallandale",
+            "Hallandale Beach", "Hillsboro Beach", "Hollywood", "Lauderdale By The Sea",
+            "Lauderdale-By-The-Sea", "Lauderdale Lakes", "Lauderhill", "Lazy Lake",
+            "Lighthouse Point", "Margate", "Miramar", "North Lauderdale", "Oakland Park",
+            "Parkland", "Pembroke Park", "Pembroke Pines", "Plantation", "Pompano Beach",
+            "Sea Ranch Lakes", "Southwest Ranches", "Sunrise", "Tamarac", "West Park",
+            "Weston", "Wilton Manors")),
+        "zip": re.compile(r"^(?:330(?:0[49]|19|2[0-9]|6[0-9]|7[0-7])|333\d{2}|3344[12])(?:-\d{4})?$"),
+    },
 }
 
 
