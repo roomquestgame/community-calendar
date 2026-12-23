@@ -178,6 +178,17 @@ class ReviewedRobotsRedirects(RejectRedirects):
             return Request(newurl, headers={
                 'User-Agent': 'RoomQuestCommunityCalendar/0.1 (community-event research)'
             }, method='GET')
+        # Observed December 23: Oakland County's Sitefinity host serves its
+        # robots policy at this exact same-origin path (Allow: / for all agents).
+        # The original is rechecked every cache window, so new rules still bind.
+        if (request.full_url == 'https://www.oaklandcountymi.gov/robots.txt'
+                and newurl == 'https://www.oaklandcountymi.gov/robots.www.oaklandcountymi.gov.txt'
+                and code in (301, 302, 307, 308) and request.get_method() == 'GET'):
+            validate_public_dns('www.oaklandcountymi.gov')
+            activity_before_request(newurl, auxiliary=True, redirect=True)
+            return Request(newurl, headers={
+                'User-Agent': 'RoomQuestCommunityCalendar/0.1 (community-event research)'
+            }, method='GET')
         # Observed November 14: Night Shift publishes its robots policy at
         # this exact same-origin WordPress endpoint, not a challenge page.
         if (request.full_url == 'https://nightshiftbrewing.com/robots.txt'
