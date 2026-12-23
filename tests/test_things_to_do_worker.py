@@ -132,7 +132,7 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.database.call_args.args[1]["activities"], [])
 
     def test_overflow_is_explicit_not_a_silent_partial_success(self):
-        self.parse.return_value = [activity()] * 41
+        self.parse.return_value = [activity()] * 61
         result = self.run_worker()
         self.assertEqual(result["outcome"], "held")
         self.assertEqual(result["error_code"], "things_to_do_page_limit")

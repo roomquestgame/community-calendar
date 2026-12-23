@@ -110,9 +110,9 @@ def test_broward_reads_every_park_record_in_the_payload():
     assert len({r['external_id'] for r in reading.records}) == 2
 
 
-def test_broward_reader_is_capped_at_max_records():
-    parks = [sc(f'{i:032X}', f'Park {i}', f' {100 + i} Main St., Davie, FL 33314') for i in range(60)]
-    assert len(read_page(sitecore_page(parks), BRO, BCTX).records) == 40
+def test_broward_reader_is_capped_at_the_shared_page_limit():
+    parks = [sc(f'{i:032X}', f'Park {i}', f' {100 + i} Main St., Davie, FL 33314') for i in range(70)]
+    assert len(read_page(sitecore_page(parks), BRO, BCTX).records) == 60
 
 
 def test_evergreen_v9_is_accepted():

@@ -19,6 +19,7 @@ from roomquest.collector_errors import failure_details, safe_error_code
 from roomquest.preview_worker import PreviewError, fetch_publisher, seed_activity_robots, supabase_rpc
 from roomquest.publisher_pacing import capture_publisher_pacing
 from roomquest.activity_request_admission import admitted_requests
+from roomquest.things_to_do_records import FINISH_BATCH, MAX_PAGE_RECORDS
 
 RPC = "community_collector_things_to_do"
 PARKS = frozenset({
@@ -28,7 +29,7 @@ PARKS = frozenset({
 HOST = "www.novaparks.com"
 PARENT_EVIDENCE_PARK = "meadowlark-botanical-gardens"
 PARENT_EVIDENCE_URL = "https://" + HOST + "/parks/" + PARENT_EVIDENCE_PARK
-MAX_RECORDS = 40
+MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # Database-owned autonomous policies. evergreen-v1 is the finished canary;
 # evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
 # directory extraction, the daily robots cache and pause refunds (2026-11-30);
@@ -142,6 +143,30 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
         # Diagnostic only: distinguishes a robots.txt access denial from a
         # disallow rule. The shared error code and fail-closed outcome stay.
         payload["robots_detail"] = robots_detail
+    # A large page is saved in FINISH_BATCH-sized "stage" calls under this
+    # lease, then the last batch goes with "finish" (links, hash, pacing). Each
+    # call stays well inside the database's per-call time limit. A failed stage
+    # leaves the run to expire; the page is retried later and re-saving an
+    # already staged activity is an idempotent "unchanged" update.
+    activities = payload["activities"]
+    staged = {}
+    if outcome == "success" and len(activities) > FINISH_BATCH:
+        batches = [activities[i:i + FINISH_BATCH] for i in range(0, len(activities), FINISH_BATCH)]
+        for batch in batches[:-1]:
+            try:
+                result = database("stage", {"job_id": claim["job_id"], "lease_token": claim["lease_token"],
+                                            "status": "success", "content_hash": content_hash,
+                                            "activities": batch, "discovered_urls": []})
+            except Exception:
+                return {"status": "finish_unavailable", "job_id": claim["job_id"]}
+            if not isinstance(result, dict) or result.get("status") != "staged":
+                if isinstance(result, dict) and result.get("status") == "lease_expired":
+                    return {"status": "lease_expired", "job_id": claim["job_id"]}
+                return {"status": "finish_unavailable", "job_id": claim["job_id"]}
+            for key in ("accepted", "inserted", "updated", "unchanged", "skipped"):
+                if type(result.get(key)) is int and 0 <= result[key] <= FINISH_BATCH:
+                    staged[key] = staged.get(key, 0) + result[key]
+        payload["activities"] = batches[-1]
     try:
         result = database("finish", payload)
     except Exception:
@@ -158,7 +183,9 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
     for key in ("accepted", "inserted", "updated", "unchanged", "skipped", "enqueued"):
         value = result.get(key)
         if type(value) is int and 0 <= value <= MAX_RECORDS:
-            response[key] = value
+            response[key] = value + staged.get(key, 0)
+    if staged:
+        response["staged_batches"] = len(batches) - 1
     if error_code and result["outcome"] == outcome:
         response["error_code"] = error_code
     return response
@@ -289,7 +316,7 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
                 activities = _ai_fallback(raw, claim, context, ai_complete)
             if autonomous and not activities and not links and not pages:
                 raise PreviewError('unusable_activity_page')
-            if (not isinstance(activities, list) or len(activities) > MAX_RECORDS
+            if (not isinstance(activities, list) or len(activities) > MAX_PAGE_RECORDS
                     or any(not isinstance(x, dict) for x in activities)
                     or not isinstance(links, list) or len(links) > MAX_RECORDS
                     or any(not isinstance(x, str) for x in links)):

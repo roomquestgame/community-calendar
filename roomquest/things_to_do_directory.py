@@ -24,7 +24,8 @@ from bs4 import BeautifulSoup
 
 from roomquest.things_to_do_search import canonical_url
 
-MAX_RECORDS = 40
+from roomquest.things_to_do_records import MAX_PAGE_RECORDS as MAX_RECORDS
+
 MAX_LEADS = 40
 MAX_INDEX = 5
 MAX_CARD_TEXT = 1500
