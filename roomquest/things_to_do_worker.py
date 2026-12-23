@@ -36,10 +36,11 @@ MAX_RECORDS = 40
 # evergreen-v5 reruns that window after v4 stalled with no wake (2026-12-17);
 # evergreen-v6 adds the evidence-checked AI fallback and venue fields (2026-12-20);
 # evergreen-v7 reruns it with the content-root fix and the 100-request cap (2026-12-21);
-# evergreen-v8 reruns it after the lease-first wake fix (2026-12-22).
+# evergreen-v8 reruns it after the lease-first wake fix (2026-12-22);
+# evergreen-v9 adds the South Florida county readers (2026-12-23).
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8'})
+                                 'evergreen-v8', 'evergreen-v9'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
