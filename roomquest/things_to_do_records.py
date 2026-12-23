@@ -6,6 +6,15 @@ or adds a fact the page did not state; an underivable venue stays absent.
 """
 import re
 
+# Shared page and save limits (2026-12-23). One page may yield at most
+# MAX_PAGE_RECORDS activities. The database saves each activity through the
+# category trigger (~80 ms a row) inside the collector's 3 s statement limit, so
+# the worker saves a large page in FINISH_BATCH-sized "stage" calls under the
+# same lease and sends the last batch with "finish". Every reader inherits this:
+# a reader only decides what is on the page, never how it is saved.
+MAX_PAGE_RECORDS = 60
+FINISH_BATCH = 15
+
 PLACE = re.compile(r"\b(park|parks|garden|gardens|nature center|center|centre|farm|preserve|museum|"
                    r"library|sportsplex|complex|fields?|lake|plantation|estate|store|area|"
                    r"recreation center|community center|heritage area)\b", re.I)

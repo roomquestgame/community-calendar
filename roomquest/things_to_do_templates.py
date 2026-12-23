@@ -31,7 +31,8 @@ from roomquest import things_to_do_fairfax as fairfax
 from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
-MAX_RECORDS = 40
+from roomquest.things_to_do_records import MAX_PAGE_RECORDS as MAX_RECORDS
+
 TYPES = {"Park", "Playground", "Museum", "TouristAttraction", "PublicSwimmingPool"}
 BAD = re.compile(r"\b(access denied|captcha|page not found|sign in to continue|403 forbidden)\b", re.I)
 # Rentable or internal parts of a park: they share the park's address and are
