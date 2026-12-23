@@ -68,6 +68,43 @@ PROFILES = {
             "Weston", "Wilton Manors")),
         "zip": re.compile(r"^(?:330(?:0[49]|19|2[0-9]|6[0-9]|7[0-7])|333\d{2}|3344[12])(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-23 (owner request: Oakland and Macomb counties, MI).
+    # USPS place names used for street addresses inside each county, with the
+    # township forms the parks publish ("Shelby Township", "Clinton Twp").
+    # 4831x ZIPs are Macomb (Sterling Heights, Utica, Shelby); other 483xx are
+    # Oakland. Northville and Grosse Pointe span other counties and are left out.
+    "oakland-county-mi": {
+        "state": "MI",
+        "towns": frozenset(name.casefold() for name in (
+            "Auburn Hills", "Berkley", "Beverly Hills", "Bingham Farms", "Birmingham",
+            "Bloomfield", "Bloomfield Hills", "Bloomfield Township", "Clarkston", "Clawson",
+            "Commerce", "Commerce Township", "Davisburg", "Drayton Plains", "Farmington",
+            "Farmington Hills", "Ferndale", "Franklin", "Hazel Park", "Highland",
+            "Highland Township", "Holly", "Huntington Woods", "Independence Township",
+            "Keego Harbor", "Lake Orion", "Lathrup Village", "Leonard", "Madison Heights",
+            "Milford", "New Hudson", "Novi", "Oak Park", "Oakland", "Oakland Township",
+            "Orchard Lake", "Orion Township", "Ortonville", "Oxford", "Pleasant Ridge",
+            "Pontiac", "Rochester", "Rochester Hills", "Royal Oak", "South Lyon",
+            "Southfield", "Springfield Township", "Sylvan Lake", "Troy", "Union Lake",
+            "Walled Lake", "Waterford", "Waterford Township", "West Bloomfield",
+            "West Bloomfield Township", "White Lake", "White Lake Township", "Wixom",
+            "Wolverine Lake")),
+        "zip": re.compile(r"^(?:48009|4801[57]|48025|4803[034]|48037|4806[789]|4807[0-6]|4808[3-6]"
+                          r"|4809[89]|4816[57]|4817[78]|4830\d|483[2-9]\d|48428|48430|48438|48442"
+                          r"|48462)(?:-\d{4})?$"),
+    },
+    "macomb-county-mi": {
+        "state": "MI",
+        "towns": frozenset(name.casefold() for name in (
+            "Armada", "Bruce Township", "Center Line", "Chesterfield", "Chesterfield Township",
+            "Clinton Township", "Clinton Twp", "Eastpointe", "Fraser", "Harrison Township",
+            "Lenox", "Macomb", "Macomb Township", "Mount Clemens", "New Baltimore", "New Haven",
+            "Ray", "Ray Township", "Richmond", "Romeo", "Roseville", "Saint Clair Shores",
+            "St. Clair Shores", "Shelby Township", "Shelby Twp", "Sterling Heights", "Utica",
+            "Warren", "Washington", "Washington Township")),
+        "zip": re.compile(r"^(?:48005|48015|48021|48026|4803[5-9]|4804[0-8]|4805[01]|4806[256]"
+                          r"|4808[0-2]|4808[89]|4809[0-6]|4831[0-8])(?:-\d{4})?$"),
+    },
 }
 
 

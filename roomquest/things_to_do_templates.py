@@ -38,6 +38,11 @@ BAD = re.compile(r"\b(access denied|captcha|page not found|sign in to continue|4
 # Rentable or internal parts of a park: they share the park's address and are
 # not separate activities (same rule as Fairfax picnic shelters in v3).
 SUBAREA = re.compile(r"\b(pavilions?|shelters?|gazebos?|lodge|rooms?|suites?|classrooms?)\b", re.I)
+# City facility directories also list government buildings. These are never
+# things to do, so their pages are not fetched (2026-12-23, Michigan window).
+NONRECREATION = re.compile(r"\b(fire\s+station|police|(?:district|circuit|county)\s+court|courthouse|city\s+hall"
+                           r"|township\s+hall|(?:board|council)\s+chambers|public\s+works|dpw"
+                           r"|water\s+treatment|wastewater|treasurer|clerk'?s?\s+office)\b", re.I)
 # Template-level activity words: the shared hint plus trailheads.
 ACTIVITY = re.compile(directory.HINT.pattern.replace("|greenways?)", "|greenways?|trailheads?)"), re.I)
 LEGACY_HINT = re.compile(r"\b(park|playground|trail|garden|museum|nature center|dog park|swimming|picnic)\b", re.I)
@@ -420,6 +425,7 @@ class CivicPlusSubpages(Template):
             if (target and target != page.url and target not in out
                     and page.in_scope(target, page.context)
                     and not SUBAREA.search(_clean(a.get_text(" ")) + " " + urlsplit(target).path.replace("-", " "))
+                    and not NONRECREATION.search(_clean(a.get_text(" ")) + " " + urlsplit(target).path.replace("-", " "))
                     and not directory.ASSET.search(urlsplit(target).path)):
                 out.append(target)
             if len(out) >= directory.MAX_LEADS:
@@ -606,11 +612,79 @@ class BrowardParkLocations(Template):
         return out
 
 
+SITEFINITY_FACILITY = re.compile(r'\{"Id":"[0-9a-f-]{36}","LastModified":')
+
+
+class SitefinityFacilityDirectory(Template):
+    """A Sitefinity "Facility Directory" list (Oakland County Parks, 2026-12-23).
+
+    The page's own server payload (``self.__next_f.push``) carries every
+    facility with its street address, city, state, ZIP and photo. A facility's
+    link is its own ``ViewUrl`` from the same payload's page tree, when present.
+    """
+    name = "sitefinity_facility_directory"
+
+    def detect(self, page):
+        return '\\"FacilityAddress\\":' in page.raw and '\\"facilities\\":[' in page.raw
+
+    def records(self, page):
+        try:
+            payload = "".join(json.loads('"' + chunk + '"') for chunk in NEXT_PUSH.findall(page.raw))
+        except ValueError:
+            return []
+        url = canonical_url(page.url)
+        base = urlsplit(url)
+        views = {}
+        for view in re.findall(r'"ViewUrl":"(/[^"]{1,300})"', payload):
+            views.setdefault(view.rstrip("/").rsplit("/", 1)[-1], view)
+        decoder, out, seen = json.JSONDecoder(), [], set()
+        for m in SITEFINITY_FACILITY.finditer(payload):
+            try:
+                item, _ = decoder.raw_decode(payload, m.start())
+            except ValueError:
+                continue
+            if not isinstance(item, dict) or "FacilityAddress" not in item or item.get("Id") in seen:
+                continue
+            seen.add(item.get("Id"))
+            if item.get("Display") is False:
+                continue
+            title = _text(item.get("Title"), 300)
+            street = _clean(item.get("FacilityAddress") or "")
+            city, state, postal = (_clean(item.get(k) or "") for k in ("City", "State", "ZIPCode"))
+            if not title or not street or not city or not state:
+                continue
+            found = directory.address(f"{street}, {city}, {state} {postal}".strip(), page.context,
+                                      locality=localities.address_ok)
+            if not found:
+                continue
+            location, quote = found
+            slug = str(item.get("UrlName") or "")
+            view = views.get(slug)
+            link = canonical_url(f"{base.scheme}://{base.netloc}{view}") if view else None
+            source = link if link and page.in_scope(link, page.context) else url
+            record = {"external_id": directory.item_identity(url, "sitefinity-facility:" + str(item["Id"])),
+                      "title": title, "source_url": source, "extracted_from_url": url,
+                      "location_text": location, "source_key": page.context["source_key"],
+                      "evidence_level": "listing",
+                      "location_evidence": {"url": url, "method": "publisher_facility_record", "quote": quote}}
+            details = _text(item.get("FacilityDetails"), 6000)
+            if details:
+                record["description"] = details
+            thumbs = item.get("ThumbnailImage")
+            image = thumbs[0].get("Url") if isinstance(thumbs, list) and thumbs and isinstance(thumbs[0], dict) else None
+            if isinstance(image, str) and image.startswith("https://") and len(image) <= 2000:
+                record["image_url"] = image
+            out.append(record)
+            if len(out) >= MAX_RECORDS:
+                break
+        return out
+
+
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
-GENERAL_TEMPLATES = (BrowardParkLocations(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
+GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
                      HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
-STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint")
+STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory")
 
 
 def read(raw, url, context, in_scope):
@@ -638,7 +712,8 @@ def read(raw, url, context, in_scope):
     reading = Reading(platform=platform(raw))
     for template in chain:
         if template.detect(page):
-            found = template.records(page)
+            found = [r for r in template.records(page)
+                     if not NONRECREATION.search(str(r.get("title", "")))]
             if found:
                 reading.records, reading.template = found[:MAX_RECORDS], template.name
                 break

@@ -97,6 +97,9 @@ def discover_links(raw, url, context):
             break
         if target not in links and target not in pages:
             links.append(target)
+    # Government buildings listed beside parks are never things to do.
+    links = [link for link in links
+             if not templates.NONRECREATION.search(urlsplit(link).path.replace("-", " "))]
     return links[:40]
 
 
