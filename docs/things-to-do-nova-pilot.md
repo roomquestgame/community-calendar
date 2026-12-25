@@ -250,3 +250,34 @@ It creates `evergreen-v3` **disabled**; activation is a separate owner decision.
 - **Pause refunds** are database-side. A paused finish with no page request recorded for the job
   costs no attempt. If the auxiliary limit caused it, the next claim waits until 00:00 UTC, and the
   300th refund disables the window (`pause_ceiling`).
+
+## Adding a new area: reuse the general readers (2026-12-25)
+
+New metro windows (Florida v9, Michigan v10, Birmingham v11) reuse the same
+building blocks. Add a new area by configuration first and write code only for
+a page structure no reader handles yet:
+
+1. **Locality profile.** Add an entry to `things_to_do_localities.PROFILES`
+   (state, USPS town names, ZIP regex) and set the source's `locality_key`.
+   Every reader checks addresses with `localities.address_ok`, so county-wide
+   or metro-wide sources need no reader changes.
+2. **General readers.** `GENERAL_TEMPLATES` detect page *structure*, not
+   hosts, and run for every `parser = 'general'` source in this order:
+   Broward park locations (host-specific), Sitefinity facility directory,
+   Next.js accordion directory, Palm Beach SharePoint, JSON-LD place, hCard
+   address, HTML detail, directory, name/town list, CivicPlus subpages, and
+   the AI fallback last. Save a copy of a candidate page and run
+   `read_page`/`discover_links` with the area's profile before seeding it.
+3. **Next.js server payloads.** A reader for a `self.__next_f.push` page uses
+   `_next_payload()` to decode it, `_next_texts()` to collect long text
+   chunks, and `_next_ref()` to resolve a `"$<id>"` field. Never store a raw
+   `$<id>` string as a description.
+4. **Large pages.** A page may save at most `MAX_PAGE_RECORDS` activities;
+   the worker sends them in `FINISH_BATCH`-sized `stage` calls before
+   `finish`, so readers never need their own batching.
+5. **Government buildings.** `NONRECREATION` is applied to every reader's
+   records and to discovered links; extend that pattern, not one reader.
+6. **New reader.** Only when none of the above reads a page: detect by
+   structure, require exactly one local address per record, add it to
+   `GENERAL_TEMPLATES` (and `STRUCTURAL` if it emits listing-level records),
+   and add a fixture test.

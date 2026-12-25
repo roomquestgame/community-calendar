@@ -44,3 +44,14 @@ def test_birmingham_profile():
 
 def test_accordion_reader_ignores_other_pages():
     assert not templates.NextAccordionDirectory().detect(Page("<html>no payload</html>"))
+
+
+def test_accordion_reader_is_host_independent_and_locality_checked():
+    raw = FIXTURE.read_text()
+    page = Page(raw)
+    page.url = "https://www.example-city.gov/parks"
+    assert templates.NextAccordionDirectory().detect(page)
+    assert len(templates.NextAccordionDirectory().records(page)) == 2
+    page.context = dict(CONTEXT, state="MI", locality_key="oakland-county-mi")
+    assert templates.NextAccordionDirectory().records(page) == []
+    assert any(isinstance(t, templates.NextAccordionDirectory) for t in templates.GENERAL_TEMPLATES)

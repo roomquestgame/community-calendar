@@ -660,10 +660,10 @@ class SitefinityFacilityDirectory(Template):
         return '\\"FacilityAddress\\":' in page.raw and '\\"facilities\\":[' in page.raw
 
     def records(self, page):
-        try:
-            payload = "".join(json.loads('"' + chunk + '"') for chunk in NEXT_PUSH.findall(page.raw))
-        except ValueError:
+        payload = _next_payload(page.raw)
+        if payload is None:
             return []
+        texts = _next_texts(payload)
         url = canonical_url(page.url)
         base = urlsplit(url)
         views = {}
@@ -699,7 +699,7 @@ class SitefinityFacilityDirectory(Template):
                       "location_text": location, "source_key": page.context["source_key"],
                       "evidence_level": "listing",
                       "location_evidence": {"url": url, "method": "publisher_facility_record", "quote": quote}}
-            details = _text(item.get("FacilityDetails"), 6000)
+            details = _text(_next_ref(item.get("FacilityDetails"), texts), 6000)
             if details:
                 record["description"] = details
             thumbs = item.get("ThumbnailImage")
@@ -717,12 +717,15 @@ ACRES = re.compile(r"\s*\(\s*[\d.,]+\s*acres?\s*\)\s*$", re.I)
 
 
 class NextAccordionDirectory(Template):
-    """A Drupal + Next.js page whose accordion lists places (2026-12-25).
+    """Any Drupal + Next.js page whose accordion lists places (2026-12-25).
 
-    Birmingham, AL's City Parks page keeps every park in the page's own server
-    payload as an accordion item: a title and a body holding the street
-    address. A body may be a "$<id>" text-chunk reference. An item becomes a
-    record only when its body has exactly one local street address.
+    Not tied to one site: it detects the ``ParagraphAccordions`` block in the
+    page's server payload, so any city or county site built this way is read
+    once it is seeded with a locality profile. First seen on Birmingham, AL's
+    City Parks page. Each accordion item is a title and a body holding the
+    street address; a body may be a "$<id>" text-chunk reference. An item
+    becomes a record only when its body has exactly one street address inside
+    the source's locality, so FAQ or reservation items are skipped.
     """
     name = "next_accordion_directory"
 
