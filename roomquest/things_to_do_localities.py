@@ -68,6 +68,38 @@ PROFILES = {
             "Weston", "Wilton Manors")),
         "zip": re.compile(r"^(?:330(?:0[49]|19|2[0-9]|6[0-9]|7[0-7])|333\d{2}|3344[12])(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-25 (owner request: Montgomery and Prince George's counties,
+    # MD, chosen from the EVE-74 coverage-gap list). USPS place names for street
+    # addresses. Takoma Park (20912) spans both counties.
+    "montgomery-county-md": {
+        "state": "MD",
+        "towns": frozenset(name.casefold() for name in (
+            "Ashton", "Aspen Hill", "Barnesville", "Beallsville", "Bethesda", "Boyds",
+            "Brinklow", "Brookeville", "Burtonsville", "Cabin John", "Chevy Chase",
+            "Clarksburg", "Cloverly", "Colesville", "Comus", "Damascus", "Darnestown",
+            "Derwood", "Dickerson", "Gaithersburg", "Garrett Park", "Germantown",
+            "Glen Echo", "Glenmont", "Highland", "Hyattstown", "Kensington", "Laytonsville",
+            "Montgomery Village", "North Bethesda", "North Potomac", "Olney", "Poolesville",
+            "Potomac", "Rockville", "Sandy Spring", "Silver Spring", "Spencerville",
+            "Takoma Park", "Travilah", "Washington Grove", "Wheaton")),
+        "zip": re.compile(r"^20(?:8(?:1[2-8]|3[2-9]|4[0-2]|5[0-5]|6[0168]|7[0-9]|8[0-9]|9[0-9])|9(?:0[1-6]|1[0-6]))(?:-\d{4})?$"),
+    },
+    "prince-georges-county-md": {
+        "state": "MD",
+        "towns": frozenset(name.casefold() for name in (
+            "Accokeek", "Adelphi", "Aquasco", "Baden", "Beltsville", "Berwyn Heights",
+            "Bladensburg", "Bowie", "Brandywine", "Brentwood", "Calverton", "Camp Springs",
+            "Capitol Heights", "Cheltenham", "Cheverly", "Chillum", "Clinton", "College Park",
+            "Colmar Manor", "Cottage City", "Croom", "District Heights", "Edmonston",
+            "Fairmount Heights", "Forest Heights", "Forestville", "Fort Washington",
+            "Glenarden", "Glenn Dale", "Greenbelt", "Hillcrest Heights", "Hyattsville",
+            "Kettering", "Landover", "Landover Hills", "Langley Park", "Lanham", "Largo",
+            "Laurel", "Marlow Heights", "Mitchellville", "Morningside", "Mount Rainier",
+            "National Harbor", "New Carrollton", "North Brentwood", "Oxon Hill", "Riverdale",
+            "Riverdale Park", "Seabrook", "Seat Pleasant", "Springdale", "Suitland",
+            "Takoma Park", "Temple Hills", "University Park", "Upper Marlboro")),
+        "zip": re.compile(r"^20(?:60[78]|613|623|7\d\d|90[34]|912)(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-25 (owner request: the Birmingham, AL metro area).
     # USPS place names in the metro's core counties, Jefferson, Shelby and
     # St. Clair, for street addresses; their ZIPs are 350xx-352xx.

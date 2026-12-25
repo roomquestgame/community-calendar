@@ -768,12 +768,79 @@ class NextAccordionDirectory(Template):
         return out
 
 
+MAP_HEADING = re.compile(r"^h[2-5]$")
+
+
+class MapMarkerDirectory(Template):
+    """Places drawn as map markers with their own name, address and link (2026-12-25).
+
+    Not tied to one site: it reads any element that carries ``data-lat`` and
+    ``data-lng`` and holds a heading (or a ``.h2``-``.h5`` block), a street
+    address and, optionally, a link to the place's own page. This is the
+    WordPress ACF Google Maps pattern (``.acf-map .marker``); first seen on
+    Prince George's County Parks (pgparks.com) Park Finder, whose park pages
+    carry the same single marker. A marker becomes a record only when it has
+    exactly one street address inside the source's locality. Its own page,
+    when in scope, is the record's identity, so the Finder card and the park
+    page merge into one activity.
+    """
+    name = "map_marker_directory"
+
+    def detect(self, page):
+        return "data-lat=" in page.raw and "data-lng=" in page.raw and 'class="marker"' in page.raw
+
+    def records(self, page):
+        soup = BeautifulSoup(page.raw, "html.parser")
+        url = canonical_url(page.url)
+        markers = [m for m in soup.select("[data-lat][data-lng]") if not m.find(attrs={"data-lat": True})]
+        out, seen = [], set()
+        for marker in markers:
+            head = marker.find(MAP_HEADING) or marker.select_one(".h2, .h3, .h4, .h5")
+            title = _clean(head.get_text(" ")) if head else ""
+            if not title or len(title) > 200:
+                continue
+            body = [_clean(node.get_text(", ")) for node in marker.find_all(["p", "address"])]
+            found = directory.address(" | ".join(body), page.context, locality=localities.address_ok)
+            if not found:
+                continue
+            location, quote = found
+            link = None
+            for a in marker.find_all("a", href=True):
+                href = canonical_url(urljoin(url, a["href"]))
+                if href and href != url and page.in_scope(href, page.context):
+                    link = href
+                    break
+            if link:
+                identity = directory.url_identity(link)
+            elif len(markers) == 1:
+                identity = directory.url_identity(url)  # a place's own page
+            else:
+                identity = directory.item_identity(url, "map-marker:" + title.casefold())
+            if identity in seen:
+                continue
+            seen.add(identity)
+            source = link or url
+            record = {"external_id": identity, "title": title[:300], "source_url": source,
+                      "extracted_from_url": url, "location_text": location,
+                      "source_key": page.context["source_key"], "evidence_level": "listing",
+                      "location_evidence": {"url": url, "method": "publisher_map_marker", "quote": quote,
+                                            "coordinates": [marker.get("data-lat"), marker.get("data-lng")]}}
+            amenities = [img.get("title") or img.get("alt") for img in marker.select(".amt_row img, ul img")]
+            amenities = [_clean(a) for a in amenities if a]
+            if amenities:
+                record["description"] = ("Amenities: " + ", ".join(dict.fromkeys(amenities)))[:1500]
+            out.append(record)
+            if len(out) >= MAX_RECORDS:
+                break
+        return out
+
+
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
-GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
+GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
                      HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
-              "next_accordion_directory")
+              "next_accordion_directory", "map_marker_directory")
 
 
 def read(raw, url, context, in_scope):

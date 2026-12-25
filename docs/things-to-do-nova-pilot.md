@@ -264,7 +264,8 @@ a page structure no reader handles yet:
 2. **General readers.** `GENERAL_TEMPLATES` detect page *structure*, not
    hosts, and run for every `parser = 'general'` source in this order:
    Broward park locations (host-specific), Sitefinity facility directory,
-   Next.js accordion directory, Palm Beach SharePoint, JSON-LD place, hCard
+   Next.js accordion directory, map-marker directory (WordPress ACF map
+   markers, with the place's coordinates as evidence), Palm Beach SharePoint, JSON-LD place, hCard
    address, HTML detail, directory, name/town list, CivicPlus subpages, and
    the AI fallback last. Save a copy of a candidate page and run
    `read_page`/`discover_links` with the area's profile before seeding it.
