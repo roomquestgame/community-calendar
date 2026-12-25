@@ -68,6 +68,23 @@ PROFILES = {
             "Weston", "Wilton Manors")),
         "zip": re.compile(r"^(?:330(?:0[49]|19|2[0-9]|6[0-9]|7[0-7])|333\d{2}|3344[12])(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-25 (owner request: the Birmingham, AL metro area).
+    # USPS place names in the metro's core counties, Jefferson, Shelby and
+    # St. Clair, for street addresses; their ZIPs are 350xx-352xx.
+    "birmingham-metro-al": {
+        "state": "AL",
+        "towns": frozenset(name.casefold() for name in (
+            "Adamsville", "Alabaster", "Argo", "Ashville", "Bessemer", "Birmingham", "Brighton",
+            "Brookside", "Calera", "Center Point", "Chelsea", "Clay", "Columbiana", "Concord",
+            "Fairfield", "Forestdale", "Fultondale", "Gardendale", "Graysville", "Harpersville",
+            "Helena", "Homewood", "Hoover", "Hueytown", "Indian Springs Village", "Irondale",
+            "Kimberly", "Leeds", "Lipscomb", "Margaret", "Maylene", "McCalla", "Midfield",
+            "Montevallo", "Moody", "Morris", "Mount Olive", "Mountain Brook", "Odenville",
+            "Pelham", "Pell City", "Pinson", "Pleasant Grove", "Shelby", "Springville",
+            "Sterrett", "Tarrant", "Trafford", "Trussville", "Vestavia Hills", "Vincent",
+            "Warrior", "Westover", "Wilsonville", "Wilton")),
+        "zip": re.compile(r"^35[0-2]\d{2}(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-23 (owner request: Oakland and Macomb counties, MI).
     # USPS place names used for street addresses inside each county, with the
     # township forms the parks publish ("Shelby Township", "Clinton Twp").

@@ -550,6 +550,38 @@ class PalmBeachSharePoint(Template):
 
 BROWARD_HOST = "www.broward.org"
 NEXT_PUSH = re.compile(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)')
+# A Next.js server payload keeps long text in separate "<id>:T<hex length>,"
+# chunks; a field holding such text reads "$<id>". These helpers decode the
+# payload once and resolve those references, for every Next.js reader.
+NEXT_TEXT_CHUNK = re.compile(r'(?:^|\n)([0-9a-f]{1,6}):T([0-9a-f]{1,6}),')
+NEXT_REF = re.compile(r'\$([0-9a-f]{1,6})')
+
+
+def _next_payload(raw):
+    try:
+        return "".join(json.loads('"' + chunk + '"') for chunk in NEXT_PUSH.findall(raw))
+    except ValueError:
+        return None
+
+
+def _next_texts(payload):
+    texts = {}
+    for m in NEXT_TEXT_CHUNK.finditer(payload):
+        size = int(m.group(2), 16)
+        if size > 200_000:
+            continue
+        texts[m.group(1)] = payload[m.end():m.end() + size].encode("utf-8")[:size].decode("utf-8", "ignore")
+    return texts
+
+
+def _next_ref(value, texts):
+    """A field's own text, or the text chunk its "$<id>" reference names."""
+    if isinstance(value, str):
+        m = NEXT_REF.fullmatch(value)
+        if m:
+            return texts.get(m.group(1))
+    return value
+
 BROWARD_PARK = re.compile(r'\{"id":"([0-9A-Fa-f]{32})","parkName"')
 
 
@@ -574,10 +606,10 @@ class BrowardParkLocations(Template):
                 and '\\"parkName\\":{\\"jsonValue\\"' in page.raw)
 
     def records(self, page):
-        try:
-            payload = "".join(json.loads('"' + chunk + '"') for chunk in NEXT_PUSH.findall(page.raw))
-        except ValueError:
+        payload = _next_payload(page.raw)
+        if payload is None:
             return []
+        texts = _next_texts(payload)
         url = canonical_url(page.url)
         decoder, out, seen = json.JSONDecoder(), [], set()
         for m in BROWARD_PARK.finditer(payload):
@@ -601,8 +633,8 @@ class BrowardParkLocations(Template):
                       "location_text": location, "source_key": page.context["source_key"],
                       "evidence_level": "listing",
                       "location_evidence": {"url": url, "method": "publisher_park_record", "quote": quote}}
-            description = _text(_jv(park, "description"), 4000)
-            amenities = _text(_jv(park, "amenities"), 1500)
+            description = _text(_next_ref(_jv(park, "description"), texts), 4000)
+            amenities = _text(_next_ref(_jv(park, "amenities"), texts), 1500)
             if description or amenities:
                 record["description"] = " ".join(filter(None, [
                     description, "Amenities: " + amenities if amenities else None]))[:6000]
@@ -680,11 +712,65 @@ class SitefinityFacilityDirectory(Template):
         return out
 
 
+NEXT_ACCORDIONS = re.compile(r'\{"__typename":"ParagraphAccordions"')
+ACRES = re.compile(r"\s*\(\s*[\d.,]+\s*acres?\s*\)\s*$", re.I)
+
+
+class NextAccordionDirectory(Template):
+    """A Drupal + Next.js page whose accordion lists places (2026-12-25).
+
+    Birmingham, AL's City Parks page keeps every park in the page's own server
+    payload as an accordion item: a title and a body holding the street
+    address. A body may be a "$<id>" text-chunk reference. An item becomes a
+    record only when its body has exactly one local street address.
+    """
+    name = "next_accordion_directory"
+
+    def detect(self, page):
+        return '\\"__typename\\":\\"ParagraphAccordions\\"' in page.raw
+
+    def records(self, page):
+        payload = _next_payload(page.raw)
+        if payload is None:
+            return []
+        texts = _next_texts(payload)
+        url = canonical_url(page.url)
+        decoder, out, seen = json.JSONDecoder(), [], set()
+        for m in NEXT_ACCORDIONS.finditer(payload):
+            try:
+                block, _ = decoder.raw_decode(payload, m.start())
+            except ValueError:
+                continue
+            for item in block.get("textItems") or []:
+                if not isinstance(item, dict) or item.get("id") in seen:
+                    continue
+                seen.add(item.get("id"))
+                title = ACRES.sub("", _clean(item.get("title") or ""))[:300]
+                body = item.get("body")
+                body = _next_ref(body.get("processed") if isinstance(body, dict) else None, texts)
+                if not title or not isinstance(body, str):
+                    continue
+                text = _clean(BeautifulSoup(body, "html.parser").get_text(", "))
+                found = directory.address(text, page.context, locality=localities.address_ok)
+                if not found:
+                    continue
+                location, quote = found
+                out.append({"external_id": directory.item_identity(url, "accordion-item:" + str(item.get("id") or title)),
+                            "title": title, "source_url": url, "extracted_from_url": url,
+                            "location_text": location, "source_key": page.context["source_key"],
+                            "evidence_level": "listing",
+                            "location_evidence": {"url": url, "method": "publisher_accordion_item", "quote": quote}})
+                if len(out) >= MAX_RECORDS:
+                    return out
+        return out
+
+
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
-GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
+GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
                      HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
-STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory")
+STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
+              "next_accordion_directory")
 
 
 def read(raw, url, context, in_scope):
