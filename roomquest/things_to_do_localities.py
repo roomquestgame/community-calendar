@@ -125,6 +125,29 @@ PROFILES = {
             "Takoma Park", "Temple Hills", "University Park", "Upper Marlboro")),
         "zip": re.compile(r"^20(?:60[78]|613|623|7\d\d|90[34]|912)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-26 (owner request: next Tier 1 metros from the EVE-74
+    # gap list, Raleigh/Wake). USPS place names for street addresses inside
+    # Wake County. Durham, Clayton, Angier, Creedmoor and Youngsville are left
+    # out: those names mostly cover addresses in neighbouring counties.
+    "wake-county-nc": {
+        "state": "NC",
+        "towns": frozenset(name.casefold() for name in (
+            "Apex", "Cary", "Fuquay Varina", "Fuquay-Varina", "Garner", "Holly Springs",
+            "Knightdale", "Morrisville", "New Hill", "Raleigh", "Rolesville", "Wake Forest",
+            "Wendell", "Willow Spring", "Zebulon")),
+        "zip": re.compile(r"^27(?:50[23]|51[1-9]|52[369]|539|540|545|560|562|571|587|59[127]|6\d\d)(?:-\d{4})?$"),
+    },
+    # Reviewed 2026-12-26 (owner request: the Omaha metro, Nebraska side).
+    # USPS place names for street addresses in Douglas and Sarpy counties;
+    # their ZIPs are 680xx-681xx.
+    "omaha-metro-ne": {
+        "state": "NE",
+        "towns": frozenset(name.casefold() for name in (
+            "Bellevue", "Bennington", "Boys Town", "Elkhorn", "Gretna", "La Vista",
+            "Offutt AFB", "Omaha", "Papillion", "Ralston", "Springfield", "Valley",
+            "Waterloo")),
+        "zip": re.compile(r"^68(?:0(?:0[57]|1[0-8]|2[268]|46|5[49]|6[49])|1\d\d)(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-25 (owner request: the Birmingham, AL metro area).
     # USPS place names in the metro's core counties, Jefferson, Shelby and
     # St. Clair, for street addresses; their ZIPs are 350xx-352xx.
