@@ -19,7 +19,17 @@ def in_scope(url, context):
         return False
     prefixes = context.get("url_prefixes", [])
     return any(value == prefix or value.startswith(prefix.rstrip("/") + "/")
+               or _listing_page(value, prefix)
                for prefix in prefixes if canonical_url(prefix))
+
+
+# A listing paginated by query string (Drupal views ``?page=N`` and the like)
+# stays inside its prefix: only the page number may follow it (2026-12-26).
+LISTING_PAGE = re.compile(r"\?(?:page|pg|paged)=\d{1,4}")
+
+
+def _listing_page(value, prefix):
+    return "?" not in prefix and value.startswith(prefix) and bool(LISTING_PAGE.fullmatch(value[len(prefix):]))
 
 
 def _nodes(value, depth=0):

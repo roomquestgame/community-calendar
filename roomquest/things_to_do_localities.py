@@ -68,6 +68,31 @@ PROFILES = {
             "Weston", "Wilton Manors")),
         "zip": re.compile(r"^(?:330(?:0[49]|19|2[0-9]|6[0-9]|7[0-7])|333\d{2}|3344[12])(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-26 (owner request: Baltimore and Anne Arundel counties, MD,
+    # from the EVE-74 coverage-gap list). USPS place names for street addresses.
+    "anne-arundel-county-md": {
+        "state": "MD",
+        "towns": frozenset(name.casefold() for name in (
+            "Annapolis", "Annapolis Junction", "Arnold", "Brooklyn Park", "Churchton",
+            "Crofton", "Crownsville", "Curtis Bay", "Davidsonville", "Deale", "Edgewater",
+            "Ferndale", "Fort Meade", "Galesville", "Gambrills", "Glen Burnie", "Hanover",
+            "Harmans", "Harwood", "Jessup", "Laurel", "Linthicum", "Linthicum Heights", "Lothian",
+            "Mayo", "Millersville", "Odenton", "Pasadena", "Piney Orchard", "Riva", "Riviera Beach",
+            "Severn", "Severna Park", "Shady Side", "Tracys Landing", "West River")),
+        "zip": re.compile(r"^(?:20(?:701|724|733|751|755|758|76[45]|776|778|779)|21(?:0(?:3[25-7]|5[46]|6[0-2]|76|77|90)|1(?:0[68]|1[34]|2[2-3]|4[0-6])|2(?:25|26|40)|40[1-5]|409))(?:-\d{4})?$"),
+    },
+    "baltimore-county-md": {
+        "state": "MD",
+        "towns": frozenset(name.casefold() for name in (
+            "Arbutus", "Baldwin", "Boring", "Butler", "Catonsville", "Cockeysville", "Dundalk",
+            "Edgemere", "Essex", "Fork", "Germantown", "Glen Arm", "Glyndon", "Gwynn Oak",
+            "Halethorpe", "Hereford", "Hunt Valley", "Kingsville", "Lansdowne", "Lutherville",
+            "Lutherville Timonium", "Middle River", "Monkton", "Nottingham", "Oella", "Owings Mills",
+            "Parkton", "Parkville", "Perry Hall", "Phoenix", "Pikesville", "Randallstown",
+            "Reisterstown", "Rosedale", "Sparks", "Sparrows Point", "Stevenson", "Timonium",
+            "Towson", "Upperco", "White Marsh", "Windsor Mill", "Woodlawn")),
+        "zip": re.compile(r"^21(?:0(?:2[0-37-9]|3[0-1]|5[0-3]|5[57]|7[1]|8[2]|8[47]|9[2-3])|1(?:1[17]|2[0-1]|3[0-6]|5[0-6]|6[1-3])|2(?:0[4-9]|1[2-9]|2[0-2]|2[7-9]|3[4-7]|4[4]|8[2-6]))(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-25 (owner request: Montgomery and Prince George's counties,
     # MD, chosen from the EVE-74 coverage-gap list). USPS place names for street
     # addresses. Takoma Park (20912) spans both counties.

@@ -19,7 +19,7 @@ from roomquest import things_to_do_directory as directory
 from roomquest.things_to_do_records import dedupe, norm
 
 APPROVED_MODEL = "google/gemini-2.5-flash-lite"
-AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12"})
+AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12", "evergreen-v13"})
 MAX_TEXT = 9000
 MAX_LINKS = 40
 MAX_RECORDS = 12
