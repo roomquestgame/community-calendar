@@ -287,7 +287,9 @@ def test_v3_worker_sends_records_leads_and_index_pages():
     raw = directory_page().replace('</main>', '<a href="?page=2">2</a></main>')
     result, [payload] = run(raw)
     assert result['outcome'] == 'success'
-    assert len(payload['activities']) == 10 and len(payload['discovered_urls']) == 40
+    # 2026-12-26: the 10 complete listing cards do not queue their own pages.
+    assert len(payload['activities']) == 10 and len(payload['discovered_urls']) == 30
+    assert not {a['source_url'] for a in payload['activities']} & set(payload['discovered_urls'])
     assert payload['discovered_index_urls'] == [URL + '?page=2']
 
 

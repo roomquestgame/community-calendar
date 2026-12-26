@@ -314,8 +314,10 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
                     raise
                 activities, links, pages = [], [], []
             if general and isinstance(activities, list) and all(isinstance(x, dict) for x in activities):
-                from roomquest.things_to_do_records import annotate, dedupe
+                from roomquest.things_to_do_records import annotate, covered_links, dedupe
                 activities = dedupe(annotate(activities))
+                if isinstance(links, list) and all(isinstance(x, str) for x in links):
+                    links = covered_links(links, activities)
             if ai_ready and not activities and not links and not pages:
                 activities = _ai_fallback(raw, claim, context, ai_complete)
             if autonomous and not activities and not links and not pages:
