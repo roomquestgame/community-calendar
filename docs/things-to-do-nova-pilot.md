@@ -298,6 +298,19 @@ a page structure no reader handles yet:
 * A window that still has work at its end leaves the remaining pages for the
   next window; ask the owner before extending one.
 
+### Wake County, NC and Omaha, NE (2026-12-26)
+
+* Profiles `wake-county-nc` and `omaha-metro-ne` (Douglas and Sarpy counties).
+  Both reuse existing readers: Wake County's park cards are read by the
+  directory reader as complete listing records, CivicPlus `/Facilities`
+  detail pages by the HTML detail reader, and pages with the address only in
+  prose by the AI fallback.
+* Probing from the database (`pg_net`) is not a test of the collector:
+  CivicPlus and other IIS hosts answer every `pg_net` request with
+  `400 Invalid Header`, including hosts the collector reads (Sterling
+  Heights). Treat that 400 as unknown and let the window's own fetch decide.
+  A 403, a robots rule naming the collector, or a refused fetch stays a no.
+
 ### Page budget (2026-12-26)
 
 * Pages a window migration seeds are inserted with `seeded=true` and do not

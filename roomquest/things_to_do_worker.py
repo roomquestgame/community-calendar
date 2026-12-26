@@ -42,10 +42,11 @@ MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # evergreen-v10 adds the Oakland and Macomb County, MI readers (2026-12-23);
 # evergreen-v11 adds the Birmingham, AL metro readers (2026-12-25);
 # evergreen-v12 adds the Montgomery and Prince George's County, MD readers (2026-12-25);
-# evergreen-v13 adds Anne Arundel and Baltimore County, MD and query-string listing pages (2026-12-26).
+# evergreen-v13 adds Anne Arundel and Baltimore County, MD and query-string listing pages (2026-12-26);
+# evergreen-v14 adds Wake County, NC and evergreen-v15 the Omaha, NE metro (2026-12-26, 4-hour windows).
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
