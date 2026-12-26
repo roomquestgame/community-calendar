@@ -286,3 +286,12 @@ a page structure no reader handles yet:
    structure, require exactly one local address per record, add it to
    `GENERAL_TEMPLATES` (and `STRUCTURAL` if it emits listing-level records),
    and add a fixture test.
+
+### Page budget (2026-12-26)
+
+* Pages a window migration seeds are inserted with `seeded=true` and do not
+  count against the window's 40 new-page cap; the cap limits only pages the
+  crawler discovers itself. Seed every directory page of a large listing.
+* A directory card that already gives a place's own page and a street address
+  is a complete activity: its own page is not queued (`covered_links`), so
+  detail pages are fetched only for places a listing does not finish.

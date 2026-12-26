@@ -78,3 +78,20 @@ def test_failed_pages_never_stage():
     db = Database()
     worker._finish(db, CLAIM, "held", error_code="unusable_activity_page")
     assert [a for a, _ in db.calls] == ["finish"]
+
+
+def test_complete_listing_cards_do_not_queue_their_own_pages():
+    from roomquest.things_to_do_records import annotate, covered_links
+    page = "https://example.gov/parks/"
+    records = annotate([
+        {"title": "A Park", "source_url": "https://example.gov/parks/a-park/", "extracted_from_url": page,
+         "location_text": "1 Main St, Town, MD 20878", "evidence_level": "listing"},
+        {"title": "B Park", "source_url": "https://example.gov/parks/b-park/", "extracted_from_url": page,
+         "location_text": "Town, MD", "evidence_level": "listing"},
+        {"title": "C Park", "source_url": page, "extracted_from_url": page,
+         "location_text": "3 Main St, Town, MD 20878", "evidence_level": "listing"},
+    ])
+    links = ["https://example.gov/parks/a-park/", "https://example.gov/parks/b-park/",
+             "https://example.gov/parks/page/2/"]
+    assert covered_links(links, records) == ["https://example.gov/parks/b-park/",
+                                             "https://example.gov/parks/page/2/"]

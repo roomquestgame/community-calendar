@@ -79,3 +79,19 @@ def dedupe(records):
         seen |= keys
         out.append(record)
     return out
+
+
+def covered_links(links, records):
+    """Links whose place a listing record on this page already holds in full (2026-12-26).
+
+    A directory card that gives a place's name, its own page and a street
+    address is a complete activity. Fetching that page again costs one of the
+    window's new-page reservations and adds nothing, so such links are left
+    out of the page's discovered links. Pagination and other links stay.
+    """
+    from roomquest.things_to_do_search import canonical_url
+    done = {canonical_url(r.get("source_url") or "") for r in records
+            if r.get("evidence_level") == "listing" and r.get("street_address")
+            and r.get("source_url") and r.get("source_url") != r.get("extracted_from_url")}
+    done.discard(None)
+    return [link for link in links if canonical_url(link) not in done]
