@@ -383,7 +383,7 @@ def test_dispatch_endpoint_accepts_only_ticket(monkeypatch):
         req = SimpleNamespace(headers={"Content-Length": str(len(raw)),
                                        "x-vercel-oidc-token": "request-token"},
                               rfile=io.BytesIO(raw), reply=Mock(), path="/api/geocode")
-        req.invoke_venue_research = lambda: geocode.handler.invoke_venue_research(req)
+        req.invoke_dispatch = lambda: geocode.handler.invoke_dispatch(req)
         req.invoke = Mock(side_effect=AssertionError("ticket used operator path"))
         geocode.handler.do_POST(req)
         return req.reply.call_args.args
