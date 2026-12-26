@@ -273,12 +273,16 @@ a page structure no reader handles yet:
    `_next_payload()` to decode it, `_next_texts()` to collect long text
    chunks, and `_next_ref()` to resolve a `"$<id>"` field. Never store a raw
    `$<id>` string as a description.
-4. **Large pages.** A page may save at most `MAX_PAGE_RECORDS` activities;
+4. **Query-string listings.** A listing paginated as `?page=N` (also `pg`,
+   `paged`) stays inside its prefix with no extra prefixes; the database's
+   `things_to_do_pilot_url` accepts the same pages. Seed every page you want
+   as an extra page when the listing shows only a few places per page.
+5. **Large pages.** A page may save at most `MAX_PAGE_RECORDS` activities;
    the worker sends them in `FINISH_BATCH`-sized `stage` calls before
    `finish`, so readers never need their own batching.
-5. **Government buildings.** `NONRECREATION` is applied to every reader's
+6. **Government buildings.** `NONRECREATION` is applied to every reader's
    records and to discovered links; extend that pattern, not one reader.
-6. **New reader.** Only when none of the above reads a page: detect by
+7. **New reader.** Only when none of the above reads a page: detect by
    structure, require exactly one local address per record, add it to
    `GENERAL_TEMPLATES` (and `STRUCTURAL` if it emits listing-level records),
    and add a fixture test.
