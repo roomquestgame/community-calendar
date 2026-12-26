@@ -287,6 +287,17 @@ a page structure no reader handles yet:
    `GENERAL_TEMPLATES` (and `STRUCTURAL` if it emits listing-level records),
    and add a fixture test.
 
+### Window length (2026-12-26)
+
+* Evergreen windows opened from v14 on last **4 hours**: the window migration
+  sets `ends_at = activated_at + interval '4 hours'`, records
+  `'window_hours', 4` in `activation_receipt`, and its verify block checks
+  `ends_at = activated_at + interval '4 hours'`.
+* Why: v11 to v13 finished crawling in 1 h 35 m to 2 h 24 m, and the longest
+  recent run (v9) took 3 h 34 m. Six hours mostly sat idle.
+* A window that still has work at its end leaves the remaining pages for the
+  next window; ask the owner before extending one.
+
 ### Page budget (2026-12-26)
 
 * Pages a window migration seeds are inserted with `seeded=true` and do not
