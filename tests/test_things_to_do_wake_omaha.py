@@ -30,3 +30,12 @@ def test_wake_and_omaha_profiles():
     assert not wake["zip"].match("27527") and not wake["zip"].match("27701") and "durham" not in wake["towns"]
     assert "papillion" in omaha["towns"] and omaha["zip"].match("68046") and omaha["zip"].match("68123")
     assert not omaha["zip"].match("68510") and "lincoln" not in omaha["towns"]
+
+
+def test_richmond_profile():
+    rva = localities.PROFILES["richmond-metro-va"]
+    assert "glen allen" in rva["towns"] and "petersburg" not in rva["towns"]
+    for z in ("23060", "23228", "23225", "23832", "23111", "23005"):
+        assert rva["zip"].match(z), z
+    for z in ("23801", "23834x", "22030", "23451"):
+        assert not rva["zip"].match(z), z

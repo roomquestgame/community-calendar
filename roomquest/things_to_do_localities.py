@@ -125,6 +125,19 @@ PROFILES = {
             "Takoma Park", "Temple Hills", "University Park", "Upper Marlboro")),
         "zip": re.compile(r"^20(?:60[78]|613|623|7\d\d|90[34]|912)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-27 (owner request: the Richmond, VA metro, next on the
+    # EVE-74 Tier 1 list). USPS place names for street addresses in the City of
+    # Richmond and Henrico, Chesterfield and Hanover counties. Petersburg and
+    # Colonial Heights are left out: they are separate cities.
+    "richmond-metro-va": {
+        "state": "VA",
+        "towns": frozenset(name.casefold() for name in (
+            "Ashland", "Beaverdam", "Chester", "Chesterfield", "Doswell", "Glen Allen",
+            "Hanover", "Henrico", "Highland Springs", "Mechanicsville", "Midlothian",
+            "Montpelier", "Moseley", "North Chesterfield", "Richmond", "Rockville",
+            "Sandston", "South Chesterfield")),
+        "zip": re.compile(r"^2(?:30(?:05|15|47|59|60|69|75)|31(?:1[1-6]|20|46|50|92)|32\d\d|38(?:03|3[1-8]))(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-26 (owner request: next Tier 1 metros from the EVE-74
     # gap list, Raleigh/Wake). USPS place names for street addresses inside
     # Wake County. Durham, Clayton, Angier, Creedmoor and Youngsville are left

@@ -311,6 +311,11 @@ a page structure no reader handles yet:
   Heights). Treat that 400 as unknown and let the window's own fetch decide.
   A 403, a robots rule naming the collector, or a refused fetch stays a no.
 
+### Richmond, VA (2026-12-27)
+
+* Profile `richmond-metro-va`: City of Richmond and Henrico, Chesterfield and
+  Hanover counties. `evergreen-v16`, a 4-hour window. No new reader.
+
 ### Page budget (2026-12-26)
 
 * Pages a window migration seeds are inserted with `seeded=true` and do not
