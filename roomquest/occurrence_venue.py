@@ -19,6 +19,19 @@ MIN_REQUEST_BUDGET = 3
 CONTEXT_RPC = "community_collector_occurrence_venue_context"
 
 
+def capture_detail_fetch(fetch, pages):
+    """Retain the description reader's already-authorized HTML for this claim only."""
+    def read(url, accept, **options):
+        page = fetch(url, accept, **options)
+        if (options.get('respect_robots') is True and options.get('follow_redirects') is False
+                and options.get('allowed_hosts') == (_host(url),) and _host(url)
+                and isinstance(page, (str, bytes)) and len(page) <= MAX_HTML
+                and len(pages) < MAX_PAGES):
+            pages[url] = page
+        return page
+    return read
+
+
 def _instant(value):
     if not isinstance(value, str) or "T" not in value:
         return None
@@ -77,8 +90,42 @@ def _place(event):
     name = location.get("name")
     if not isinstance(name, str) or not 3 <= len(name.strip()) <= 160:
         return None
-    address = structured_address(location.get("address"), allow_gb=True)
-    return name.strip(), address
+    postal = location.get("address")
+    address = structured_address(postal, allow_gb=True)
+    locality = None
+    if isinstance(postal, dict):
+        city = postal.get("addressLocality")
+        if isinstance(city, str) and re.fullmatch(r"[A-Za-z][A-Za-z .'’\-]{1,99}", city.strip()):
+            locality = city.strip()
+        country = postal.get("addressCountry")
+        if isinstance(country, dict):
+            country = country.get("name")
+        country = country.strip().upper() if isinstance(country, str) else ""
+        gb = country in {"GB", "UK", "UNITED KINGDOM", "GREAT BRITAIN"}
+        if address and gb:
+            # Preserve the explicit country. UTC iCalendar occurrences cannot
+            # rely on their clock or a separate publisher region to prove GB.
+            address += ", United Kingdom"
+        elif not address and locality and not postal.get("streetAddress"):
+            # A matched occurrence can establish identity/locality even when
+            # its publisher omits the street. This is research scope only;
+            # downstream full-street and precise-geocoding gates still apply.
+            if gb:
+                from roomquest.forward_geocoder import normalize_gb_postcode
+                raw_postcode = postal.get("postalCode")
+                postcode = normalize_gb_postcode(raw_postcode) if isinstance(raw_postcode, str) else ""
+                if not raw_postcode or postcode:
+                    address = ", ".join(part for part in (locality, postcode, "United Kingdom") if part)
+            elif country in {"US", "USA", "UNITED STATES", "UNITED STATES OF AMERICA"}:
+                from roomquest.ical_venue_address import _STATE_CODES, _STATES
+                region = postal.get("addressRegion")
+                region = region.strip() if isinstance(region, str) else ""
+                code = _STATE_CODES.get(region.casefold(), region.upper())
+                raw_zip = postal.get("postalCode")
+                if code in _STATES and (not raw_zip or (isinstance(raw_zip, str) and re.fullmatch(r"\d{5}(?:-\d{4})?", raw_zip))):
+                    address = f"{locality}, {code}" + (f" {raw_zip}" if raw_zip else "")
+    # Do not carry an unsupported or malformed partial locality independently.
+    return name.strip(), address, locality if address else None
 
 
 def candidates(html, identities, url):
@@ -94,6 +141,9 @@ def candidates(html, identities, url):
             continue
         row = identities[key]
         place = _place(event)
+        if (place and row.get("venue_name") and row.get("event_url") == url
+                and event.get("url") and str(event["url"]).rstrip("/") != url.rstrip("/")):
+            place = None
         if (place and not place[1] and row.get("venue_name") and row.get("event_url") == url
                 and words(place[0]) == words(row["venue_name"])):
             narrative = event.get("description")
@@ -105,7 +155,7 @@ def candidates(html, identities, url):
                     narrative = blocks[0].get_text(" ", strip=True)
             found = occurrence_street(place[0], narrative)
             if found:
-                place = (place[0], found[0])
+                place = (place[0], found[0], found[1])
         matches[key].add(place)
     return [(key, place, url) for key, places in matches.items() for place in places]
 
@@ -144,14 +194,16 @@ def schedule_candidates(rules, identities):
 
 
 def _apply(row, place, evidence_url, method):
-    name, address = place
+    name, address = place[:2]
     row["venue_name"] = name
     if address:
         row["venue_address"] = address
+    if len(place) == 3 and place[2]:
+        row["venue_city"] = place[2]
     row["occurrence_venue_evidence"] = {"url": evidence_url, "method": method}
 
 
-def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
+def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic, prefetched_pages=None):
     """Add venue evidence before staging and leave street/coordinate checks in place."""
     from roomquest.preview_worker import PreviewError, public_source_url
 
@@ -220,11 +272,17 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
             break
         if not public_source_url(url):
             continue
-        try:
-            html = fetch(url, "text/html,application/xhtml+xml", respect_robots=True,
-                         allowed_hosts=(_host(url),), deadline_at=deadline)
-        except (OSError, PreviewError):
-            continue
+        # The same collection may already have fetched this exact detail URL
+        # for description enrichment with identical host and robots protection
+        # and redirects disabled. Reuse only that in-memory response, never a
+        # stale body or another host; the existing two-page limit is unchanged.
+        html = (prefetched_pages or {}).get(url)
+        if html is None:
+            try:
+                html = fetch(url, "text/html,application/xhtml+xml", respect_robots=True,
+                             allowed_hosts=(_host(url),), deadline_at=deadline)
+            except (OSError, PreviewError):
+                continue
         if blank and url in publisher_pages:
             targets.extend(link for link in publisher_schedule_links(html, url)
                            if link not in targets)
@@ -243,14 +301,17 @@ def enrich(source, rows, *, rpc, fetch, deadline, clock=monotonic):
         if not places or len(places) != 1 or None in places:
             continue
         place, evidence_url = next(iter(places.items()))
+        locality = place[2] if len(place) == 3 else None
+        if row.get("venue_city") and locality and words(row["venue_city"]) != words(locality):
+            continue
         if key in named:
-            name, address = place
+            name, address = place[:2]
             if not address or words(name) != words(row["venue_name"]):
                 continue
-            if row.get("venue_city") and words(row["venue_city"]) != words(address.split(",")[1]):
+            if row.get("venue_city") and not locality:
                 continue
             # The ICS supplies the spelling of the venue; the detail supplies the street.
-            place = (row["venue_name"], address)
+            place = (row["venue_name"], address, locality)
         if key in matches:
             method = "event_jsonld_title_time"
         elif key in recurring:

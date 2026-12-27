@@ -184,3 +184,96 @@ def test_registered_ical_linked_named_street_binds_title_instant_venue_and_event
     for value in (source['feed_url'], HOME, 'https://other.example.org/event'):
         untouched = {**native, 'event_url': value}
         assert checked(entry, original=untouched) == (untouched, [])
+
+
+REGISTERED = {'source_key': 'municipal_' + 'b' * 24, 'kind': 'ical', 'platform_adapter': 'ical',
+              'feed_url': HOME + 'events.ics'}
+MATCH_URL = HOME + 'event/fixture'
+
+
+def postal_event(address, **fields):
+    return {**event(name='Away Arena'), 'url': MATCH_URL,
+            'location': {'@type': 'Place', 'name': 'Away Arena', 'address': address}, **fields}
+
+
+def enrich_match(native, *events, prefetched=False):
+    requests = []
+    rpc_calls = []
+    def rpc(name, args, **options):
+        rpc_calls.append((name, args))
+        return []
+    def fetch(url, accept, **options):
+        requests.append(url)
+        assert options['respect_robots'] is True and options['allowed_hosts'] == ('organizer.example.org',)
+        return html(*events)
+    enrich(REGISTERED, [native], rpc=rpc, fetch=fetch, deadline=15, clock=lambda: 0,
+           prefetched_pages={MATCH_URL: html(*events)} if prefetched else None)
+    return requests, rpc_calls
+
+
+def test_exact_occurrence_preserves_explicit_gb_country_and_locality_from_existing_page():
+    address = {'addressCountry': 'GB', 'addressLocality': 'Belfast',
+               'streetAddress': '296 Ormeau Road', 'postalCode': 'BT7 2GD'}
+    prospective = row(event_url=MATCH_URL, venue_name='Away Arena', venue_address='', publisher_timezone='UTC')
+    received = dict(prospective)
+    requests, calls = enrich_match(received, postal_event(address), prefetched=True)
+    assert requests == [] and len(calls) == 1
+    assert received['venue_city'] == 'Belfast'
+    assert received['venue_address'] == '296 ormeau rd,belfast,BT7 2GD, United Kingdom'
+    assert received['venue_name'] == 'Away Arena' and 'lat' not in received and 'lng' not in received
+    fresh = dict(prospective)
+    requests, same_calls = enrich_match(fresh, postal_event(address))
+    assert requests == [MATCH_URL] and calls == same_calls and fresh == received
+
+
+def test_exact_named_and_blank_occurrence_partial_locality_not_a_geocode():
+    us = {'addressLocality': 'Raleigh', 'addressCountry': 'US', 'addressRegion': 'North Carolina'}
+    gb = {'addressLocality': 'Ammanford', 'addressCountry': {'name': 'United Kingdom'}, 'postalCode': 'SA18 3DY'}
+    for place, expected in [(us, 'Raleigh, NC'), (gb, 'Ammanford, SA18 3DY, United Kingdom')]:
+        for native in (row(event_url=MATCH_URL, venue_name='Away Arena'), row(event_url=MATCH_URL)):
+            enrich_match(native, postal_event(place))
+            assert native['venue_name'] == 'Away Arena'
+            assert native['venue_address'] == expected and native['venue_city'] == place['addressLocality']
+            assert 'lat' not in native and 'lng' not in native
+
+
+def test_partial_locality_requires_explicit_valid_country_region_and_no_malformed_street():
+    us = {'addressLocality': 'Raleigh', 'addressRegion': 'NC', 'addressCountry': 'US'}
+    for invalid in [{**us, 'addressCountry': ''}, {**us, 'addressRegion': 'ZZ'},
+                    {**us, 'postalCode': 'oops'}, {**us, 'addressLocality': 'Raleigh / Durham'},
+                    {**us, 'streetAddress': 'somewhere TBD'}, {**us, 'addressCountry': 'France'}]:
+        native = row(event_url=MATCH_URL, venue_name='Away Arena')
+        enrich_match(native, postal_event(invalid))
+        assert not native.get('venue_address') and not native.get('venue_city')
+
+
+def test_conflicting_place_city_time_status_and_url_never_replace_publisher_facts():
+    address = {'addressLocality': 'Raleigh', 'addressRegion': 'NC', 'addressCountry': 'US'}
+    valid = postal_event(address)
+    for invalid in [postal_event(address, startDate='2026-12-06T23:30:00+00:00'),
+                    postal_event(address, name='Other event'),
+                    postal_event(address, url=HOME+'event/other'),
+                    postal_event(address, eventStatus='https://schema.org/EventCancelled'),
+                    postal_event(address, eventAttendanceMode='https://schema.org/OnlineEventAttendanceMode')]:
+        native = row(event_url=MATCH_URL, venue_name='Away Arena')
+        enrich_match(native, invalid, prefetched=True)
+        assert not native.get('venue_address') and not native.get('venue_city')
+    native = row(event_url=MATCH_URL, venue_name='Away Arena', venue_city='Charlotte')
+    enrich_match(native, valid)
+    assert native['venue_city'] == 'Charlotte' and not native.get('venue_address')
+    native = row(event_url=MATCH_URL, venue_name='Away Arena')
+    enrich_match(native, valid, postal_event({**address, 'addressLocality': 'Durham'}))
+    assert not native.get('venue_address') and not native.get('venue_city')
+
+
+def test_prefetched_unrelated_page_is_not_reused_and_two_page_limit_is_retained():
+    native = row(event_url=MATCH_URL, venue_name='Away Arena')
+    address = {'addressLocality': 'Raleigh', 'addressRegion': 'NC', 'addressCountry': 'US'}
+    calls = []
+    def fetch(url, accept, **options):
+        calls.append(url)
+        return html(postal_event(address))
+    enrich(REGISTERED, [native], rpc=lambda *args, **kwargs: [], fetch=fetch,
+           deadline=15, clock=lambda: 0,
+           prefetched_pages={HOME+'other': html(postal_event(address))})
+    assert calls == [MATCH_URL] and native['venue_city'] == 'Raleigh'
