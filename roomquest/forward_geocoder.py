@@ -284,6 +284,24 @@ def _street_words_match(actual: str, expected: str, state: str) -> bool:
     return actual_key is not None and actual_key == _numbered_street_key(expected, allow_cardinals=allow_cardinals)
 
 
+def _strict_us_street_spelling(actual: str, expected: str, state: str) -> bool:
+    """Compare narrow, complete street spellings; not general fuzzy matching."""
+    if not re.fullmatch(r"[a-z]{2}", state) or not actual or not expected:
+        return False
+    # A state route number must name the query's own state, never a US,
+    # county, Interstate, directional, business or alternate route.
+    state_route = rf"(?:{state}[- ]|{state} (?:rte|route) |state (?:rte|route) )([1-9][0-9]{{0,3}})"
+    a, b = re.fullmatch(state_route, actual), re.fullmatch(state_route, expected)
+    if a and b:
+        return a.group(1) == b.group(1)
+    # A single hyphen between exactly two alphabetic street-name words is
+    # equivalent to a single space. No number, directional or type change.
+    pattern = r"([a-z]{2,})[- ]([a-z]{2,}) (st|rd|ave|blvd|dr|ln|ct|way|pkwy|pl|cir|trl)"
+    a, b = re.fullmatch(pattern, actual), re.fullmatch(pattern, expected)
+    return bool(a and b and a.groups() == b.groups()
+                and ("-" in actual) != ("-" in expected))
+
+
 def _gb_address_matches(item: dict, address: str) -> bool:
     """Keep the reviewed street/town identity while retaining provider precision."""
     expected_street, expected_city, _, expected_postal = expected_address_parts(address, "GB")
@@ -394,9 +412,20 @@ def address_matches(item: dict, address: str, country_code: str = "US") -> bool:
         return False
     require_house_number = (kind in {"rooftop", "point"}
                             or (expected_state != "ny" and provider_core != expected_core))
+    # The narrow spelling exception requires exact building-grade, top
+    # provider confidence and identical city/state. The ZIP conflict check
+    # above still applies. Never relax an interpolated or approximate street.
+    lexical_match = (
+        kind in {"rooftop", "point"}
+        and type(item.get("accuracy")) in (int, float)
+        and item["accuracy"] == 1
+        and re.fullmatch(r"[0-9][0-9a-z-]*", expected_street.split(" ", 1)[0])
+        and result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0]
+        and _strict_us_street_spelling(provider_core, expected_core, expected_state)
+    )
     return bool(
         provider_core
-        and _street_words_match(provider_core, expected_core, expected_state)
+        and (_street_words_match(provider_core, expected_core, expected_state) or lexical_match)
         and (not require_house_number
              or result_street.split(" ", 1)[0] == expected_street.split(" ", 1)[0])
     )
@@ -855,4 +884,3 @@ def run_batch(*, max_requests: int = 10, deadline_seconds: int = 45,
             stats["resolved"] += 1
             stats["events_updated"] += int(result.get("events_updated", 0))
     return stats
-
