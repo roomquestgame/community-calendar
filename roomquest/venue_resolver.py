@@ -205,6 +205,11 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
         answer = evidence(html, url, claim.get('location_identity'))
         return [answer] if answer else []
     soup = BeautifulSoup(html, "html.parser")
+    # Global publisher contact information is not event/venue evidence.
+    # Strip chrome before *any* extractor (including microdata and JSON-LD
+    # embedded in the footer), not only the room-name/plain-text branch.
+    for tag in reversed(soup.select('footer,[role="contentinfo"],nav,[role="navigation"]')):
+        tag.decompose()
     candidates = []
     expected = claim["venue_name"]
     from roomquest.sharepoint_library_context import address as sharepoint_address
@@ -325,9 +330,6 @@ def extract_candidates(html: str, url: str, claim: dict) -> list[dict]:
             br.replace_with(", ")
         for tag in soup.select("script,style,nav"):
             tag.decompose()
-        if calendar_building_name(expected):
-            for tag in soup.select('footer,[role="contentinfo"]'):
-                tag.decompose()
         if claim.get("provider") == "feedzilla_venue_v1" and url == claim.get("evidence_hint"):
             # A cited directory may list its own office in the footer. Only
             # read addresses displayed beside the claimed venue's exact name.

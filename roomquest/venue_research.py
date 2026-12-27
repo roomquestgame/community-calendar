@@ -173,7 +173,7 @@ def passages_from_page(html, url, scope):
     if not isinstance(html, str) or len(html.encode("utf-8")) > 750_000:
         return []
     soup = BeautifulSoup(html, "html.parser")
-    for node in soup.select("script,style,nav,footer,noscript,template"):
+    for node in reversed(soup.select('script,style,nav,footer,noscript,template,[role="contentinfo"],[role="navigation"]')):
         node.decompose()
     main = soup.select_one("main,article") or soup.body or soup
     if scope.get("scope_version") == "registered_venue_v1":

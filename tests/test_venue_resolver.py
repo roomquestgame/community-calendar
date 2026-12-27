@@ -134,6 +134,31 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(v.resolve(triggered, fetcher=fetch, clock=lambda: 0, deadline=20)['evidence_url'], url)
         self.assertEqual(visited, [url])
 
+    def test_named_venue_never_inherits_global_contact_or_footer_microdata(self):
+        claim = {**CLAIM, "venue_name": "Grove Community Garden",
+                 "event_title": "Garden Work Party"}
+        address = "1585 E 13th Ave, Eugene, OR 97403"
+        main = "<main><h1>Grove Community Garden</h1></main>"
+        fake_place = {"@type": "Place", "name": claim["venue_name"],
+                      "address": {"streetAddress": "1585 E 13th Ave",
+                                  "addressLocality": "Eugene", "addressRegion": "OR",
+                                  "postalCode": "97403", "addressCountry": "US"}}
+        for outer in ("<footer>{}</footer>", '<div role="contentinfo">{}</div>',
+                      '<nav>{}</nav>', '<div role="navigation">{}</div>'):
+            for content in (address, page(fake_place),
+                            '<div itemtype="https://schema.org/Place">'
+                            '<span itemprop="name">Grove Community Garden</span>'
+                            '<span itemprop="streetAddress">1585 E 13th Ave</span>'
+                            '<span itemprop="addressLocality">Eugene</span>'
+                            '<span itemprop="addressRegion">OR</span></div>'):
+                with self.subTest(outer=outer, content=content):
+                    self.assertEqual(v.extract_candidates(main + outer.format(content),
+                                                          claim["event_url"], claim), [])
+        real = "<p>1605 Moss Street, Eugene, OR 97403</p>"
+        rows = v.extract_candidates(main.replace("</main>", real + "</main>") +
+                                    "<footer>" + address + "</footer>", claim["event_url"], claim)
+        self.assertEqual([r["address"] for r in rows], ["1605 Moss Street, Eugene, OR 97403"])
+
     def test_contact_street_city_separator_preserves_city_identity(self):
         claim = {**CLAIM, 'venue_name': 'Knitting Factory - Boise Boise, ID'}
         for separator in (' - ', ' – ', ' — ', ', '):
