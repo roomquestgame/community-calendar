@@ -157,3 +157,36 @@ def test_static_eventon_preserves_only_its_own_postal_address():
     assert row['venue_address'] == '125 Example Road, Swansea, SA1 4PE, GB'
     assert row['venue_city'] == 'Swansea'
     fetch.assert_not_called()
+
+
+def test_rendered_eventon_registration_and_recurring_preview_share_transport(monkeypatch):
+    from roomquest import feed_registration, preview_worker
+    from roomquest.registration_formats import source_key
+    page = static_list(static_card())
+    requests, receipts = [], []
+
+    def fetch(target, accept, **kwargs):
+        assert target == STATIC_URL
+        assert kwargs.get('respect_robots') and kwargs.get('deadline_at')
+        requests.append(target)
+        return page
+
+    def rpc(method, args, **kwargs):
+        if method.endswith('claim_registration'):
+            return {'url': STATIC_URL}
+        receipts.append(args)
+        return True
+
+    monkeypatch.setattr(feed_registration, 'fetch_publisher', fetch)
+    monkeypatch.setattr(feed_registration, 'supabase_rpc', rpc)
+    assert feed_registration.register('test')['outcome'] == 'verified'
+    assert receipts[0]['p_endpoint'] == STATIC_URL and receipts[0]['p_type'] == 'eventon'
+    assert requests == [STATIC_URL]
+    source = {'feed_url': STATIC_URL, 'source_key': source_key(STATIC_URL),
+              'platform_adapter': 'eventon', 'kind': 'json'}
+    monkeypatch.setattr(preview_worker, 'fetch_publisher', fetch)
+    monkeypatch.setattr(preview_worker, 'supabase_rpc', rpc)
+    preview = preview_worker.preview_source(source)
+    assert preview['p_future_count'] == 1
+    assert preview['p_events'][0]['venue_address'] == 'Cecil Rd, Gowerton, Swansea SA4 3DL'
+    assert requests == [STATIC_URL, STATIC_URL]
