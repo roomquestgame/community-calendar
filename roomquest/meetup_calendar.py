@@ -2,7 +2,8 @@
 import json
 import math
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+from decimal import Decimal
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
@@ -35,7 +36,7 @@ def _matches_occurrence(event, row, event_id):
 
 def _publisher_coordinates(html, row, event_id, venue):
     event = _page_props(html).get("event")
-    if not _matches_occurrence(event, row, event_id):
+    if not _matches_occurrence(event, row, event_id) or event.get("isOnline") is True:
         return None
     location = event.get("venue")
     keys = ("id", "name", "address", "city", "state", "country")
@@ -45,6 +46,48 @@ def _publisher_coordinates(html, row, event_id, venue):
     if not all(type(value) in (int, float) and math.isfinite(value) for value in (lat, lng)):
         return None
     return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 and (lat or lng) else None
+
+
+def _utc_start(row):
+    value = datetime.fromisoformat(row["starts_at"])
+    if value.tzinfo is None:
+        raise ValueError("Meeting start requires an explicit zone")
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def _record_point(member, event_id, anchor, anchor_id, venue, feed_url, coords):
+    # Do not relabel the original ICS GEO. Keep separate, hashed publisher-detail
+    # evidence only on the registered iCalendar staging path.
+    semantics = member.get("source_semantics_v1")
+    venue_id = str(venue.get("id") or "")
+    if (not isinstance(semantics, dict) or semantics.get("version") != 1
+            or semantics.get("is_all_day") is not False
+            or semantics.get("source_latitude") is not None
+            or semantics.get("source_longitude") is not None
+            or semantics.get("original_uid") != f"event_{event_id}@meetup.com"
+            or not GROUP_FEED.fullmatch(feed_url)
+            or not re.fullmatch(r"[0-9]{1,30}", venue_id)):
+        return
+    try:
+        proof = {
+            "version": 1,
+            "feed_url": feed_url,
+            "event_id": event_id,
+            "event_url": member["event_url"].rstrip("/"),
+            "starts_at_utc": _utc_start(member),
+            "anchor_event_id": anchor_id,
+            "anchor_event_url": anchor["event_url"].rstrip("/"),
+            "anchor_starts_at_utc": _utc_start(anchor),
+            "venue_id": venue_id,
+            "venue_name": member["venue_name"],
+            "venue_address": member["venue_address"],
+            "venue_city": member["venue_city"],
+            "latitude": format(Decimal(str(coords[0])), "f"),
+            "longitude": format(Decimal(str(coords[1])), "f"),
+        }
+    except (KeyError, TypeError, ValueError):
+        return
+    semantics["meetup_venue_point"] = proof
 
 
 def apply_venues(records, feed_url, html, fetch_detail=None):
@@ -69,7 +112,8 @@ def apply_venues(records, feed_url, html, fetch_detail=None):
         if not isinstance(ref, dict) or not isinstance(ref.get("__ref"), str) or not ref["__ref"].startswith("Venue:"):
             continue
         venue = state.get(ref["__ref"])
-        if not isinstance(venue, dict) or venue.get("__typename") != "Venue":
+        if (not isinstance(venue, dict) or venue.get("__typename") != "Venue"
+                or ref["__ref"] != "Venue:" + str(venue.get("id") or "")):
             continue
         name, address, city, region, country = (
             str(venue.get(key) or "").strip() for key in ("name", "address", "city", "state", "country"))
@@ -91,7 +135,14 @@ def apply_venues(records, feed_url, html, fetch_detail=None):
         except (TypeError, KeyError, ValueError):
             continue
         if coords:
-            for member, _ in members:
+            for member, member_id in members:
+                semantics = member.get("source_semantics_v1")
+                # Existing publisher GEO is authoritative, not the detail-page point.
+                if isinstance(semantics, dict) and (semantics.get("source_latitude") is not None
+                        or semantics.get("source_longitude") is not None):
+                    continue
                 member["lat"], member["lng"] = coords
+                _record_point(member, member_id, row, event_id, venue, feed_url, coords)
                 if member.get("reason") == "missing_verified_venue_geo":
                     member["reason"] = None
+
