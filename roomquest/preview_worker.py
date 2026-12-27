@@ -5452,9 +5452,12 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
         if pacing["wait_unbounded"]:
             raise PreviewError("publisher_wait_requires_review")
         events = output.pop("p_events", [])
+        detail_pages = {}
         if admitted_ical_detail and checkpoint_key not in linked_description_profiles:
             from roomquest.ical_detail_descriptions import enrich as enrich_ical_details
-            enrich_ical_details(source, events, fetch_publisher, deadline - 8, read_evidence=read_ical_evidence)
+            from roomquest.occurrence_venue import capture_detail_fetch
+            enrich_ical_details(source, events, capture_detail_fetch(fetch_publisher, detail_pages),
+                                deadline - 8, read_evidence=read_ical_evidence)
         # Event fingerprints are created once at the shared collector boundary.
         # Existing specialist envelopes remain authoritative; the common writer
         # fills only missing publisher facts and never includes provider labels.
@@ -5467,7 +5470,7 @@ def _process_claimed_source_with_pacing(source, pacing, *, deadline_at=None, pub
                 validate_record(event, source)
         from roomquest.occurrence_venue import enrich
         enrich(source, events, rpc=supabase_rpc, fetch=fetch_publisher,
-               deadline=min(deadline - 10, monotonic() + 5))
+               deadline=min(deadline - 10, monotonic() + 5), prefetched_pages=detail_pages)
         phase = "staging"
         _observe_collection_phase(observe_phase, "stage")
         if incremental is not None:

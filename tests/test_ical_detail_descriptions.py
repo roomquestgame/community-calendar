@@ -56,6 +56,46 @@ def test_matching_uses_one_same_origin_read_per_page_and_reuses_weekly_evidence(
     assert fresh==rows and fetch.call_count==1
 
 
+def test_same_claim_description_and_venue_share_one_protected_detail_read(cache):
+    from roomquest.occurrence_venue import capture_detail_fetch, enrich as enrich_venue
+    # Real shared modules, with their network and DB boundaries mocked.
+    source = dict(SOURCE, source_key='municipal_' + 'a' * 24)
+    stored = {}
+    item = dict(ROW, venue_name='Workshop Hall')
+    node = structured(location={'@type':'Place','name':'Workshop Hall','address':{
+        'addressCountry':'US','addressRegion':'NC','addressLocality':'Raleigh'}})
+    fetch = Mock(return_value=page(node))
+    enrich(source,[item],capture_detail_fetch(fetch,stored),None)
+    context = Mock(return_value=[])
+    enrich_venue(source,[item],rpc=context,fetch=fetch,deadline=15,clock=lambda:0,prefetched_pages=stored)
+    assert fetch.call_count == 1 and context.call_count == 1
+    assert item['description'] == BODY
+    assert item['venue_city'] == 'Raleigh' and item['venue_address'] == 'Raleigh, NC'
+    assert item['occurrence_venue_evidence']['url'] == URL and 'lat' not in item
+    # Discard the capture after the claim; no new persistent HTML cache.
+    assert list(stored) == [URL]
+
+
+def test_detail_capture_ignores_unsafe_transport_and_caps_memory():
+    from roomquest.occurrence_venue import capture_detail_fetch, MAX_HTML
+    stored = {}
+    raw = Mock(return_value='page')
+    fetch = capture_detail_fetch(raw,stored)
+    for options in ({'respect_robots':False,'follow_redirects':False,'allowed_hosts':('publisher.example',)},
+                    {'respect_robots':True,'follow_redirects':True,'allowed_hosts':('publisher.example',)},
+                    {'respect_robots':True,'follow_redirects':False,'allowed_hosts':('other.example',)}):
+        assert fetch(URL,'text/html',**options) == 'page'
+    assert stored == {}
+    secure = {'respect_robots':True,'follow_redirects':False,'allowed_hosts':('publisher.example',)}
+    raw.return_value='x' * (MAX_HTML + 1)
+    fetch(URL,'text/html',**secure)
+    assert stored == {}
+    raw.return_value='page'
+    for i in range(3):
+        fetch(URL+str(i),'text/html',**secure)
+    assert list(stored) == [URL+'0',URL+'1']
+
+
 @pytest.mark.parametrize("override",[{"@id":"https://publisher.example/event/other#event"},
     {"url":"https://wrong.example/event/woodworking"},{"identifier":"another-event"},{"name":"Board meeting"},
     {"startDate":"2026-12-12T14:00:00"},{"startDate":"2026-12-12T15:00:00Z"},
