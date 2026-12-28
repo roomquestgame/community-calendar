@@ -12,7 +12,9 @@ import re
 # the worker saves a large page in FINISH_BATCH-sized "stage" calls under the
 # same lease and sends the last batch with "finish". Every reader inherits this:
 # a reader only decides what is on the page, never how it is saved.
-MAX_PAGE_RECORDS = 60
+# Raised from 60 to 150 (owner request 2026-12-28, Boston's one-page park table):
+# 150 records are 9 stage batches and a finish; the database allows 10 stages.
+MAX_PAGE_RECORDS = 150
 FINISH_BATCH = 15
 
 PLACE = re.compile(r"\b(park|parks|garden|gardens|nature center|center|centre|farm|preserve|museum|"
