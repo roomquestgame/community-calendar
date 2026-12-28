@@ -128,6 +128,16 @@ PROFILES = {
     # Reviewed 2026-12-27 (owner request: Hampton Roads, VA, next on the EVE-74
     # Tier 1 list). USPS place names for street addresses in the seven Hampton
     # Roads cities and Poquoson; their ZIPs are 233xx-237xx.
+    # Reviewed 2026-12-28 (owner request: next metro on the EVE-74 Tier 1
+    # list, Lincoln, NE). USPS place names in Lancaster County; Lincoln ZIPs are
+    # 685xx, the county's towns use the 683xx/684xx codes listed here.
+    "lincoln-ne": {
+        "state": "NE",
+        "towns": frozenset(name.casefold() for name in (
+            "Lincoln", "Bennet", "Davey", "Denton", "Firth", "Hallam", "Hickman", "Malcolm",
+            "Martell", "Panama", "Raymond", "Roca", "Sprague", "Walton", "Waverly")),
+        "zip": re.compile(r"^68(?:5\d\d|3(?:17|36|39|58|68|72)|4(?:02|04|19|28|30|38|61|62))(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (
