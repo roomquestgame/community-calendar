@@ -48,3 +48,12 @@ def test_hampton_roads_profile():
         assert hr["zip"].match(z), z
     for z in ("23185", "23228", "23801"):
         assert not hr["zip"].match(z), z
+
+
+def test_lincoln_profile():
+    lnk = localities.PROFILES["lincoln-ne"]
+    assert lnk["state"] == "NE" and "lincoln" in lnk["towns"] and "omaha" not in lnk["towns"]
+    for z in ("68508", "68516", "68588", "68462", "68372", "68317"):
+        assert lnk["zip"].match(z), z
+    for z in ("68102", "68046", "68601", "68510x"):
+        assert not lnk["zip"].match(z), z

@@ -311,6 +311,12 @@ a page structure no reader handles yet:
   Heights). Treat that 400 as unknown and let the window's own fetch decide.
   A 403, a robots rule naming the collector, or a refused fetch stays a no.
 
+### Lincoln, NE (2026-12-28)
+
+* Profile `lincoln-ne`: Lancaster County (Lincoln 685xx and the county's towns), window `evergreen-v19`.
+* Seed: City of Lincoln Parks A to Z (OpenCities). The database probe gets the IIS "400 Invalid Header"
+  answer, which is not a block. Lower Platte South NRD answers with a Cloudflare challenge (403) and is not seeded.
+
 ### Address in a sentence (2026-12-28)
 
 * Reader `PlaceAddressSentence` (`place_address_sentence`), for any place page
