@@ -125,6 +125,16 @@ PROFILES = {
             "Takoma Park", "Temple Hills", "University Park", "Upper Marlboro")),
         "zip": re.compile(r"^20(?:60[78]|613|623|7\d\d|90[34]|912)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-27 (owner request: Hampton Roads, VA, next on the EVE-74
+    # Tier 1 list). USPS place names for street addresses in the seven Hampton
+    # Roads cities and Poquoson; their ZIPs are 233xx-237xx.
+    "hampton-roads-va": {
+        "state": "VA",
+        "towns": frozenset(name.casefold() for name in (
+            "Chesapeake", "Hampton", "Newport News", "Norfolk", "Poquoson", "Portsmouth",
+            "Suffolk", "Virginia Beach")),
+        "zip": re.compile(r"^23(?:32[0-8]|43[2-9]|4[56]\d|5\d\d|6\d\d|70\d)(?:-\d{4})?$"),
+    },
     # Reviewed 2026-12-27 (owner request: the Richmond, VA metro, next on the
     # EVE-74 Tier 1 list). USPS place names for street addresses in the City of
     # Richmond and Henrico, Chesterfield and Hanover counties. Petersburg and

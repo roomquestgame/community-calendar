@@ -39,3 +39,12 @@ def test_richmond_profile():
         assert rva["zip"].match(z), z
     for z in ("23801", "23834x", "22030", "23451"):
         assert not rva["zip"].match(z), z
+
+
+def test_hampton_roads_profile():
+    hr = localities.PROFILES["hampton-roads-va"]
+    assert "virginia beach" in hr["towns"] and "williamsburg" not in hr["towns"]
+    for z in ("23464", "23504", "23320", "23606", "23666", "23704", "23434"):
+        assert hr["zip"].match(z), z
+    for z in ("23185", "23228", "23801"):
+        assert not hr["zip"].match(z), z

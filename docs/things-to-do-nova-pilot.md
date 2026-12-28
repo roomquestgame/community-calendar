@@ -311,6 +311,12 @@ a page structure no reader handles yet:
   Heights). Treat that 400 as unknown and let the window's own fetch decide.
   A 403, a robots rule naming the collector, or a refused fetch stays a no.
 
+### Hampton Roads, VA (2026-12-27)
+
+* Profile `hampton-roads-va` (Virginia Beach, Norfolk, Chesapeake, Portsmouth,
+  Suffolk, Newport News, Hampton, Poquoson). `evergreen-v17`, a 4-hour window.
+  Hampton refuses the collector (403) and is not seeded. No new reader.
+
 ### Richmond, VA (2026-12-27)
 
 * Profile `richmond-metro-va`: City of Richmond and Henrico, Chesterfield and
