@@ -44,7 +44,7 @@ NONRECREATION = re.compile(r"\b(fire\s+station|police|(?:district|circuit|county
                            r"|township\s+hall|(?:board|council)\s+chambers|public\s+works|dpw"
                            r"|water\s+treatment|wastewater|treasurer|clerk'?s?\s+office)\b", re.I)
 # Template-level activity words: the shared hint plus trailheads.
-ACTIVITY = re.compile(directory.HINT.pattern.replace("|greenways?)", "|greenways?|trailheads?)"), re.I)
+ACTIVITY = re.compile(directory.HINT.pattern.replace("|greenways?)", "|greenways?|trailheads?|natural areas?)"), re.I)
 LEGACY_HINT = re.compile(r"\b(park|playground|trail|garden|museum|nature center|dog park|swimming|picnic)\b", re.I)
 
 
@@ -243,6 +243,86 @@ class HCardAddress(Template):
                  "extracted_from_url": url, "location_text": f"{street}, {town}, {state} {postal}".strip(),
                  "source_key": page.context["source_key"], "evidence_level": "detail",
                  "location_evidence": {"url": url, "method": "publisher_hcard_address", "quote": quote}}]
+
+
+# A street address written into a sentence: "... at 5709 Providence Road, ...",
+# "... located at 1398 General Booth Boulevard". Street suffix required, so
+# "at 1,422 acres" or "at 5 p.m." never match.
+SENTENCE_STREET = re.compile(
+    r"\b(?:located\s+)?at\s+(?P<number>\d{1,6})\s+(?P<name>(?:[A-Z0-9][\w.'’-]*\s+){0,5}?)"
+    r"(?P<suffix>Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
+    r"|Highway|Hwy|Turnpike|Tpke|Pike|Trail|Trl|Place|Pl|Circle|Cir|Loop|Terrace|Ter)\b\.?")
+MAPS_LINK = re.compile(r"(?:google\.[a-z.]+/maps|maps\.google\.|maps\.apple\.com|bing\.com/maps)", re.I)
+DIRECTIONS = re.compile(r"^(?:google\s+|get\s+)?directions\s+to\s+", re.I)
+TEMPLATE_SLOT = re.compile(r"</?template\b[^>]*>", re.I)
+
+
+class PlaceAddressSentence(Template):
+    """A place's own page that names its street in a sentence (2026-12-28).
+
+    Not tied to one site. Many park pages open with a sentence such as
+    "Nestled in the heart of Kempsville at 5709 Providence Road, Woodstock
+    Park is ..." and print the full postal address only in a directions link
+    or contact list beside it. A sentence alone has no town or ZIP, so it is
+    never enough: the record needs exactly one full local address on the page
+    (directions link, ``<address>`` or contact text) whose street number and
+    first street word match the sentence. The page heading is the place name;
+    the sentence and the full address are both kept as evidence. First seen on
+    Virginia Beach Parks & Recreation (parks.virginiabeach.gov).
+    """
+    name = "place_address_sentence"
+
+    def detect(self, page):
+        return "<h1" in page.raw and bool(SENTENCE_STREET.search(page.raw))
+
+    def records(self, page):
+        # Vue/Alpine pages put their hero inside <template> slots, whose text
+        # BeautifulSoup keeps out of get_text(); drop the slot tags first.
+        soup = BeautifulSoup(TEMPLATE_SLOT.sub("", page.raw), "html.parser")
+        meta = soup.find("meta", attrs={"name": "description"})
+        meta_text = _clean(meta.get("content", "")) if meta else ""
+        for junk in soup.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        root = soup.select_one("main, [role=main], article")
+        if root is None or root.select_one("time[datetime]"):
+            return []
+        heading = root.find("h1")
+        title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+        if not title or not ACTIVITY.search(title) or SUBAREA.search(title):
+            return []
+        # The sentence: the first paragraphs after the heading, then the page description.
+        lead = [_clean(p.get_text(" ")) for p in heading.find_all_next("p", limit=4)]
+        sentence = None
+        for text in lead + [meta_text]:
+            match = SENTENCE_STREET.search(text)
+            if match:
+                sentence = (match, text)
+                break
+        if not sentence:
+            return []
+        match, sentence_text = sentence
+        # Full addresses the page prints: directions links first, then <address>.
+        candidates = []
+        for a in root.find_all("a", href=True):
+            label = _clean(a.get("title", ""))
+            if MAPS_LINK.search(a["href"]) or DIRECTIONS.match(label):
+                candidates.append(DIRECTIONS.sub("", label) if DIRECTIONS.match(label) else _clean(a.get_text(" ")))
+        candidates += [_clean(x.get_text(", ")) for x in root.find_all("address")]
+        found = directory.address(" | ".join(c for c in candidates if c), page.context, locality=localities.address_ok)
+        if not found:
+            return []
+        location, quote = found
+        street = location.split(",")[0]
+        first = (match["name"].split() or [match["suffix"]])[0].casefold()
+        if not street.startswith(match["number"] + " ") or first not in street.casefold():
+            return []
+        url = canonical_url(page.url)
+        return [{"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                 "extracted_from_url": url, "location_text": location,
+                 "source_key": page.context["source_key"], "evidence_level": "detail",
+                 "description": sentence_text[:1500],
+                 "location_evidence": {"url": url, "method": "publisher_address_sentence",
+                                       "quote": f"{match.group(0).strip()} | {quote}"}}]
 
 
 class HtmlDetail(Template):
@@ -838,7 +918,7 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory")
 
