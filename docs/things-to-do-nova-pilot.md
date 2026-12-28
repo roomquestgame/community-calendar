@@ -311,6 +311,25 @@ a page structure no reader handles yet:
   Heights). Treat that 400 as unknown and let the window's own fetch decide.
   A 403, a robots rule naming the collector, or a refused fetch stays a no.
 
+### Address in a sentence (2026-12-28)
+
+* Reader `PlaceAddressSentence` (`place_address_sentence`), for any place page
+  that names its street in a sentence, such as "Nestled in the heart of
+  Kempsville at 5709 Providence Road, Woodstock Park is ..." or "a 97-acre park
+  located at 1398 General Booth Boulevard".
+* The sentence has no town or ZIP, so it is never enough alone. The record
+  needs exactly one full local address on the same page (a Google, Apple or
+  Bing maps link, a "Directions to ..." link title, or an `<address>`), and its
+  street number and first street word must match the sentence. The page `h1` is
+  the place name; the sentence and the full address are both kept as evidence
+  (`publisher_address_sentence`).
+* Vue/Alpine pages put their hero inside `<template>` slots, which BeautifulSoup
+  leaves out of `get_text()`; the reader drops the slot tags before parsing.
+* First seen on Virginia Beach Parks & Recreation. Template-level activity words
+  now include "natural area".
+* A re-run of pages already fetched must clear their `content_hash`, or the
+  worker skips them as unchanged.
+
 ### Hampton Roads, VA (2026-12-27)
 
 * Profile `hampton-roads-va` (Virginia Beach, Norfolk, Chesapeake, Portsmouth,
