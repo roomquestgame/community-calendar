@@ -322,7 +322,11 @@ a page structure no reader handles yet:
 * Profile `boston-metro-ma` (Boston and its USPS neighborhood names plus nearby cities; ZIPs 021xx,
   024xx), window `evergreen-v20`. Not seeded: Newton, mass.gov (DCR), Lynn and Medford park pages
   (403); Lexington's Facilities directory is mostly schools and library rooms.
-* The 60-records-per-page cap applies: Boston's table has about 143 usable rows.
+* Records per page raised from 60 to 150 (owner request 2026-12-28) so Boston's table fits; the database
+  allows 10 stage batches of 15 before the finish. The 140 new-activities-per-window cap still applies.
+* Boston's `/parks-and-playgrounds` redirects to
+  `/departments/parks-and-recreation/playgrounds-and-parks-boston`; the collector does not follow
+  redirects, so the seed is the destination URL.
 
 ### Lincoln, NE (2026-12-28)
 

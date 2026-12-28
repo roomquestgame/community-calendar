@@ -28,7 +28,7 @@ class Database:
 
 
 def test_shared_limits_keep_each_save_small():
-    assert FINISH_BATCH == 15 and MAX_PAGE_RECORDS == 60
+    assert FINISH_BATCH == 15 and MAX_PAGE_RECORDS == 150
 
 
 def test_small_page_is_one_finish():
