@@ -311,6 +311,19 @@ a page structure no reader handles yet:
   Heights). Treat that 400 as unknown and let the window's own fetch decide.
   A 403, a robots rule naming the collector, or a refused fetch stays a no.
 
+### Address table (2026-12-28)
+
+* Reader `AddressTable` (`address_table`): a city's own table of places with a name column
+  ("Park Name") and a street-address column ("Address"), optionally a facilities column, as on
+  Boston's "Playgrounds and Parks" page. Rows give no town, so it runs only when the source has a
+  reviewed locality profile and the source's own city is on it; the town is that city and the state
+  the profile's. A cell that is not exactly one street, a name that is not an activity, or a page
+  with fewer than three such rows gives nothing. Geocoding checks every address before publishing.
+* Profile `boston-metro-ma` (Boston and its USPS neighborhood names plus nearby cities; ZIPs 021xx,
+  024xx), window `evergreen-v20`. Not seeded: Newton, mass.gov (DCR), Lynn and Medford park pages
+  (403); Lexington's Facilities directory is mostly schools and library rooms.
+* The 60-records-per-page cap applies: Boston's table has about 143 usable rows.
+
 ### Lincoln, NE (2026-12-28)
 
 * Profile `lincoln-ne`: Lancaster County (Lincoln 685xx and the county's towns), window `evergreen-v19`.
