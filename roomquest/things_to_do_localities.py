@@ -138,6 +138,20 @@ PROFILES = {
             "Martell", "Panama", "Raymond", "Roca", "Sprague", "Walton", "Waverly")),
         "zip": re.compile(r"^68(?:5\d\d|3(?:17|36|39|58|68|72)|4(?:02|04|19|28|30|38|61|62))(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-28 (owner request: Boston metro). USPS place names for
+    # the City of Boston (its neighborhoods are USPS names too) and the inner
+    # cities and towns whose park pages the collector may read. ZIPs 021xx and
+    # 024xx (Lynn's 019xx are left out).
+    "boston-metro-ma": {
+        "state": "MA",
+        "towns": frozenset(name.casefold() for name in (
+            "Boston", "Allston", "Brighton", "Charlestown", "Dorchester", "East Boston", "Hyde Park",
+            "Jamaica Plain", "Mattapan", "Roslindale", "Roxbury", "South Boston", "West Roxbury",
+            "Arlington", "Belmont", "Brookline", "Cambridge", "Chelsea", "Everett", "Lexington",
+            "Malden", "Medford", "Milton", "Newton", "Quincy", "Revere", "Somerville", "Waltham",
+            "Watertown")),
+        "zip": re.compile(r"^02(?:1\d\d|4[0-7]\d)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (

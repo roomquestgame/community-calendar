@@ -325,6 +325,86 @@ class PlaceAddressSentence(Template):
                                        "quote": f"{match.group(0).strip()} | {quote}"}}]
 
 
+TABLE_NAME_HEAD = re.compile(r"^(?:(?:park|playground|facility|location|site|place)s?\s*)?name$|^(?:park|playground|facility)s?$", re.I)
+TABLE_ADDRESS_HEAD = re.compile(r"^(?:street\s+)?address(?:es)?$", re.I)
+TABLE_NOTES_HEAD = re.compile(r"facilit|amenit|features", re.I)
+# One street address and nothing else: "379 Chestnut Hill Avenue", "95-111 Clarendon Street".
+TABLE_STREET = re.compile(
+    r"^\d{1,6}[A-Z]?(?:-\d{1,6}[A-Z]?)?\s+(?:[A-Za-z0-9.'’-]+\s+){0,5}?"
+    r"(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
+    r"|Highway|Hwy|Place|Pl|Circle|Cir|Terrace|Ter|Square|Sq|Row|Wharf|Plaza|Pike|Turnpike)\.?$", re.I)
+
+
+class AddressTable(Template):
+    """A city's own table of places: a name column and a street-address column.
+
+    The rows give a street but no town, state or ZIP, so this reader runs only
+    for a source with a reviewed locality profile whose own city is on that
+    profile: the town is the source's city and the state the profile's, never
+    the page's. A cell holding anything but one street ("Opposite 34 Hull St.",
+    two addresses) is skipped, names must read as an activity, and a page needs
+    at least three such rows. Geocoding then checks each address.
+    """
+    name = "address_table"
+
+    def detect(self, page):
+        found = localities.profile(page.context)
+        city = str(page.context.get("city", "")).strip()
+        return bool(found and city and localities.town_ok(page.context, city, found["state"])
+                    and "<table" in page.raw)
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.select_one("main, [role=main], article, #content, #main-content")
+        if root is None:
+            return []
+        for junk in root.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        state = localities.profile(page.context)["state"]
+        city = _clean(str(page.context.get("city", "")))
+        rows = []
+        for table in root.find_all("table"):
+            heads = [_clean(th.get_text(" ")) for th in table.select("thead th")] or \
+                [_clean(c.get_text(" ")) for c in (table.find("tr") or soup.new_tag("tr")).find_all(["th", "td"])]
+            name_i = next((i for i, h in enumerate(heads) if TABLE_NAME_HEAD.match(h)), None)
+            addr_i = next((i for i, h in enumerate(heads) if TABLE_ADDRESS_HEAD.match(h)), None)
+            if name_i is None or addr_i is None:
+                continue
+            notes_i = next((i for i, h in enumerate(heads) if TABLE_NOTES_HEAD.search(h)), None)
+            body = table.find("tbody") or table
+            for tr in body.find_all("tr"):
+                cells = tr.find_all("td")
+                if len(cells) <= max(name_i, addr_i):
+                    continue
+                rows.append((cells[name_i], _clean(cells[addr_i].get_text(" ")),
+                             _clean(cells[notes_i].get_text(" ")) if notes_i is not None and notes_i < len(cells) else ""))
+        out, ids = [], set()
+        for name_cell, street, notes in rows:
+            title = _clean(name_cell.get_text(" "))
+            if not title or not ACTIVITY.search(title) or SUBAREA.search(title) or not TABLE_STREET.match(street):
+                continue
+            link = name_cell.find("a", href=True)
+            target = directory.crawl_url(link["href"], page.url) if link else None
+            if target and page.in_scope(target, page.context):
+                source, identity = target, directory.url_identity(target)
+            else:
+                source, identity = page.url, directory.item_identity(page.url, directory.norm_title(title))
+            if identity in ids:
+                continue
+            ids.add(identity)
+            record = {"external_id": identity, "title": title[:300], "source_url": source,
+                      "extracted_from_url": page.url, "location_text": f"{street.rstrip('.')}, {city}, {state}",
+                      "source_key": page.context["source_key"], "evidence_level": "listing",
+                      "location_evidence": {"url": page.url, "method": "listing_address_table",
+                                            "quote": f"{title} | {street}"}}
+            if notes:
+                record["description"] = f"Facilities: {notes}"[:500]
+            out.append(record)
+            if len(out) >= MAX_RECORDS:
+                break
+        return out if len(out) >= 3 else []
+
+
 class HtmlDetail(Template):
     """Reviewed detail scope: one ``<address>`` in the main article."""
     name = "html_detail"
@@ -918,7 +998,7 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory")
 
