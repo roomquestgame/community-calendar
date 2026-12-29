@@ -53,3 +53,16 @@ def test_boston_profile():
         assert bos["zip"].match(z), z
     for z in ("01901", "02601", "03101"):
         assert not bos["zip"].match(z), z
+
+
+def test_cell_with_two_house_numbers_is_skipped():
+    rows = "".join(f"<tr><td>{n} Park</td><td>{a}</td></tr>" for n, a in (
+        ("Alpha", "1 Main Street"), ("Beta", "2 Main Street"), ("Gamma", "3 Main Street"),
+        ("Golf", "420 West Street 260 West Street"), ("Pond", "345 Jamaica Way 507 Jamaica Way")))
+    raw = ("<html><body><main><table><thead><tr><th>Park Name</th><th>Address</th></tr></thead>"
+           f"<tbody>{rows}</tbody></table></main></body></html>")
+    assert [r["title"] for r in _records(raw)] == ["Alpha Park", "Beta Park", "Gamma Park"]
+    # A range and a lettered number are still one address.
+    assert len(templates.TABLE_NUMBER.findall("95-111 Clarendon Street")) == 1
+    assert len(templates.TABLE_NUMBER.findall("19P Jette Court")) == 1
+    assert len(templates.TABLE_NUMBER.findall("180 West Fifth Street")) == 1

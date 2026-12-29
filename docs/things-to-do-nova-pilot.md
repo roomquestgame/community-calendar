@@ -318,12 +318,13 @@ a page structure no reader handles yet:
   Boston's "Playgrounds and Parks" page. Rows give no town, so it runs only when the source has a
   reviewed locality profile and the source's own city is on it; the town is that city and the state
   the profile's. A cell that is not exactly one street, a name that is not an activity, or a page
-  with fewer than three such rows gives nothing. Geocoding checks every address before publishing.
+  with fewer than three such rows gives nothing. A cell with two house numbers ("420 West Street 260 West
+  Street") names two places and is skipped. Geocoding checks every address before publishing.
 * Profile `boston-metro-ma` (Boston and its USPS neighborhood names plus nearby cities; ZIPs 021xx,
   024xx), window `evergreen-v20`. Not seeded: Newton, mass.gov (DCR), Lynn and Medford park pages
   (403); Lexington's Facilities directory is mostly schools and library rooms.
 * Records per page raised from 60 to 150 (owner request 2026-12-28) so Boston's table fits; the database
-  allows 10 stage batches of 15 before the finish. The 140 new-activities-per-window cap still applies.
+  allows 10 stage batches of 15 before the finish. The new-activities-per-window cap was raised from 140 to 200 the same day.
 * Boston's `/parks-and-playgrounds` redirects to
   `/departments/parks-and-recreation/playgrounds-and-parks-boston`; the collector does not follow
   redirects, so the seed is the destination URL.

@@ -334,6 +334,9 @@ TABLE_STREET = re.compile(
     r"(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
     r"|Highway|Hwy|Place|Pl|Circle|Cir|Terrace|Ter|Square|Sq|Row|Wharf|Plaza|Pike|Turnpike)\.?$", re.I)
 
+# A house number: a word of digits, a range such as 95-111, or 19P. A cell with
+# two ("420 West Street 260 West Street") names two places, so it is skipped.
+TABLE_NUMBER = re.compile(r"(?<![\w-])\d{1,6}[A-Z]?(?:-\d{1,6}[A-Z]?)?(?![\w-])")
 
 class AddressTable(Template):
     """A city's own table of places: a name column and a street-address column.
@@ -381,7 +384,8 @@ class AddressTable(Template):
         out, ids = [], set()
         for name_cell, street, notes in rows:
             title = _clean(name_cell.get_text(" "))
-            if not title or not ACTIVITY.search(title) or SUBAREA.search(title) or not TABLE_STREET.match(street):
+            if (not title or not ACTIVITY.search(title) or SUBAREA.search(title) or not TABLE_STREET.match(street)
+                    or len(TABLE_NUMBER.findall(street)) > 1):
                 continue
             link = name_cell.find("a", href=True)
             target = directory.crawl_url(link["href"], page.url) if link else None
