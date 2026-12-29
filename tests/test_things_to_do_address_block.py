@@ -58,3 +58,27 @@ def test_nyc_profile():
         assert nyc["zip"].match(z), z
     for z in ("07302", "12207", "10901x"):
         assert not nyc["zip"].match(z), z
+
+
+def test_shared_house_number_forms():
+    from roomquest import things_to_do_directory as directory
+    from roomquest.things_to_do_records import STREET
+    ok = localities.address_ok
+    c = ctx("New York", [NYS])
+    assert directory.address("4-44 47th Road, Long Island City, NY 11101", c, locality=ok)[0] == \
+        "4-44 47th Road, Long Island City, NY 11101"
+    assert directory.address("1A Croton Point Avenue, Croton-on-Hudson, NY 10520", c, locality=ok)[0] == \
+        "1A Croton Point Avenue, Croton-on-Hudson, NY 10520"
+    assert directory.address("95-111 Clarendon Street, Brooklyn, NY 11226", c, locality=ok)
+    # Not house numbers: an ordinal street, a route, a phone number.
+    assert directory.address("2nd Avenue, New York, NY 10003", c, locality=ok) is None
+    assert directory.address("Route 117, Mount Pleasant, NY 10570", c, locality=ok) is None
+    assert directory.address("Call 914-995-2000, White Plains, NY 10601", c, locality=ok) is None
+    assert STREET.match("4-44 47th Road") and STREET.match("1A Croton Point Avenue")
+    assert not STREET.match("Route 117")
+
+
+def test_labelled_line_with_lettered_number():
+    assert [r["location_text"] for r in _records(
+        "<li>Directions: 1A Croton Point Avenue, Croton-on-Hudson, NY 10520</li>")] == \
+        ["1A Croton Point Avenue, Croton-on-Hudson, NY 10520"]

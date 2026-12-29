@@ -298,6 +298,22 @@ a page structure no reader handles yet:
 * A window that still has work at its end leaves the remaining pages for the
   next window; ask the owner before extending one.
 
+### One house-number rule; two pages per wake (2026-12-29)
+
+* Owner request: one reusable house-number pattern for every reader and check.
+  `things_to_do_records.HOUSE_NUMBER` accepts plain digits (`1479`), a Queens-style hyphenated
+  number or a range (`4-44 47th Road`, `95-111 Clarendon Street`) and a capital letter written onto
+  the number (`1A Croton Point Avenue`, `19P Jette Court`). Ordinals (`2nd Avenue`), routes
+  (`Route 117`) and phone numbers are not house numbers. It is used by the shared address pattern
+  (`directory.ADDRESS`), the record street check (`records.STREET`), the hCard, address-sentence,
+  address-table and street-start readers, and the AI fallback's address check. A new reader must
+  build its street match from `HOUSE_NUMBER`, not its own digits.
+* Owner request: up to **2 pages per worker wake** (`things_to_do_coordinator.PAGES_PER_WAKE`). The
+  second page is read only after the first finished, never at the same time, and only if the wake
+  is under 30 seconds old. Every claim still passes the database rules: the 2-minute per-host gap,
+  run limits and health pauses. With one host the gap usually leaves one page per wake; with two or
+  more hosts the run roughly doubles its pace.
+
 ### New York metro and the address block (2026-12-28)
 
 * Reader `PlaceAddressBlock` (`place_address_block`): a place's own page whose `h1` names it and

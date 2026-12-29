@@ -12,6 +12,13 @@ def discovery_rpc(action, payload):
                         {'p_action': action, 'p_payload': payload}, timeout=4)
 
 
+PAGES_PER_WAKE = 2
+PAGE_DONE = ('finished', 'success')
+# Start another page only while the wake is young, so a slow page never runs
+# past the dispatch lease or into the next wake.
+MORE_PAGES_BEFORE_SECONDS = 30
+
+
 def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=None, oidc_token=None):
     if database is None and os.environ.get('VERCEL_ENV') != 'production':
         return {'status': 'disabled_environment'}
@@ -31,6 +38,18 @@ def run_tick(*, database=None, page_worker=None, search=None, clock=None, key=No
         def page_worker():
             return run_batch(oidc_token=oidc_token)
     result = page_worker()
+    # Owner 2026-12-29: up to PAGES_PER_WAKE pages per wake, one after another
+    # (never two leases at once). Each claim still passes every database rule:
+    # the per-host spacing, run limits and health pauses decide whether a
+    # second page is given; if not, the claim answers idle/cooldown and we stop.
+    pages = 1
+    while (result.get('status') in PAGE_DONE and pages < PAGES_PER_WAKE
+           and clock()-started < MORE_PAGES_BEFORE_SECONDS):
+        following = page_worker()
+        pages += 1
+        if following.get('status') not in PAGE_DONE:
+            break
+        result = following
     # The last known good route remains authoritative while the additive backend
     # is unavailable, disabled, under pressure, or servicing requested evidence.
     if result.get('status') not in ('idle', 'expired', 'disabled') or clock()-started > 3:

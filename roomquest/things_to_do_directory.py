@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import MAX_PAGE_RECORDS as MAX_RECORDS
+from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS
 
 MAX_LEADS = 40
 MAX_INDEX = 5
@@ -51,7 +51,7 @@ STATE_NAMES = dict(pair.split(":") for pair in (
     "VT:vermont VA:virginia WA:washington WV:west-virginia WI:wisconsin WY:wyoming").split())
 _STATE_CODE = {name.replace("-", " "): code for code, name in STATE_NAMES.items()}
 ADDRESS = re.compile(
-    r"(?<![\w-])(?P<street>\d{1,6}[ \t]+[A-Za-z0-9 .'’#-]{2,80}?)\s*(?:,|\n)\s*"
+    r"(?<![\w-])(?P<street>" + HOUSE_NUMBER + r"[ \t]+[A-Za-z0-9 .'’#-]{2,80}?)\s*(?:,|\n)\s*"
     r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*(?P<state>[A-Za-z]{2}|[A-Za-z][A-Za-z ]{3,19}?)\s*,?\s*"
     r"(?P<zip>\d{5}(?:-\d{4})?)\b")
 TRACKING = re.compile(r"^(?:utm_[a-z_]+|fbclid|gclid|dclid|msclkid|mc_[ce]id|_ga|_gl"

@@ -22,7 +22,12 @@ PLACE = re.compile(r"\b(park|parks|garden|gardens|nature center|center|centre|fa
                    r"recreation center|community center|heritage area)\b", re.I)
 AT = re.compile(r"^.+?\s+at\s+(?:the\s+)?(.{3,200})$", re.I)
 INSIDE = re.compile(r"\((?:in|at|within)\s+(?:the\s+)?([^()]{3,200})\)", re.I)
-STREET = re.compile(r"^\s*(\d{1,6}\s+[^,]{2,120})")
+# One house number, shared by every reader and check (owner request 2026-12-29):
+# plain digits ("1479"), a Queens-style hyphenated number or a range ("4-44",
+# "95-111"), and a capital letter written onto the number ("1A", "19P").
+# Ordinals ("2nd Avenue") and route numbers ("Route 117") are not house numbers.
+HOUSE_NUMBER = r"\d{1,6}(?:-\d{1,6})?[A-Z]?"
+STREET = re.compile(r"^\s*(" + HOUSE_NUMBER + r"\s+[^,]{2,120})")
 
 
 def norm(value):
