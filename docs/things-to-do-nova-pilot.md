@@ -307,6 +307,26 @@ a page structure no reader handles yet:
   bookings such as "Shelter Reservations", "Make a Reservation", "Online Reservation" or
   "Reservation Request Form" never count. Versions `evergreen-v24` and `evergreen-v25` added.
 
+### Atlanta, Phoenix, Charlotte, Columbus; map-link addresses; iCal/API discovery counts (2026-12-29)
+
+* Owner request: successive runs for the Atlanta, Phoenix, Charlotte and Columbus (OH) metros.
+  New reviewed profiles `atlanta-metro-ga`, `phoenix-metro-az`, `charlotte-metro-nc` and
+  `columbus-metro-oh`. The City of Atlanta, Tempe and Mecklenburg County park sites refuse the
+  collector (403 / challenge page); they are not seeded.
+* `PlaceMapLink` (`place_map_link`), a reusable reader: a place's own page whose full address is
+  the text of a map link (Google/Apple/Bing Maps, ArcGIS, OpenStreetMap), as on Columbus
+  Recreation and Parks, Cobb County and Scottsdale park pages. The `h1` names the place and the
+  map links in the main content must hold exactly one distinct full local address; a listing with
+  many map links is left to the directory readers. It may read pages without `<main>` (it anchors
+  on its own structure).
+* iCal/API discovery (owner request: count only, no further processing). On each page the
+  collector notes links to iCal feeds (`.ics`, `webcal:`, `?ical=1`, `iCalendar.aspx`, `text/calendar`)
+  and APIs (WordPress REST, ArcGIS REST, Socrata, CKAN, OpenAPI, JSON/GeoJSON, `/api/`, Trumba,
+  Tockify). `things_to_do_feeds.discover_feeds()` sends only a SHA-256 of each normalised address
+  (`discovered_feeds`, at most 20 per kind). The database keeps distinct hashes per metro area in
+  `rq_curator_private.things_to_do_feed_discoveries`; nothing is fetched, queued or stored as a URL.
+* Versions `evergreen-v27` to `evergreen-v30` added.
+
 ### Bracketed route numbers in a street (2026-12-29)
 
 * Kitchawan Preserve gave no record: its line "712 Kitchawan Rd. (Route 134), Ossining, NY 10562"

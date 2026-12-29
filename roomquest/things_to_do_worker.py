@@ -50,7 +50,7 @@ MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # evergreen-v21 is a one-hour Boston re-read, evergreen-v22 the next metro run.
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
@@ -133,7 +133,7 @@ def _robots_payload(admission):
 
 def _finish(database, claim, outcome, *, pacing=None, activities=None, links=None,
             content_hash=None, error_code=None, robots_detail=None, index_links=None,
-            robots_snapshot=None):
+            robots_snapshot=None, feeds=None):
     pacing = pacing or {}
     payload = {
         "job_id": claim["job_id"], "lease_token": claim["lease_token"],
@@ -148,6 +148,10 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
         payload["discovered_index_urls"] = index_links[:MAX_INDEX_URLS]
     if robots_snapshot:
         payload["robots_snapshot"] = robots_snapshot
+    if feeds and any(feeds.get(k) for k in ("ical", "api")):
+        # Discovery count only (owner request 2026-12-29): hashes of the iCal
+        # and API sources the page links to. Never fetched or processed.
+        payload["discovered_feeds"] = {k: list(feeds.get(k) or [])[:20] for k in ("ical", "api")}
     if error_code == "robots_denied" and robots_detail in ROBOTS_DETAILS:
         # Diagnostic only: distinguishes a robots.txt access denial from a
         # disallow rule. The shared error code and fail-closed outcome stay.
@@ -300,16 +304,23 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
         discover = discover or discover_links
     with capture_publisher_pacing() as pacing, (admitted_requests(reserve) if autonomous else nullcontext()) as admission:
         pages = []
+        feeds = None
         try:
             raw = fetch(claim["page_url"], deadline_at=deadline)
             if not isinstance(raw, str) or not raw or len(raw.encode("utf-8")) > 3_000_000:
                 raise PreviewError("invalid_things_to_do_page")
             digest = sha256(raw.encode("utf-8")).hexdigest()
+            if general:
+                from roomquest.things_to_do_feeds import discover_feeds
+                try:
+                    feeds = discover_feeds(raw, claim["page_url"])
+                except Exception:
+                    feeds = None
             if autonomous and claim.get('previous_content_hash') == digest:
                 # Same publisher content as the last successful capture: its
                 # activities and links are already staged. Nothing to reparse.
                 return _finish(database, claim, "success", pacing=pacing, content_hash=digest,
-                               robots_snapshot=_robots_payload(admission))
+                               robots_snapshot=_robots_payload(admission), feeds=feeds)
             try:
                 activities = parse(raw, claim["page_url"], context)
                 links = discover(raw, claim["page_url"], context)
@@ -346,11 +357,11 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
                 outcome = "paused"
             return _finish(database, claim, outcome, pacing=pacing, error_code=code,
                            robots_detail=getattr(exc, 'robots_detail', None),
-                           robots_snapshot=_robots_payload(admission))
+                           robots_snapshot=_robots_payload(admission), feeds=feeds)
         except Exception:
             return _finish(database, claim, "held", pacing=pacing,
                            error_code="things_to_do_parser_unexpected",
-                           robots_snapshot=_robots_payload(admission))
+                           robots_snapshot=_robots_payload(admission), feeds=feeds)
         return _finish(database, claim, "success", pacing=pacing,
                        activities=activities, links=links, index_links=pages,
-                       content_hash=digest, robots_snapshot=_robots_payload(admission))
+                       content_hash=digest, robots_snapshot=_robots_payload(admission), feeds=feeds)

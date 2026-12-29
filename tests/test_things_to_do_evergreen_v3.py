@@ -299,3 +299,20 @@ def test_unchanged_page_is_not_reparsed():
     result, [payload] = run(raw, previous=sha256(raw.encode()).hexdigest(), parse=parse)
     assert result['outcome'] == 'success' and payload['activities'] == [] and payload['discovered_urls'] == []
     assert payload['content_hash'] == sha256(raw.encode()).hexdigest()
+
+
+def test_worker_sends_ical_and_api_discovery_hashes_only():
+    # Owner request 2026-12-29: count iCal/API sources; never send or fetch their URLs.
+    raw = directory_page().replace('</main>', '<a href="/events/?ical=1">iCal</a>'
+                                   '<a href="/wp-json/tribe/events/v1/events">API</a></main>')
+    result, [payload] = run(raw)
+    assert result['outcome'] == 'success'
+    feeds = payload['discovered_feeds']
+    assert len(feeds['ical']) == 1 and len(feeds['api']) == 1
+    assert all(len(x) == 64 and '/' not in x for x in feeds['ical'] + feeds['api'])
+    assert not any('ical' in u or 'wp-json' in u for u in payload['discovered_urls'])
+
+
+def test_worker_omits_discovery_when_page_has_no_feeds():
+    result, [payload] = run(directory_page())
+    assert 'discovered_feeds' not in payload
