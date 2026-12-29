@@ -16,10 +16,10 @@ import re
 from bs4 import BeautifulSoup
 
 from roomquest import things_to_do_directory as directory
-from roomquest.things_to_do_records import HOUSE_NUMBER, dedupe, norm
+from roomquest.things_to_do_records import HOUSE_NUMBER, dedupe, drop_route_alias, norm
 
 APPROVED_MODEL = "google/gemini-2.5-flash-lite"
-AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12", "evergreen-v13", "evergreen-v14", "evergreen-v15", "evergreen-v16", "evergreen-v17", "evergreen-v18", "evergreen-v19", "evergreen-v20", "evergreen-v21", "evergreen-v22", "evergreen-v23", "evergreen-v24", "evergreen-v25"})
+AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12", "evergreen-v13", "evergreen-v14", "evergreen-v15", "evergreen-v16", "evergreen-v17", "evergreen-v18", "evergreen-v19", "evergreen-v20", "evergreen-v21", "evergreen-v22", "evergreen-v23", "evergreen-v24", "evergreen-v25", "evergreen-v26"})
 MAX_TEXT = 9000
 MAX_LINKS = 40
 MAX_RECORDS = 12
@@ -196,7 +196,7 @@ def validate(items, text, links, url, context):
         if venue:
             evidence["venue_name"] = quote
         address, quote = _claim(item, "address", page, 200)
-        if address and ADDRESS.match(address):
+        if address and ADDRESS.match(drop_route_alias(address)):
             evidence["street_address"] = quote
         else:
             address = None

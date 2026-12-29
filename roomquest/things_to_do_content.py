@@ -6,6 +6,7 @@ Unsupported layouts return no records rather than treating snippets as facts.
 from hashlib import sha256
 import re
 
+from roomquest.things_to_do_records import drop_route_alias
 from roomquest.things_to_do_search import canonical_url
 
 HEADING = re.compile(r'^#{1,6}\s+(.+)$', re.M)
@@ -46,7 +47,7 @@ def extract_retained(metadata, url, source_key, context=None):
         return []
     body = body[start:]
     text = plain(body)
-    addresses = list(ADDRESS.finditer(text))
+    addresses = list(ADDRESS.finditer(drop_route_alias(text)))
     unique = {tuple(' '.join(x.split()) for x in m.groups()) for m in addresses}
     if len(unique) != 1:
         return []

@@ -307,6 +307,19 @@ a page structure no reader handles yet:
   bookings such as "Shelter Reservations", "Make a Reservation", "Online Reservation" or
   "Reservation Request Form" never count. Versions `evergreen-v24` and `evergreen-v25` added.
 
+### Bracketed route numbers in a street (2026-12-29)
+
+* Kitchawan Preserve gave no record: its line "712 Kitchawan Rd. (Route 134), Ossining, NY 10562"
+  has the road's route number in brackets between the street and the town. Owner request: a
+  reusable pattern for every metro area. `things_to_do_records.ROUTE_ALIAS` and
+  `drop_route_alias()` remove a bracketed route number ("(Route 134)", "(Rte. 9A)", "(NY-22)",
+  "(US Route 1)", "(State Route 17 North)", "(CR 11)", "(U.S. 9W)") before an address is matched.
+  Other brackets ("(rear entrance)", "(Exit 5)", phone numbers) are left alone.
+* Applied where addresses are read, so every reader gets it: `directory.address()` (place address
+  block, address sentence, directory cards), address-table cells, name/town lists, hCard streets,
+  the single-facility content reader and the AI fallback's street check. Version `evergreen-v26`
+  added.
+
 ### One house-number rule; two pages per wake (2026-12-29)
 
 * Owner request: one reusable house-number pattern for every reader and check.

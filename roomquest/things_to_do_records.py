@@ -28,6 +28,23 @@ INSIDE = re.compile(r"\((?:in|at|within)\s+(?:the\s+)?([^()]{3,200})\)", re.I)
 # Ordinals ("2nd Avenue") and route numbers ("Route 117") are not house numbers.
 HOUSE_NUMBER = r"\d{1,6}(?:-\d{1,6})?[A-Z]?"
 STREET = re.compile(r"^\s*(" + HOUSE_NUMBER + r"\s+[^,]{2,120})")
+# A route number written in brackets after a street (owner request 2026-12-29):
+# "712 Kitchawan Rd. (Route 134), Ossining" (Westchester County Parks),
+# "(Rte. 9A)", "(Rt 6)", "(NY-22)", "(NY Route 100)", "(US-1)", "(US Route 9W)",
+# "(State Route 17)", "(SR 28)", "(County Road 5)", "(CR 11)", "(Hwy 41)",
+# "(Route 35 North)". It names the same road, so every reader drops it before
+# matching an address; any other bracket ("(rear entrance)", "(Exit 5)") stays.
+_ROUTE_WORD = r"(?i:route|rte\.?|rt\.?|highway|hwy\.?|road|rd\.?)"
+_ROUTE_PREFIX = r"(?:[A-Z]{2}|U\.S\.|(?i:state|county|interstate))"
+ROUTE_ALIAS = re.compile(
+    r"[ \t]*\(\s*(?:" + _ROUTE_PREFIX + r"[ \t-]*" + _ROUTE_WORD + r"?|" + _ROUTE_WORD + r")"
+    r"[ \t-]*\d{1,4}[A-Z]?(?:[ \t]+(?i:north|south|east|west|[NSEW]))?\s*\)")
+
+
+def drop_route_alias(text):
+    """Text with bracketed route numbers removed: "712 Kitchawan Rd. (Route 134), Ossining"
+    -> "712 Kitchawan Rd., Ossining". Shared by every address reader."""
+    return ROUTE_ALIAS.sub("", text) if isinstance(text, str) else text
 
 
 def norm(value):
