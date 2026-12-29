@@ -298,6 +298,22 @@ a page structure no reader handles yet:
 * A window that still has work at its end leaves the remaining pages for the
   next window; ask the owner before extending one.
 
+### New York metro and the address block (2026-12-28)
+
+* Reader `PlaceAddressBlock` (`place_address_block`): a place's own page whose `h1` names it and
+  whose body holds exactly one full local address, either in an address block (`<address>` or a
+  class naming an address, such as NY State Parks' `c-address`, read line by line so a `<br>`
+  separates street and town) or on a labelled line ("Directions: ...", "Address: ...", as on
+  Westchester County Parks). Header, footer and navigation are removed first. Addresses without a
+  house number ("Route 117") or with a lettered one ("1A") give nothing under the shared address rule.
+* Profile `nyc-metro-ny`: the five boroughs (Queens by USPS neighborhood names), Westchester County
+  and the Long Island towns with state parks; ZIPs 100xx-108xx and 110xx-119xx. Run `evergreen-v22`.
+* Seeds: NY State Parks filtered to the New York City and Long Island regions (each seed URL is also
+  a prefix so its query string stays in scope; park pages sit under `/visit/state-parks/`), and
+  Westchester County Parks' parks list.
+* Not seeded: NYC Parks (nycgovparks.org park pages answer 403), Yonkers and Newark (403), Nassau
+  County (no answer), Hudson County Parks (park pages give no address), Jersey City (PDF list only).
+
 ### Run until done (2026-12-28)
 
 * Owner request: a metro run ends when its work is done, not at a clock time, and never lasts

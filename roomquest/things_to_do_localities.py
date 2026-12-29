@@ -152,6 +152,41 @@ PROFILES = {
             "Watertown")),
         "zip": re.compile(r"^02(?:1\d\d|4[0-7]\d)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-28 (owner request: New York metro). USPS place names for
+    # the five boroughs (Queens addresses use neighborhood names), Westchester
+    # County, and the Long Island towns that hold state parks. New York State
+    # ZIPs 100xx-108xx (NYC and Westchester) and 110xx-119xx (Queens and Long Island).
+    "nyc-metro-ny": {
+        "state": "NY",
+        "towns": frozenset(name.casefold() for name in (
+            # New York City
+            "New York", "Brooklyn", "Bronx", "Staten Island", "Astoria", "Arverne", "Bayside",
+            "Bellerose", "Breezy Point", "Cambria Heights", "College Point", "Corona", "Douglaston",
+            "East Elmhurst", "Elmhurst", "Far Rockaway", "Floral Park", "Flushing", "Forest Hills",
+            "Fresh Meadows", "Glen Oaks", "Hollis", "Howard Beach", "Jackson Heights", "Jamaica",
+            "Kew Gardens", "Little Neck", "Long Island City", "Maspeth", "Middle Village",
+            "Oakland Gardens", "Ozone Park", "Queens Village", "Rego Park", "Richmond Hill",
+            "Ridgewood", "Rockaway Park", "Rosedale", "Saint Albans", "South Ozone Park",
+            "South Richmond Hill", "Springfield Gardens", "Sunnyside", "Whitestone", "Woodhaven",
+            "Woodside",
+            # Westchester County
+            "Ardsley", "Armonk", "Bedford", "Briarcliff Manor", "Bronxville", "Chappaqua",
+            "Cortlandt Manor", "Croton-on-Hudson", "Cross River", "Dobbs Ferry", "Eastchester",
+            "Elmsford", "Goldens Bridge", "Harrison", "Hartsdale", "Hastings-on-Hudson", "Hawthorne",
+            "Irvington", "Katonah", "Larchmont", "Mamaroneck", "Mohegan Lake", "Mount Kisco",
+            "Mount Pleasant", "Mount Vernon", "New Rochelle", "North Salem", "North White Plains", "Ossining", "Peekskill", "Pelham",
+            "Pleasantville", "Port Chester", "Pound Ridge", "Purchase", "Rye", "Scarsdale",
+            "Shrub Oak", "Sleepy Hollow", "Somers", "South Salem", "Tarrytown", "Thornwood",
+            "Tuckahoe", "Valhalla", "White Plains", "Yonkers", "Yorktown Heights",
+            # Long Island towns with state parks
+            "Babylon", "Bay Shore", "Brentwood", "Centerport", "Cold Spring Harbor", "East Hampton",
+            "East Islip", "Farmingdale", "Great River", "Huntington", "Islip", "Kings Park",
+            "Lindenhurst", "Lloyd Harbor", "Massapequa", "Mastic", "Mastic Beach", "Montauk",
+            "North Babylon", "Northport", "Oakdale", "Orient", "Oyster Bay", "Ridge", "Riverhead",
+            "Shirley", "Smithtown", "Southampton", "Valley Stream", "Wading River", "Wantagh",
+            "West Hempstead", "West Islip")),
+        "zip": re.compile(r"^1(?:0[0-8]\d\d|1[0-9]\d\d)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (

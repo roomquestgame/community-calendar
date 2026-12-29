@@ -409,6 +409,66 @@ class AddressTable(Template):
         return out if len(out) >= 3 else []
 
 
+ADDRESS_CLASS = re.compile(r"(?:^|[-_])(?:address|adr|location-address)(?:$|[-_])", re.I)
+ADDRESS_LABEL = re.compile(r"^(?:directions|address|location|park address|getting here)\s*:\s*", re.I)
+
+
+class PlaceAddressBlock(Template):
+    """A place's own page: its ``h1`` names the place and the page body holds
+    exactly one full local address, in an address block (``<address>`` or an
+    element whose class names an address, as ``c-address`` on NY State Parks)
+    or on a labelled line ("Directions: 1A Croton Point Avenue, Croton-on-Hudson,
+    NY 10520", Westchester County Parks). Header, footer and navigation are
+    removed first, so a site-wide office address never counts.
+    """
+    name = "place_address_block"
+
+    def detect(self, page):
+        return "<h1" in page.raw and ("address" in page.raw.lower() or ":" in page.raw)
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.select_one("main, [role=main], article, #content, #main-content")
+        if root is None or root.select_one("time[datetime]"):
+            return []
+        for junk in root.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        heading = root.find("h1") or soup.find("h1")
+        title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+        if not title or not ACTIVITY.search(title) or SUBAREA.search(title):
+            return []
+        texts = []
+        for node in root.find_all(True):
+            classes = " ".join(node.get("class") or [])
+            if node.name == "address" or any(ADDRESS_CLASS.search(c) for c in (node.get("class") or [])):
+                if not node.find_parent(lambda p: p is not node and (p.name == "address" or any(
+                        ADDRESS_CLASS.search(c) for c in (p.get("class") or [])))):
+                    # Keep <br> breaks: the street and the town are often on separate lines.
+                    lines = [_clean(x) for x in node.get_text("\n").splitlines()]
+                    texts.append("\n".join(x for x in lines if x))
+        for node in root.find_all(["li", "p", "div", "dd", "span"]):
+            if node.find(["li", "p", "div", "dd"]):
+                continue
+            line = _clean(node.get_text(" "))
+            if ADDRESS_LABEL.match(line):
+                texts.append(ADDRESS_LABEL.sub("", line))
+        if not texts:
+            return []
+        found = directory.address(" | ".join(texts), page.context, locality=localities.address_ok)
+        if not found:
+            return []
+        location, quote = found
+        url = canonical_url(page.url)
+        record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                  "extracted_from_url": url, "location_text": location,
+                  "source_key": page.context["source_key"], "evidence_level": "detail",
+                  "location_evidence": {"url": url, "method": "publisher_address_block", "quote": quote}}
+        meta = soup.find("meta", attrs={"name": "description"})
+        if meta and _clean(meta.get("content", "")):
+            record["description"] = _clean(meta["content"])[:500]
+        return [record]
+
+
 class HtmlDetail(Template):
     """Reviewed detail scope: one ``<address>`` in the main article."""
     name = "html_detail"
@@ -1002,7 +1062,7 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), AddressTable(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory")
 
