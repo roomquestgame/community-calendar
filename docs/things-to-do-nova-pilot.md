@@ -298,6 +298,15 @@ a page structure no reader handles yet:
 * A window that still has work at its end leaves the remaining pages for the
   next window; ask the owner before extending one.
 
+### "Reservation" as a place name (2026-12-29)
+
+* Blue Mountain Reservation gave no record although its page has a full address: the title had no
+  place word. `directory.RESERVATION_PLACE` adds "... Reservation" to the shared place words
+  (`directory.HINT`, and through it every reader's activity check; also the AI fallback's list).
+  It matches only a proper name (capitalised words, then singular "Reservation", case-sensitive);
+  bookings such as "Shelter Reservations", "Make a Reservation", "Online Reservation" or
+  "Reservation Request Form" never count. Versions `evergreen-v24` and `evergreen-v25` added.
+
 ### One house-number rule; two pages per wake (2026-12-29)
 
 * Owner request: one reusable house-number pattern for every reader and check.

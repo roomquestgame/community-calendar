@@ -29,11 +29,18 @@ from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX
 MAX_LEADS = 40
 MAX_INDEX = 5
 MAX_CARD_TEXT = 1500
+# A place named "... Reservation" (Blue Mountain Reservation, Ward Pound Ridge
+# Reservation; owner request 2026-12-29). Only as a proper name: capitalised
+# words, then singular "Reservation", case-sensitive. Bookings never count:
+# "Shelter Reservations", "Make a Reservation", "Online Reservation".
+RESERVATION_PLACE = (r"(?-i:(?<![\w'’.-])(?!(?:Shelter|Picnic|Pavilion|Facility|Facilities|Field|Room|Online|Group"
+                     r"|Camping|Campsite|Boat|Court|Event|Party|Park|Pool|Your|Our|New|Cancel)\s)"
+                     r"[A-Z][a-z][\w'’.-]*\s+Reservation(?!s)(?!\s+(?:Form|Fee|Policy|Request|System|Calendar)))")
 HINT = re.compile(
     r"\b(parks?|playgrounds?|trails?|gardens?|museums?|nature (?:center|centre)s?|dog parks?"
     r"|(?:recreation|rec|community|aquatics?) (?:center|centre)s?|pools?|swimming|picnic"
     r"|fields?|courts?|golf|marinas?|beach(?:es)?|arboretums?|farms?|lakes?|preserves?"
-    r"|skate ?parks?|splash pads?|spray ?grounds?|greenways?)\b", re.I)
+    r"|skate ?parks?|splash pads?|spray ?grounds?|" + RESERVATION_PLACE + r"|greenways?)\b", re.I)
 # Headings that are not activity names: FAQs, questions and full sentences.
 NOISY_TITLE = re.compile(r"frequently asked|\bfaqs?\b|[.?!]$|^(?:\S+\s+){12,}\S", re.I)
 # Dated listings are events, not evergreen activities.

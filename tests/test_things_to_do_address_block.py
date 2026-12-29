@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from roomquest import things_to_do_localities as localities
@@ -82,3 +83,25 @@ def test_labelled_line_with_lettered_number():
     assert [r["location_text"] for r in _records(
         "<li>Directions: 1A Croton Point Avenue, Croton-on-Hudson, NY 10520</li>")] == \
         ["1A Croton Point Avenue, Croton-on-Hudson, NY 10520"]
+
+
+def test_reservation_is_a_place_name_not_a_booking():
+    from roomquest import things_to_do_directory as directory
+    for title in ("Blue Mountain Reservation", "Ward Pound Ridge Reservation", "Bronx River Reservation",
+                  "South Mountain Reservation"):
+        assert templates.ACTIVITY.search(title) and directory.HINT.search(title), title
+    for title in ("Shelter Reservations", "Make a Reservation", "Picnic Reservation", "Online Reservation",
+                  "Facility Reservations", "Reservation Request Form", "reservation required",
+                  "Park Reservation", "Cancel Reservation", "Mountain Reservation Form"):
+        # Only the new form is tested here: "Picnic" was already a place word.
+        assert not re.search(directory.RESERVATION_PLACE, title), title
+
+
+def test_reservation_page_with_directions_line():
+    raw = ("<html><body><main><h1>Blue Mountain Reservation</h1><ul>"
+           "<li><a href='https://maps.google.com/?q=x'>Directions</a>: 435 Welcher Avenue, Peekskill, NY 10566</li>"
+           "<li>Park hours: 8 a.m. to dusk.</li></ul></main>"
+           "<footer>148 Martine Avenue, White Plains, NY 10601</footer></body></html>")
+    [record] = read_page(raw, WCH + "/blue-mountain-reservation", ctx("White Plains", [WCH])).records
+    assert record["title"] == "Blue Mountain Reservation"
+    assert record["location_text"] == "435 Welcher Avenue, Peekskill, NY 10566"
