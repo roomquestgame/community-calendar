@@ -46,10 +46,11 @@ MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # evergreen-v14 adds Wake County, NC and evergreen-v15 the Omaha, NE metro (2026-12-26, 4-hour windows);
 # evergreen-v16 adds the Richmond, VA metro and evergreen-v17 Hampton Roads, VA (2026-12-27);
 # evergreen-v18 re-runs Virginia Beach with the address-sentence reader (2026-12-28);
-# evergreen-v19 adds Lincoln, NE and evergreen-v20 the Boston metro (2026-12-28).
+# evergreen-v19 adds Lincoln, NE and evergreen-v20 the Boston metro (2026-12-28);
+# evergreen-v21 is a one-hour Boston re-read, evergreen-v22 the next metro run.
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
