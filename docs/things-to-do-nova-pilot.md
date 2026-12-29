@@ -298,6 +298,21 @@ a page structure no reader handles yet:
 * A window that still has work at its end leaves the remaining pages for the
   next window; ask the owner before extending one.
 
+### Run until done (2026-12-28)
+
+* Owner request: a metro run ends when its work is done, not at a clock time, and never lasts
+  more than **4 hours**. One metro at a time, as before: a new run opens only after the last ends.
+* The run's `activation_receipt` carries `'run_mode','until_done'` and `'idle_close_minutes',10`;
+  `ends_at = activated_at + 4 hours` stays the hard cap.
+* Cron job `roomquest-activity-run-done` (`4-59/5 * * * *`, two minutes after the worker wake)
+  calls `rq_curator_private.things_to_do_close_idle_run()`. A run is busy while any of its pages is
+  leased or is ready and due before `ends_at`, or a pilot lease is live. The first idle check
+  records `idle_since`; after 10 idle minutes the function sets `ends_at = now()` and records
+  `closed_when_done`. Any busy check clears `idle_since`. A page waiting on a retry counts as busy.
+* All other limits are unchanged and still count per run: 200 new activities, 40 new pages, 150
+  records per page, 100 primary attempts, health pauses, robots and redirect rules.
+* Runs opened without `run_mode` keep their fixed end (one-off short windows, earlier windows).
+
 ### Wake County, NC and Omaha, NE (2026-12-26)
 
 * Profiles `wake-county-nc` and `omaha-metro-ne` (Douglas and Sarpy counties).
