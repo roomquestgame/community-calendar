@@ -187,6 +187,50 @@ PROFILES = {
             "West Hempstead", "West Islip")),
         "zip": re.compile(r"^1(?:0[0-8]\d\d|1[0-9]\d\d)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-29 (owner request: successive runs for Atlanta, Phoenix,
+    # Charlotte and Columbus OH). The City of Atlanta and Tempe sites refuse the
+    # collector (403); these profiles cover the county and city park systems it
+    # may read. USPS place names; ZIP ranges are the metro's own prefixes.
+    # Atlanta metro: Cobb County and its cities, plus Atlanta itself.
+    "atlanta-metro-ga": {
+        "state": "GA",
+        "towns": frozenset(name.casefold() for name in (
+            "Atlanta", "Acworth", "Austell", "Kennesaw", "Mableton", "Marietta", "Powder Springs",
+            "Smyrna", "Vinings", "Lithia Springs", "Sandy Springs", "Roswell", "Alpharetta",
+            "Decatur", "Tucker", "Stone Mountain", "Lawrenceville", "Duluth", "Norcross",
+            "Snellville", "Lilburn", "Buford", "Suwanee", "Dacula")),
+        "zip": re.compile(r"^30(?:0\d\d|1[0-8]\d|3[0-4]\d)(?:-\d{4})?$"),
+    },
+    # Phoenix metro: the Valley cities whose park pages the collector reads.
+    "phoenix-metro-az": {
+        "state": "AZ",
+        "towns": frozenset(name.casefold() for name in (
+            "Phoenix", "Scottsdale", "Mesa", "Tempe", "Chandler", "Gilbert", "Glendale", "Peoria",
+            "Paradise Valley", "Fountain Hills", "Cave Creek", "Carefree", "Surprise", "Goodyear",
+            "Avondale", "Queen Creek", "Apache Junction")),
+        "zip": re.compile(r"^85(?:[0-3]\d\d)(?:-\d{4})?$"),
+    },
+    # Charlotte metro: Mecklenburg (its park site refuses the collector),
+    # Gaston and Cabarrus counties.
+    "charlotte-metro-nc": {
+        "state": "NC",
+        "towns": frozenset(name.casefold() for name in (
+            "Charlotte", "Cornelius", "Davidson", "Huntersville", "Matthews", "Mint Hill",
+            "Pineville", "Gastonia", "Belmont", "Mount Holly", "Cramerton", "Dallas", "Stanley",
+            "Bessemer City", "Lowell", "McAdenville", "Cherryville", "Concord", "Kannapolis",
+            "Harrisburg", "Midland", "Mount Pleasant", "Mt. Pleasant")),
+        "zip": re.compile(r"^28(?:0[0-9]\d|1[0-2]\d|2[0-8]\d)(?:-\d{4})?$"),
+    },
+    # Columbus, OH metro: Franklin County and the Metro Parks counties.
+    "columbus-metro-oh": {
+        "state": "OH",
+        "towns": frozenset(name.casefold() for name in (
+            "Columbus", "Bexley", "Canal Winchester", "Dublin", "Gahanna", "Galloway", "Grandview Heights",
+            "Grove City", "Groveport", "Hilliard", "Lewis Center", "Lockbourne", "New Albany",
+            "Orient", "Pickerington", "Plain City", "Powell", "Reynoldsburg", "Upper Arlington",
+            "Westerville", "Whitehall", "Worthington", "Ashville", "Galena", "Sunbury", "Blacklick")),
+        "zip": re.compile(r"^43(?:0\d\d|1\d\d|2[0-3]\d)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (

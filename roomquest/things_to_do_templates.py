@@ -252,7 +252,8 @@ SENTENCE_STREET = re.compile(
     r"\b(?:located\s+)?at\s+(?P<number>" + HOUSE_NUMBER + r")\s+(?P<name>(?:[A-Z0-9][\w.'’-]*\s+){0,5}?)"
     r"(?P<suffix>Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
     r"|Highway|Hwy|Turnpike|Tpke|Pike|Trail|Trl|Place|Pl|Circle|Cir|Loop|Terrace|Ter)\b\.?")
-MAPS_LINK = re.compile(r"(?:google\.[a-z.]+/maps|maps\.google\.|maps\.apple\.com|bing\.com/maps)", re.I)
+MAPS_LINK = re.compile(r"(?:google\.[a-z.]+/maps|maps\.google\.|maps\.apple\.com|bing\.com/maps"
+                       r"|arcgis\.com/apps/(?:mapviewer|webappviewer|instant)|openstreetmap\.org/(?:search|#map|\?))", re.I)
 DIRECTIONS = re.compile(r"^(?:google\s+|get\s+)?directions\s+to\s+", re.I)
 TEMPLATE_SLOT = re.compile(r"</?template\b[^>]*>", re.I)
 
@@ -463,6 +464,58 @@ class PlaceAddressBlock(Template):
                   "extracted_from_url": url, "location_text": location,
                   "source_key": page.context["source_key"], "evidence_level": "detail",
                   "location_evidence": {"url": url, "method": "publisher_address_block", "quote": quote}}
+        meta = soup.find("meta", attrs={"name": "description"})
+        if meta and _clean(meta.get("content", "")):
+            record["description"] = _clean(meta["content"])[:500]
+        return [record]
+
+
+class PlaceMapLink(Template):
+    """A place's own page whose full address is the text of a map link (2026-12-29).
+
+    Not tied to one site. Many park pages print the address only as a link to
+    a map: Columbus Recreation and Parks ("215 W Long St, Columbus, OH 43215"
+    linking to Google Maps), Cobb County, GA ("3322 Roswell Road<br>Marietta,
+    GA 30068" linking to ArcGIS) and Scottsdale ("5401 N. Hayden Road<br>
+    Scottsdale, AZ 85250" in a "Park Information" card). The ``h1`` names the
+    place; the map links in the main content (header, footer and navigation
+    removed) must hold exactly one distinct full local address. A listing page
+    with many map links gives nothing here and is left to the directory readers.
+    """
+    name = "place_map_link"
+
+    def detect(self, page):
+        return "<h1" in page.raw and bool(MAPS_LINK.search(page.raw))
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.select_one("main, [role=main], article, #content, #main-content")
+        if root is None or root.select_one("time[datetime]"):
+            return []
+        for junk in root.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        heading = root.find("h1") or soup.find("h1")
+        title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+        if not title or not ACTIVITY.search(title) or SUBAREA.search(title):
+            return []
+        texts = []
+        for a in root.find_all("a", href=True):
+            if MAPS_LINK.search(a["href"]):
+                lines = [_clean(x) for x in a.get_text("\n").splitlines()]
+                text = "\n".join(x for x in lines if x)
+                if text and re.match(r"^" + HOUSE_NUMBER + r"\s", text):
+                    texts.append(text)
+        if not texts:
+            return []
+        found = directory.address(" | ".join(texts), page.context, locality=localities.address_ok)
+        if not found:
+            return []
+        location, quote = found
+        url = canonical_url(page.url)
+        record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                  "extracted_from_url": url, "location_text": location,
+                  "source_key": page.context["source_key"], "evidence_level": "detail",
+                  "location_evidence": {"url": url, "method": "publisher_map_link", "quote": quote}}
         meta = soup.find("meta", attrs={"name": "description"})
         if meta and _clean(meta.get("content", "")):
             record["description"] = _clean(meta["content"])[:500]
@@ -1062,9 +1115,12 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
-              "next_accordion_directory", "map_marker_directory")
+              "next_accordion_directory", "map_marker_directory",
+              # Anchors on its own structure (an h1 plus exactly one map-link address),
+              # so it may read pages without <main>/<article> (Columbus uses #content).
+              "place_map_link")
 
 
 def read(raw, url, context, in_scope):
