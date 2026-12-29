@@ -19,7 +19,7 @@ from roomquest import things_to_do_directory as directory
 from roomquest.things_to_do_records import HOUSE_NUMBER, dedupe, norm
 
 APPROVED_MODEL = "google/gemini-2.5-flash-lite"
-AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12", "evergreen-v13", "evergreen-v14", "evergreen-v15", "evergreen-v16", "evergreen-v17", "evergreen-v18", "evergreen-v19", "evergreen-v20", "evergreen-v21", "evergreen-v22", "evergreen-v23"})
+AI_POLICIES = frozenset({"evergreen-v6", "evergreen-v7", "evergreen-v8", "evergreen-v9", "evergreen-v10", "evergreen-v11", "evergreen-v12", "evergreen-v13", "evergreen-v14", "evergreen-v15", "evergreen-v16", "evergreen-v17", "evergreen-v18", "evergreen-v19", "evergreen-v20", "evergreen-v21", "evergreen-v22", "evergreen-v23", "evergreen-v24", "evergreen-v25"})
 MAX_TEXT = 9000
 MAX_LINKS = 40
 MAX_RECORDS = 12
@@ -38,7 +38,7 @@ MIN_ROOT_TEXT = 200
 CLOSED = re.compile(r"\b(?:is|are|will be|remains?|temporarily|currently|permanently)\s+closed\b", re.I)
 HINT = re.compile(r"\b(parks?|playgrounds?|trails?|trailheads?|gardens?|museums?|nature centers?|"
                   r"dog parks?|swimming|pools?|picnic|preserves?|farms?|historic|heritage|"
-                  r"fields?|courts?|lakes?|boat|fishing|camping|equestrian)\b", re.I)
+                  r"fields?|courts?|lakes?|boat|fishing|camping|equestrian|" + directory.RESERVATION_PLACE + r")\b", re.I)
 ADDRESS = re.compile(r"^" + HOUSE_NUMBER + r"\s+[A-Za-z0-9.'’ -]{2,80}"
                      r"\b(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|court|ct|"
                      r"way|place|pl|parkway|pkwy|pike|pk|highway|hwy|circle|cir|terrace|trail|tr|"
