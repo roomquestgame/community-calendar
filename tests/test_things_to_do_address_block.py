@@ -105,3 +105,42 @@ def test_reservation_page_with_directions_line():
     [record] = read_page(raw, WCH + "/blue-mountain-reservation", ctx("White Plains", [WCH])).records
     assert record["title"] == "Blue Mountain Reservation"
     assert record["location_text"] == "435 Welcher Avenue, Peekskill, NY 10566"
+
+
+def test_route_alias_is_dropped_by_the_shared_pattern():
+    from roomquest.things_to_do_records import drop_route_alias
+    for given, want in (
+            ("712 Kitchawan Rd. (Route 134), Ossining, NY 10562", "712 Kitchawan Rd., Ossining, NY 10562"),
+            ("10 Main St (Rte. 9A), Ossining", "10 Main St, Ossining"),
+            ("5 Old Post Rd (NY-22), Bedford", "5 Old Post Rd, Bedford"),
+            ("1 Boston Post Road (US Route 1), Rye", "1 Boston Post Road, Rye"),
+            ("40 Lake Rd (State Route 17 North), Monroe", "40 Lake Rd, Monroe"),
+            ("8 Mill Rd (CR 11), Pound Ridge", "8 Mill Rd, Pound Ridge"),
+            ("2 Bay Rd (U.S. 9W), Nyack", "2 Bay Rd, Nyack")):
+        assert drop_route_alias(given) == want, given
+    for kept in ("12 Pier Ave (rear entrance), Rye", "9 Main St (Exit 5), Rye", "Suite (200)",
+                 "Call (914) 231-4500", "40 Shore Rd (at 5 p.m.)"):
+        assert drop_route_alias(kept) == kept, kept
+
+
+def test_directions_line_with_route_alias():
+    # Kitchawan Preserve, Westchester County Parks, as published 2026-12-29.
+    raw = ("<html><body><main><h1 property='headline'>Kitchawan Preserve</h1><table><tr><td><ul>"
+           "<li>Admission and fees:&nbsp;<a href='/park-passes'>County park pass</a> is not required.</li>"
+           "<li><a href='http://maps.google.com/maps?q=Kitchawan+Preserve,+712+Kitchawan+Rd,+Ossining,+NY+10562'"
+           " title='Get directions using Google Maps'>Directions</a>: 712 Kitchawan Rd. (Route 134), Ossining, NY 10562</li>"
+           "<li>Park hours: Open seven days a week, 8 a.m. to dusk, year-round.</li>"
+           "<li>Phone: (914) 231-4500</li></ul></td></tr></table></main>"
+           "<footer>148 Martine Avenue, White Plains, NY 10601</footer></body></html>")
+    reading = read_page(raw, WCH + "/kitchawan-preserve", ctx("White Plains", [WCH]))
+    assert reading.template == "place_address_block"
+    [record] = reading.records
+    assert record["title"] == "Kitchawan Preserve"
+    assert record["location_text"] == "712 Kitchawan Rd., Ossining, NY 10562"
+
+
+def test_address_table_cell_with_route_alias():
+    from roomquest.things_to_do_records import drop_route_alias
+    from roomquest.things_to_do_templates import TABLE_NUMBER, TABLE_STREET
+    street = drop_route_alias("712 Kitchawan Road (Route 134)")
+    assert TABLE_STREET.match(street) and len(TABLE_NUMBER.findall(street)) == 1

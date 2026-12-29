@@ -31,7 +31,7 @@ from roomquest import things_to_do_fairfax as fairfax
 from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS
+from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
 
 TYPES = {"Park", "Playground", "Museum", "TouristAttraction", "PublicSwimmingPool"}
 BAD = re.compile(r"\b(access denied|captcha|page not found|sign in to continue|403 forbidden)\b", re.I)
@@ -226,7 +226,7 @@ class HCardAddress(Template):
             return []
         state = directory._state(region or match["state"] or "")
         town = match["town"].strip()
-        street = re.sub(r"\s*\([^)]*\)\s*$", "", streets[0]).rstrip(",")  # first entrance
+        street = re.sub(r"\s*\([^)]*\)\s*$", "", drop_route_alias(streets[0])).rstrip(",")  # first entrance
         if not state or not re.match(r"^" + HOUSE_NUMBER + r"\s+\S", street):
             return []
         if not localities.address_ok(town, state, postal, page.context):
@@ -379,7 +379,7 @@ class AddressTable(Template):
                 cells = tr.find_all("td")
                 if len(cells) <= max(name_i, addr_i):
                     continue
-                rows.append((cells[name_i], _clean(cells[addr_i].get_text(" ")),
+                rows.append((cells[name_i], drop_route_alias(_clean(cells[addr_i].get_text(" "))),
                              _clean(cells[notes_i].get_text(" ")) if notes_i is not None and notes_i < len(cells) else ""))
         out, ids = [], set()
         for name_cell, street, notes in rows:
@@ -557,7 +557,7 @@ class NameTownList(Template):
             heading.decompose()
         for br in root.find_all("br"):
             br.replace_with("\n")
-        lines = [(_clean(x).lstrip("\x01"), _clean(x).startswith("\x01"))
+        lines = [(drop_route_alias(_clean(x).lstrip("\x01")), _clean(x).startswith("\x01"))
                  for x in root.get_text("\n").splitlines()]
         lines = [x for x in lines if x[0]]
         links = {}

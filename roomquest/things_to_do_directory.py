@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS
+from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
 
 MAX_LEADS = 40
 MAX_INDEX = 5
@@ -124,7 +124,7 @@ def address(text, context, locality=None):
     """(location_text, quote) for exactly one distinct, local address; else None."""
     locality = locality or default_locality
     found = {}
-    for m in ADDRESS.finditer(text):
+    for m in ADDRESS.finditer(drop_route_alias(text)):
         state = _state(m["state"])
         if not state:
             continue
