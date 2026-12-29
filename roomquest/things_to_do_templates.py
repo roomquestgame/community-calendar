@@ -31,7 +31,7 @@ from roomquest import things_to_do_fairfax as fairfax
 from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import MAX_PAGE_RECORDS as MAX_RECORDS
+from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS
 
 TYPES = {"Park", "Playground", "Museum", "TouristAttraction", "PublicSwimmingPool"}
 BAD = re.compile(r"\b(access denied|captcha|page not found|sign in to continue|403 forbidden)\b", re.I)
@@ -227,7 +227,7 @@ class HCardAddress(Template):
         state = directory._state(region or match["state"] or "")
         town = match["town"].strip()
         street = re.sub(r"\s*\([^)]*\)\s*$", "", streets[0]).rstrip(",")  # first entrance
-        if not state or not re.match(r"^\d{1,6}\s+\S", street):
+        if not state or not re.match(r"^" + HOUSE_NUMBER + r"\s+\S", street):
             return []
         if not localities.address_ok(town, state, postal, page.context):
             return []
@@ -249,7 +249,7 @@ class HCardAddress(Template):
 # "... located at 1398 General Booth Boulevard". Street suffix required, so
 # "at 1,422 acres" or "at 5 p.m." never match.
 SENTENCE_STREET = re.compile(
-    r"\b(?:located\s+)?at\s+(?P<number>\d{1,6})\s+(?P<name>(?:[A-Z0-9][\w.'’-]*\s+){0,5}?)"
+    r"\b(?:located\s+)?at\s+(?P<number>" + HOUSE_NUMBER + r")\s+(?P<name>(?:[A-Z0-9][\w.'’-]*\s+){0,5}?)"
     r"(?P<suffix>Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
     r"|Highway|Hwy|Turnpike|Tpke|Pike|Trail|Trl|Place|Pl|Circle|Cir|Loop|Terrace|Ter)\b\.?")
 MAPS_LINK = re.compile(r"(?:google\.[a-z.]+/maps|maps\.google\.|maps\.apple\.com|bing\.com/maps)", re.I)
@@ -330,13 +330,13 @@ TABLE_ADDRESS_HEAD = re.compile(r"^(?:street\s+)?address(?:es)?$", re.I)
 TABLE_NOTES_HEAD = re.compile(r"facilit|amenit|features", re.I)
 # One street address and nothing else: "379 Chestnut Hill Avenue", "95-111 Clarendon Street".
 TABLE_STREET = re.compile(
-    r"^\d{1,6}[A-Z]?(?:-\d{1,6}[A-Z]?)?\s+(?:[A-Za-z0-9.'’-]+\s+){0,5}?"
+    r"^" + HOUSE_NUMBER + r"\s+(?:[A-Za-z0-9.'’-]+\s+){0,5}?"
     r"(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
     r"|Highway|Hwy|Place|Pl|Circle|Cir|Terrace|Ter|Square|Sq|Row|Wharf|Plaza|Pike|Turnpike)\.?$", re.I)
 
 # A house number: a word of digits, a range such as 95-111, or 19P. A cell with
 # two ("420 West Street 260 West Street") names two places, so it is skipped.
-TABLE_NUMBER = re.compile(r"(?<![\w-])\d{1,6}[A-Z]?(?:-\d{1,6}[A-Z]?)?(?![\w-])")
+TABLE_NUMBER = re.compile(r"(?<![\w-])" + HOUSE_NUMBER + r"(?![\w-])")
 
 class AddressTable(Template):
     """A city's own table of places: a name column and a street-address column.
@@ -522,7 +522,7 @@ ENTRY_ADDRESS = re.compile(
     r"^(?:address\s*:\s*)?(?P<street>\d{1,6}\s+[A-Za-z0-9 .'’#-]{2,80}?)\s*,\s*"
     r"(?P<town>[A-Za-z][A-Za-z .'-]{1,40}?)\.?$", re.I)
 NAME_LINE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 &.'’/()-]{1,78}$")
-STREET_START = re.compile(r"^(?:address\s*:\s*)?\d{1,6}\s+\S", re.I)
+STREET_START = re.compile(r"^(?:address\s*:\s*)?" + HOUSE_NUMBER + r"\s+\S", re.I)
 PAREN_LINE = re.compile(r"^\([^)]{1,80}\)$")
 
 

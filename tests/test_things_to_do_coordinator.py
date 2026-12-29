@@ -53,3 +53,29 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(run_tick(database=database, page_worker=worker, search=search, key='fixture')['status'], 'finished')
         worker.assert_not_called()
         search.assert_called_once()
+
+
+class PagesPerWakeTests(unittest.TestCase):
+    def test_second_page_after_a_finished_page(self):
+        worker = Mock(side_effect=[{'status': 'finished', 'n': 1}, {'status': 'finished', 'n': 2}])
+        result = run_tick(database=Mock(), page_worker=worker)
+        self.assertEqual(worker.call_count, 2)
+        self.assertEqual(result, {'status': 'finished', 'n': 2})
+
+    def test_never_more_than_two(self):
+        worker = Mock(return_value={'status': 'finished'})
+        run_tick(database=Mock(), page_worker=worker)
+        self.assertEqual(worker.call_count, 2)
+
+    def test_stops_when_the_database_gives_no_second_page(self):
+        worker = Mock(side_effect=[{'status': 'finished', 'n': 1}, {'status': 'cooldown'}])
+        self.assertEqual(run_tick(database=Mock(), page_worker=worker), {'status': 'finished', 'n': 1})
+
+    def test_no_second_page_after_a_failure_or_a_slow_page(self):
+        worker = Mock(return_value={'status': 'lease_expired'})
+        run_tick(database=Mock(), page_worker=worker)
+        self.assertEqual(worker.call_count, 1)
+        ticks = iter([0, 31, 31, 31])
+        worker = Mock(return_value={'status': 'finished'})
+        run_tick(database=Mock(), page_worker=worker, clock=lambda: next(ticks))
+        self.assertEqual(worker.call_count, 1)
