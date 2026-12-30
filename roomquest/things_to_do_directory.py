@@ -40,7 +40,11 @@ HINT = re.compile(
     r"\b(parks?|playgrounds?|trails?|gardens?|museums?|nature (?:center|centre)s?|dog parks?"
     r"|(?:recreation|rec|community|aquatics?) (?:center|centre)s?|pools?|swimming|picnic"
     r"|fields?|courts?|golf|marinas?|beach(?:es)?|arboretums?|farms?|lakes?|preserves?"
-    r"|skate ?parks?|splash pads?|spray ?grounds?|" + RESERVATION_PLACE + r"|greenways?)\b", re.I)
+    r"|skate ?parks?|splash pads?|spray ?grounds?|" + RESERVATION_PLACE
+    # Owner request 2026-12-30: named sports complexes are places (Cobb County's
+    # "Al Bishop Softball Complex", "Hubert Soccer Complex"); a bare "complex" is not.
+    + r"|(?:sports?|athletic|softball|soccer|baseball|football|tennis|aquatics?|recreation"
+    r"|equestrian|swim(?:ming)?|ball ?field) complex(?:es)?|greenways?)\b", re.I)
 # Headings that are not activity names: FAQs, questions and full sentences.
 NOISY_TITLE = re.compile(r"frequently asked|\bfaqs?\b|[.?!]$|^(?:\S+\s+){12,}\S", re.I)
 # Dated listings are events, not evergreen activities.
@@ -59,7 +63,9 @@ STATE_NAMES = dict(pair.split(":") for pair in (
 _STATE_CODE = {name.replace("-", " "): code for code, name in STATE_NAMES.items()}
 ADDRESS = re.compile(
     r"(?<![\w-])(?P<street>" + HOUSE_NUMBER + r"[ \t]+[A-Za-z0-9 .'’#-]{2,80}?)\s*(?:,|\n)\s*"
-    r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*(?P<state>[A-Za-z]{2}|[A-Za-z][A-Za-z ]{3,19}?)\s*,?\s*"
+    # The comma before the state may be missing when the state is a two-letter
+    # code ("Lewis Center OH  43035", Metro Parks); a spelled-out state keeps it.
+    r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)(?:\s*,\s*|[ \t]+(?=[A-Z]{2}[ \t,]))(?P<state>[A-Za-z]{2}|[A-Za-z][A-Za-z ]{3,19}?)\s*,?\s*"
     r"(?P<zip>\d{5}(?:-\d{4})?)\b")
 TRACKING = re.compile(r"^(?:utm_[a-z_]+|fbclid|gclid|dclid|msclkid|mc_[ce]id|_ga|_gl"
                       r"|s?sid|sessionid|phpsessid|jsessionid|cfid|cftoken)$", re.I)

@@ -316,3 +316,51 @@ def test_worker_sends_ical_and_api_discovery_hashes_only():
 def test_worker_omits_discovery_when_page_has_no_feeds():
     result, [payload] = run(directory_page())
     assert 'discovered_feeds' not in payload
+
+
+def _run_redirect(target):
+    from roomquest.preview_worker import PreviewError
+    payloads = []
+    claim = dict(status='claimed', job_id='11111111-1111-1111-1111-111111111111',
+                 lease_token='22222222-2222-2222-2222-222222222222', source_key=KEY,
+                 page_url=URL, park_context={}, policy_version='evergreen-v3', scope=CTX)
+
+    def database(action, payload):
+        if action == 'claim':
+            return claim
+        payloads.append(payload)
+        return dict(status='finished', outcome=payload['status'])
+
+    def fetch(url, *, deadline_at):
+        error = PreviewError('redirect_blocked')
+        error.redirect_to = target
+        raise error
+    run_batch(database=database, fetch=fetch, request_database=lambda *a: dict(status='missing'))
+    return payloads[-1]
+
+
+def test_same_site_redirect_is_reported_not_followed():
+    # Owner request 2026-12-30: a page that moved within the same site is reported
+    # so the database can admit the new address; the worker never follows it.
+    from urllib.parse import urlsplit
+    host = urlsplit(URL).hostname
+    payload = _run_redirect(f'https://{host}/facilities/parks/#top')
+    assert payload['error_code'] == 'redirect_blocked'
+    assert payload['redirected_to'] == f'https://{host}/facilities/parks/'
+
+
+def test_other_site_redirect_is_not_reported():
+    payload = _run_redirect('https://elsewhere.example.net/parks/')
+    assert payload['error_code'] == 'redirect_blocked' and 'redirected_to' not in payload
+
+
+def test_same_site_rule():
+    from roomquest.things_to_do_worker import same_site
+    assert same_site('https://www.cobbcounty.org/parks/find-park', 'https://www.cobbcounty.gov/parks/find-park')
+    assert same_site('https://columbusrecparks.com/parks/', 'https://columbusrecparks.com/facilities/parks/')
+    assert same_site('https://parks.example.gov/a', 'https://www.parks.example.gov/b')
+    assert not same_site('https://www.cobbcounty.org/', 'https://www.cobbcounty.co.uk/')
+    assert not same_site('https://columbusrecparks.com/', 'http://columbusrecparks.com/')
+    assert not same_site('https://columbusrecparks.com/', 'https://columbusrecparks.com:8443/')
+    assert not same_site('https://a.example.gov/', 'https://b.example.gov/')
+    assert not same_site('https://example.gov/', 'https://user@example.gov/')

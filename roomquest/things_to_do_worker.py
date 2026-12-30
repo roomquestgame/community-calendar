@@ -12,7 +12,7 @@ import os
 import re
 from time import monotonic
 from uuid import UUID
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from contextlib import nullcontext
 
 from roomquest.collector_errors import failure_details, safe_error_code
@@ -50,7 +50,7 @@ MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # evergreen-v21 is a one-hour Boston re-read, evergreen-v22 the next metro run.
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30', 'evergreen-v31', 'evergreen-v32', 'evergreen-v33', 'evergreen-v34'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
@@ -131,9 +131,32 @@ def _robots_payload(admission):
             'body_b64': base64.b64encode(seen['raw']).decode('ascii')}
 
 
+# Same organisation's site (owner request 2026-12-30): the same host apart from
+# "www.", or the same name under another common top-level domain
+# (www.cobbcounty.org -> www.cobbcounty.gov). Always HTTPS, no credentials or port.
+SAME_SITE_TLDS = frozenset(("gov", "org", "com", "net", "us", "edu", "info"))
+
+
+def same_site(source, target):
+    try:
+        a, b = urlsplit(source), urlsplit(target)
+    except ValueError:
+        return False
+    if (b.scheme != "https" or not b.hostname or b.username or b.password or b.port not in (None, 443)
+            or a.scheme not in ("http", "https") or not a.hostname):
+        return False
+    strip = lambda host: host.lower().removeprefix("www.")
+    ha, hb = strip(a.hostname), strip(b.hostname)
+    if ha == hb:
+        return True
+    la, lb = ha.split("."), hb.split(".")
+    return (len(la) == len(lb) >= 2 and la[:-1] == lb[:-1]
+            and la[-1] in SAME_SITE_TLDS and lb[-1] in SAME_SITE_TLDS)
+
+
 def _finish(database, claim, outcome, *, pacing=None, activities=None, links=None,
             content_hash=None, error_code=None, robots_detail=None, index_links=None,
-            robots_snapshot=None, feeds=None):
+            robots_snapshot=None, feeds=None, redirect_to=None):
     pacing = pacing or {}
     payload = {
         "job_id": claim["job_id"], "lease_token": claim["lease_token"],
@@ -152,6 +175,12 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
         # Discovery count only (owner request 2026-12-29): hashes of the iCal
         # and API sources the page links to. Never fetched or processed.
         payload["discovered_feeds"] = {k: list(feeds.get(k) or [])[:20] for k in ("ical", "api")}
+    if (error_code == "redirect_blocked" and isinstance(redirect_to, str)
+            and same_site(claim.get("page_url", ""), redirect_to)):
+        # The page moved within the same organisation's site. Report where; the
+        # database admits that URL as a new page (robots and pacing apply to it
+        # like any other read) and, for a seed, adds it to the source's scope.
+        payload["redirected_to"] = urljoin(claim["page_url"], redirect_to).split("#", 1)[0]
     if error_code == "robots_denied" and robots_detail in ROBOTS_DETAILS:
         # Diagnostic only: distinguishes a robots.txt access denial from a
         # disallow rule. The shared error code and fail-closed outcome stay.
@@ -357,7 +386,8 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
                 outcome = "paused"
             return _finish(database, claim, outcome, pacing=pacing, error_code=code,
                            robots_detail=getattr(exc, 'robots_detail', None),
-                           robots_snapshot=_robots_payload(admission), feeds=feeds)
+                           robots_snapshot=_robots_payload(admission), feeds=feeds,
+                           redirect_to=getattr(exc, 'redirect_to', None))
         except Exception:
             return _finish(database, claim, "held", pacing=pacing,
                            error_code="things_to_do_parser_unexpected",
