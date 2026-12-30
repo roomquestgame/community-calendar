@@ -129,7 +129,11 @@ def _publisher_body_limit(url, accept, allowed_hosts, respect_robots):
 
 class RejectRedirects(HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, msg, headers, newurl):
-        raise PreviewError("redirect_blocked")
+        error = PreviewError("redirect_blocked")
+        # Diagnostic only: where the publisher pointed. Nothing here follows it;
+        # a caller may report it for a separately admitted, robots-checked read.
+        error.redirect_to = newurl if isinstance(newurl, str) and len(newurl) <= 2000 else None
+        raise error
 
 
 class ReviewedRobotsRedirects(RejectRedirects):

@@ -37,7 +37,7 @@ def test_page_counts_distinct_sources_as_hashes_only():
            "<a href='/wp-json/tribe/events/v1/events'>API</a><a href='/parks'>Parks</a></body></html>")
     found = discover_feeds(raw, BASE)
     assert found["ical"] == [h("parks.example.gov/events/?ical=1")]
-    assert sorted(found["api"]) == sorted([h("parks.example.gov/wp-json/"), h("parks.example.gov/wp-json/tribe/events/v1/events")])
+    assert sorted(found["api"]) == sorted([h("parks.example.gov/wp-json/"), h("parks.example.gov/wp-json/tribe/events/v1/")])
     assert all(len(x) == 64 for x in found["ical"] + found["api"])
 
 

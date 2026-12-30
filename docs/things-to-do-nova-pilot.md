@@ -307,6 +307,45 @@ a page structure no reader handles yet:
   bookings such as "Shelter Reservations", "Make a Reservation", "Online Reservation" or
   "Reservation Request Form" never count. Versions `evergreen-v24` and `evergreen-v25` added.
 
+### Five reusable changes from the four-metro reviews (2026-12-30)
+
+Owner request: make the suggested changes from the Atlanta, Phoenix, Charlotte and Columbus
+reviews, reusable in every future metro run. None is tied to one site.
+
+1. **Town from the record's own address.** For `web:` sources the database sets a record's
+   `city` from its normalised address ("…, Grove City, OH 43123", state must match the source's
+   state) with provenance `address`, instead of the source's town. Falls back to the source's
+   town when the address has none. `rq_curator_private.ttd_address_town()`.
+2. **Place words and park categories.** Named sports complexes ("Softball/Soccer/Sports/Athletic
+   … Complex") are place words in the shared hints; a bare "complex" is not. In the category
+   trigger, a title ending in Park, Parkland, Preserve, Reservation, Sanctuary, Nature Area,
+   Greenway or Arboretum (optionally "… at/on/of/in …") defaults to `outdoors`
+   (`gardens_nature` added for preserves, sanctuaries, arboretums and nature areas) unless an
+   outdoor, sport or play category was already chosen. Method `park_title`.
+3. **Two page layouts.**
+   * `LabelledAddressSections` (`labelled_address_sections`): one page listing two or more places,
+     each a heading then "Physical Address:" / "Address:" / "Location:" and the street and town
+     lines (Gastonia City Parks). Works without `<main>`. "Mailing Address" is never used.
+   * `PlaceMapLink` now handles parks with several entrances: a map link may begin with a name
+     line; with two to five distinct local addresses it takes the one named like the page or
+     "Main entrance", else the first in page order (Metro Parks "Highbanks"). Listing headings
+     ("Find a Park", "Parks & Trails") and pages with more than five map links are left to the
+     directory readers. A heading without a place word is accepted on a park-directory URL
+     (`/parks/<name>/`, `/parks-and-trails/<name>/`, `/find-a-park/<name>`). The shared address
+     pattern also accepts "Town OH  43035" (no comma before a two-letter state).
+4. **APIs counted per service.** `discover_feeds()` hashes an API by its service: a WordPress
+   site's core REST API once (`/wp-json/`, covering per-page `wp/v2/pages/<id>` and oEmbed links),
+   each plugin namespace once (`/wp-json/tribe/events/v1/`), ArcGIS per Feature/Map service,
+   Socrata per dataset, CKAN per site and `/api/` per version root.
+5. **Same-site redirects.** The worker still never follows a redirect. When a page redirects within
+   the same organisation's site (same host apart from `www.`, or the same name under another
+   common top-level domain such as cobbcounty.org → cobbcounty.gov; HTTPS, no port or
+   credentials), it reports `redirected_to`. The database admits that address as a new page, read
+   later with robots.txt and pacing like any other; a moved seed becomes the seed and the address
+   joins the source's scope. `rq_curator_private.ttd_same_site()` mirrors the worker's rule.
+
+Versions `evergreen-v31` to `evergreen-v34` added.
+
 ### Atlanta, Phoenix, Charlotte, Columbus; map-link addresses; iCal/API discovery counts (2026-12-29)
 
 * Owner request: successive runs for the Atlanta, Phoenix, Charlotte and Columbus (OH) metros.

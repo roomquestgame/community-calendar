@@ -3,7 +3,8 @@
 Discovery only: the collector notes that a page links to an iCal feed or a
 machine-readable API, so the owner can see how many such sources each metro
 area has. Nothing found here is fetched, parsed, queued or stored as a URL.
-Each source is reduced to a SHA-256 of its normalised address, which lets the
+Each source is reduced to a SHA-256 of its normalised address (APIs by
+service, so one site's API counts once however many pages link to it), which lets the
 database count distinct sources per metro area without keeping the address.
 
 Reusable on any page from any site; no site-specific rules.
@@ -57,6 +58,36 @@ def _absolute(href, base):
     return f"{parts.hostname.lower()}{parts.path or '/'}" + (f"?{query}" if query else "")
 
 
+# One API per service, not per page (owner request 2026-12-30). WordPress puts
+# a per-page /wp-json/wp/v2/pages/<id> and oEmbed link on every page; those are
+# the site's one REST API. Plugin namespaces (/wp-json/tribe/events/v1/) are
+# separate services. ArcGIS counts per Feature/Map service, Socrata per dataset,
+# CKAN per site, and a generic /api/ path per its version root.
+WP_CORE = re.compile(r"^(/(?:[^/]+/)*?wp-json)(?:/(?:wp/v\d+|oembed/[\d.]+)(?:/.*)?)?/?$", re.I)
+WP_NAMESPACE = re.compile(r"^(/(?:[^/]+/)*?wp-json/(?:[^/]+/){1,2}?v\d+(?:\.\d+)?)(?:/.*)?$", re.I)
+ARCGIS_SERVICE = re.compile(r"^(.*?/arcgis/rest/services/.+?/(?:Feature|Map)Server)(?:/.*)?$", re.I)
+SOCRATA = re.compile(r"^(/resource/[a-z0-9]{4}-[a-z0-9]{4}\.json)$", re.I)
+CKAN = re.compile(r"^(.*?/api/3/action)/", re.I)
+API_ROOT = re.compile(r"^(.*?/api(?:/v\d+)?)(?:/.*)?$", re.I)
+
+
+def service_address(href, base, what):
+    """Normalised address used for counting: per site API for 'api', per feed for 'ical'."""
+    address = _absolute(href, base)
+    if not address or what != "api":
+        return address
+    host, _, rest = address.partition("/")
+    path = "/" + rest.split("?", 1)[0]
+    for pattern, slash in ((WP_CORE, True), (WP_NAMESPACE, True), (ARCGIS_SERVICE, False), (CKAN, True), (SOCRATA, False)):
+        m = pattern.match(path)
+        if m:
+            return host + m.group(1) + ("/" if slash else "")
+    m = API_ROOT.match(path)
+    if m and "/api" in path.lower():
+        return host + m.group(1) + "/"
+    return host + path
+
+
 def kind(href, base, link_type="", rel=""):
     """'ical', 'api' or None for one link."""
     raw = (href or "").strip().lower()
@@ -90,7 +121,7 @@ def discover_feeds(raw, url):
         what = kind(node["href"], url, node.get("type", ""), rel)
         if not what:
             continue
-        address = _absolute(node["href"], url)
+        address = service_address(node["href"], url, what)
         if not address or (what, address) in seen or len(found[what]) >= MAX_PER_KIND:
             continue
         seen.add((what, address))

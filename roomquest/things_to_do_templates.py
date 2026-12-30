@@ -470,6 +470,31 @@ class PlaceAddressBlock(Template):
         return [record]
 
 
+# A place's page whose URL sits under a park directory ("/parks/highbanks/",
+# "/parks-and-trails/blendon-woods/", "/find-a-park/chaparral-park") names a park
+# even when its heading has no place word (Metro Parks: "Highbanks").
+PARK_PARENT = re.compile(r"/(?:parks?|parks-and-trails|parks-trails|parks-and-recreation/parks|find-a-park"
+                         r"|park-directory|our-parks|parks-facilities|preserves?|nature-preserves|reservations"
+                         r"|metro-parks|state-parks|county-parks)/[^/?#]+/?$", re.I)
+MAIN_ENTRANCE = re.compile(r"\b(?:main|primary|park) (?:entrance|entry|address|gate)\b|^main\b", re.I)
+MAX_ENTRANCES = 5
+# Listing headings, never one place: "Find a Park", "Parks & Trails", "All Locations".
+LISTING_TITLE = re.compile(r"^(?:find|search|explore|browse|all|our|list of|view)\b|\b(?:parks|locations|facilities|places|trails|directory)\s*$", re.I)
+
+
+def _place_key(value):
+    return re.sub(r"[^a-z0-9]+", " ", _clean(value).casefold()).strip()
+
+
+def place_title_ok(title, url):
+    """A place's own heading: a place word, or a short name on a park-directory URL."""
+    if not title or SUBAREA.search(title) or NONRECREATION.search(title):
+        return False
+    if ACTIVITY.search(title):
+        return True
+    return len(title) <= 60 and bool(PARK_PARENT.search(urlsplit(url).path)) and not directory.NOISY_TITLE.search(title)
+
+
 class PlaceMapLink(Template):
     """A place's own page whose full address is the text of a map link (2026-12-29).
 
@@ -478,9 +503,14 @@ class PlaceMapLink(Template):
     linking to Google Maps), Cobb County, GA ("3322 Roswell Road<br>Marietta,
     GA 30068" linking to ArcGIS) and Scottsdale ("5401 N. Hayden Road<br>
     Scottsdale, AZ 85250" in a "Park Information" card). The ``h1`` names the
-    place; the map links in the main content (header, footer and navigation
-    removed) must hold exactly one distinct full local address. A listing page
-    with many map links gives nothing here and is left to the directory readers.
+    place (see ``place_title_ok``); header, footer and navigation are removed.
+
+    Several entrances (owner request 2026-12-30, Metro Parks "Highbanks" lists
+    the park, Dragonfly Day Camp and a second lot): a link may start with a
+    name line before the street. With two to five distinct local addresses the
+    one named like the page (or "Main entrance") is used, else the first in
+    page order. More than five map links is a listing, left to the directory
+    readers.
     """
     name = "place_map_link"
 
@@ -489,37 +519,112 @@ class PlaceMapLink(Template):
 
     def records(self, page):
         soup = page.soup()
-        root = soup.select_one("main, [role=main], article, #content, #main-content")
+        root = soup.select_one("main, [role=main], article, #content, #main-content") or soup.body
         if root is None or root.select_one("time[datetime]"):
             return []
         for junk in root.select(", ".join(directory.STRIP)):
             junk.decompose()
         heading = root.find("h1") or soup.find("h1")
         title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
-        if not title or not ACTIVITY.search(title) or SUBAREA.search(title):
+        if not place_title_ok(title, page.url):
             return []
-        texts = []
+        entrances = []  # (label, location, quote) in page order, distinct locations
         for a in root.find_all("a", href=True):
-            if MAPS_LINK.search(a["href"]):
-                lines = [_clean(x) for x in a.get_text("\n").splitlines()]
-                text = "\n".join(x for x in lines if x)
-                if text and re.match(r"^" + HOUSE_NUMBER + r"\s", text):
-                    texts.append(text)
-        if not texts:
+            if not MAPS_LINK.search(a["href"]):
+                continue
+            lines = [x for x in (_clean(x) for x in a.get_text("\n").splitlines()) if x]
+            label = ""
+            if lines and not re.match(r"^" + HOUSE_NUMBER + r"\s", lines[0]):
+                label, lines = lines[0], lines[1:]
+            text = "\n".join(lines)
+            if not text or not re.match(r"^" + HOUSE_NUMBER + r"\s", text):
+                continue
+            found = directory.address(text, page.context, locality=localities.address_ok)
+            if found and found[0] not in {e[1] for e in entrances}:
+                entrances.append((label, found[0], found[1]))
+        if not entrances or len(entrances) > MAX_ENTRANCES:
             return []
-        found = directory.address(" | ".join(texts), page.context, locality=localities.address_ok)
-        if not found:
-            return []
-        location, quote = found
+        method = "publisher_map_link"
+        chosen = entrances[0]
+        if len(entrances) > 1:
+            if LISTING_TITLE.search(title):
+                return []
+            named = [e for e in entrances if e[0] and (_place_key(e[0]) == _place_key(title)
+                                                         or MAIN_ENTRANCE.search(e[0]))]
+            chosen = named[0] if named else entrances[0]
+            method = "publisher_map_link_main_entrance" if named else "publisher_map_link_first_entrance"
+        _, location, quote = chosen
         url = canonical_url(page.url)
         record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
                   "extracted_from_url": url, "location_text": location,
                   "source_key": page.context["source_key"], "evidence_level": "detail",
-                  "location_evidence": {"url": url, "method": "publisher_map_link", "quote": quote}}
+                  "location_evidence": {"url": url, "method": method, "quote": quote}}
         meta = soup.find("meta", attrs={"name": "description"})
         if meta and _clean(meta.get("content", "")):
             record["description"] = _clean(meta["content"])[:500]
         return [record]
+
+
+ADDRESS_LABEL_TEXT = re.compile(r"^(?:physical |park |street |site |property )?address\s*:?$|^location\s*:?$", re.I)
+
+
+class LabelledAddressSections(Template):
+    """One page listing several places, each a heading then a labelled address (2026-12-30).
+
+    Owner request: Gastonia's City Parks page (no ``<main>``) gives every park
+    as a heading ("All American Park"), some description, then "Physical
+    Address:" and the street and town on the next lines. Not tied to one site:
+    the label may be "Address:", "Physical/Park/Street Address:" or
+    "Location:". Each label takes the nearest heading before it as the place
+    name; a page needs two or more such places (a single place is left to the
+    place-address-block reader). "Mailing Address" is never used.
+    """
+    name = "labelled_address_sections"
+
+    def detect(self, page):
+        return len(re.findall(r"(?:address|location)\s*:", page.raw, re.I)) >= 2
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.select_one("main, [role=main], article, #content, #main-content") or soup.body
+        if root is None:
+            return []
+        for junk in root.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        url = canonical_url(page.url)
+        out, seen = [], set()
+        for node in root.find_all(string=True):
+            if not ADDRESS_LABEL_TEXT.match(_clean(node)):
+                continue
+            lines = []
+            for nxt in node.next_elements:
+                if getattr(nxt, "name", None) in ("h1", "h2", "h3", "h4", "h5", "h6"):
+                    break
+                if isinstance(nxt, str) and getattr(nxt, "name", None) is None:
+                    text = _clean(nxt)
+                    if not text or nxt is node:
+                        continue
+                    if ADDRESS_LABEL_TEXT.match(text) or text.endswith(":"):
+                        break
+                    lines.append(text)
+                    if len(lines) >= 3:
+                        break
+            found = directory.address("\n".join(lines), page.context, locality=localities.address_ok)
+            heading = node.find_previous(["h1", "h2", "h3", "h4", "h5", "h6"])
+            title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+            if not found or not title or not ACTIVITY.search(title) or SUBAREA.search(title):
+                continue
+            key = _place_key(title)
+            if key in seen:
+                continue
+            seen.add(key)
+            location, quote = found
+            out.append({"external_id": directory.item_identity(url, "labelled-address:" + key),
+                        "title": title, "source_url": url, "extracted_from_url": url,
+                        "location_text": location, "source_key": page.context["source_key"],
+                        "evidence_level": "listing",
+                        "location_evidence": {"url": url, "method": "publisher_labelled_address", "quote": quote}})
+        return out if len(out) >= 2 else []
 
 
 class HtmlDetail(Template):
@@ -1115,12 +1220,12 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), LabelledAddressSections(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory",
               # Anchors on its own structure (an h1 plus exactly one map-link address),
               # so it may read pages without <main>/<article> (Columbus uses #content).
-              "place_map_link")
+              "place_map_link", "labelled_address_sections")
 
 
 def read(raw, url, context, in_scope):
