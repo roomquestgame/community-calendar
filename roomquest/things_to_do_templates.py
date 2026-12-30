@@ -565,6 +565,7 @@ class PlaceMapLink(Template):
         return [record]
 
 
+MAX_SECTION_TITLE = 80
 ADDRESS_LABEL_TEXT = re.compile(r"^(?:physical |park |street |site |property )?address\s*:?$|^location\s*:?$", re.I)
 
 
@@ -610,8 +611,15 @@ class LabelledAddressSections(Template):
                     if len(lines) >= 3:
                         break
             found = directory.address("\n".join(lines), page.context, locality=localities.address_ok)
-            heading = node.find_previous(["h1", "h2", "h3", "h4", "h5", "h6"])
-            title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+            title = ""
+            # The nearest short heading names the place. A heading that is a
+            # sentence or paragraph (Gastonia's "Lighted outdoor facilities
+            # operate independently when scheduled. ...") is passed over.
+            for heading in node.find_all_previous(["h1", "h2", "h3", "h4", "h5", "h6"], limit=4):
+                text = _clean(heading.get_text(" ")).rstrip(" -–—,:")
+                if text and len(text) <= MAX_SECTION_TITLE and not directory.NOISY_TITLE.search(text):
+                    title = text
+                    break
             if not found or not title or not ACTIVITY.search(title) or SUBAREA.search(title):
                 continue
             key = _place_key(title)
