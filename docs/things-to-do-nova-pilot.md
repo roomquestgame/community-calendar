@@ -307,6 +307,22 @@ a page structure no reader handles yet:
   bookings such as "Shelter Reservations", "Make a Reservation", "Online Reservation" or
   "Reservation Request Form" never count. Versions `evergreen-v24` and `evergreen-v25` added.
 
+### Changes from the four-metro re-runs (2026-12-30)
+
+Owner request: implement the changes from the re-run summary, for every future run.
+
+* **Park-directory pages default to outdoors.** In the category trigger, a record whose source URL
+  is a park-directory page (`/parks/<name>/`, `/parks-and-trails/<name>/`, `/find-a-park/<name>`, …)
+  and has no outdoor, sport or play category gets `outdoors` first; other specific labels stay and
+  the provisional `hang_out` goes. Method `park_directory`. Metro Parks names such as "Highbanks"
+  and "Blendon Woods" have no place word.
+* **Short headings name places in labelled-address sections.** `LabelledAddressSections` takes the
+  nearest heading of at most 80 characters that is not a sentence (`directory.NOISY_TITLE`), looking
+  back up to four headings, so a paragraph heading (Gastonia) is never a record's name.
+* **iCal/API discovery counted per run.** `rq_curator_private.things_to_do_feed_discoveries` is keyed
+  by run (`policy_version`), metro, kind and hash, so a re-run reports its own count; distinct
+  sources per metro across runs is still `count(distinct url_hash)`.
+
 ### Five reusable changes from the four-metro reviews (2026-12-30)
 
 Owner request: make the suggested changes from the Atlanta, Phoenix, Charlotte and Columbus

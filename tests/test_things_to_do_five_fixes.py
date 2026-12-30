@@ -129,3 +129,17 @@ def test_other_apis_count_by_their_service():
     assert sorted(discover_feeds(raw, "https://example.gov/")["api"]) == sorted([
         h("services.arcgis.com/x/arcgis/rest/services/Parks/FeatureServer"),
         h("data.example.gov/resource/abcd-1234.json"), h("example.gov/api/v1/")])
+
+
+def test_paragraph_heading_is_not_a_place_name():
+    # Gastonia re-run 2026-12-30: one section's heading was a paragraph about field
+    # scheduling. The reader takes the nearest short heading before it instead.
+    para = ("Lighted outdoor facilities operate independently when scheduled. The Athletics Office "
+            "schedules all field use at Ferguson Park.")
+    raw = ("<html><body>"
+           + gastonia_section("All American Park", "1992 Garland Ave", "28052")
+           + "<div><h1>Ferguson Park</h1><h2>" + para + "</h2>"
+           "<div><strong>Physical Address:</strong></div><div>1401 Golf Course Dr</div><div>Gastonia, NC 28054</div></div>"
+           + gastonia_section("Hemlock Park", "2104 Hemlock Ave", "28054") + "</body></html>")
+    titles = [r["title"] for r in read_page(raw, "https://gastonianc.gov/city-parks.html", GASTONIA).records]
+    assert titles == ["All American Park", "Ferguson Park", "Hemlock Park"]
