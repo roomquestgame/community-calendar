@@ -1306,7 +1306,9 @@ def read(raw, url, context, in_scope):
             # Without a main article, only layout templates that anchor on
             # their own structure may read the page.
             chain = tuple(t for t in GENERAL_TEMPLATES if t.name in STRUCTURAL and t.detect(page))
-            if not chain:
+            # A listing of its own child pages (City of Las Vegas) is an index:
+            # no records here, its child links are followed.
+            if not chain and len(directory.child_links(raw, url, context, in_scope=in_scope)) < 3:
                 raise ValueError("unusable_activity_page")
         else:
             chain = GENERAL_TEMPLATES

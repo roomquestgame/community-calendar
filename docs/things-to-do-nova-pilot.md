@@ -538,3 +538,9 @@ Two reusable changes:
 * **Heading address** (`heading_address`, structural). A place's `h1` with
   exactly one address element (`<address>` or an address class) within three
   levels of it, so pages without `<main>` (City of Las Vegas) can be read.
+
+**Child-page listings without `<main>`** (`directory.child_links`). A listing
+page with no `<main>`/`<article>` and no structural reader is no longer dropped
+as unusable when it links to three or more of its own child pages (one more
+path segment under its own path, same host, outside header/footer/navigation).
+Those links are followed; the page itself yields no records.

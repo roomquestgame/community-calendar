@@ -65,3 +65,18 @@ def test_heading_address_skips_a_page_with_two_address_blocks():
     page = heritage().replace("<div class='hours'>", "<div class='address'>7151 W. Oakey Blvd., 89117</div><div class='hours'>")
     reading = read_page(page, "https://www.lasvegasnevada.gov/Residents/Parks-Facilities/Heritage-Park", LV)
     assert reading.template != "heading_address"
+
+
+def test_a_listing_without_main_follows_its_own_child_pages():
+    from roomquest.things_to_do_extract import discover_links
+    items = "".join(f"<li><a href='/Residents/Parks-Facilities/{n}'>{n.replace('-', ' ')}</a></li>"
+                    for n in ("All-American-Park", "Aloha-Shores-Park", "Alyn-Beck-Park", "Angel-Park"))
+    raw = ("<html><body><nav><a href='/Residents/Parks-Facilities/Menu-Item'>Menu</a></nav>"
+           "<div class='dnn'><h1>Parks &amp; Facilities</h1><ul>" + items + "</ul>"
+           "<a href='/Residents/Parks-Facilities/Angel-Park/Map'>map</a><a href='/News'>News</a></div>"
+           "<footer>495 S. Main St. Las Vegas, NV 89101</footer></body></html>")
+    url = "https://www.lasvegasnevada.gov/Residents/Parks-Facilities"
+    reading = read_page(raw, url, LV)
+    assert reading.records == []
+    links = discover_links(raw, url, LV)
+    assert links == [url + "/" + n for n in ("All-American-Park", "Aloha-Shores-Park", "Alyn-Beck-Park", "Angel-Park")]
