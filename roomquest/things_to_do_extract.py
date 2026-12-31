@@ -59,6 +59,10 @@ def parse_page(raw, url, context):
     return read_page(raw, url, context).records
 
 
+# Links followed from one page (2026-12-31 owner: page cap 80, was 40).
+MAX_LINKS = 80
+
+
 def discover_links(raw, url, context):
     if in_scope(url, context) and fairfax.applies(url, context):
         found = directory.leads(raw, url, context, root_selector=fairfax.ROOT,
@@ -68,7 +72,7 @@ def discover_links(raw, url, context):
                 found.append(link)
         pages = set(index_links(raw, url, context))
         return [link for link in found
-                if link not in pages and not fairfax.SKIP_PATH.search(urlsplit(link).path)][:40]
+                if link not in pages and not fairfax.SKIP_PATH.search(urlsplit(link).path)][:MAX_LINKS]
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
     soup = BeautifulSoup(raw, "html.parser")
@@ -97,12 +101,12 @@ def discover_links(raw, url, context):
         if (target and target != url and target not in links and target not in pages and in_scope(target, context)
                 and HINT.search(link.get_text(" ", strip=True) + " " + urlsplit(target).path)):
             links.append(target)
-        if len(links) >= 40:
+        if len(links) >= MAX_LINKS:
             break
     # Listings without <main>/<article>: the page's own child pages (2026-12-30).
     if soup.select_one("main, article") is None:
         for target in directory.child_links(raw, url, context, in_scope=in_scope):
-            if len(links) >= 40:
+            if len(links) >= MAX_LINKS:
                 break
             if target not in links and target not in pages:
                 links.append(target)
@@ -110,14 +114,14 @@ def discover_links(raw, url, context):
     # such as CivicPlus's in-content nav.widgetPages.
     from roomquest import things_to_do_templates as templates
     for target in templates.extra_leads(raw, url, context, in_scope):
-        if len(links) >= 40:
+        if len(links) >= MAX_LINKS:
             break
         if target not in links and target not in pages:
             links.append(target)
     # Government buildings listed beside parks are never things to do.
     links = [link for link in links
              if not templates.NONRECREATION.search(urlsplit(link).path.replace("-", " "))]
-    return links[:40]
+    return links[:MAX_LINKS]
 
 
 def index_links(raw, url, context):

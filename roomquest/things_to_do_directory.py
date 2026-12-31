@@ -27,8 +27,8 @@ from roomquest.things_to_do_search import canonical_url
 
 from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
 
-MAX_LEADS = 40
-MAX_INDEX = 5
+MAX_LEADS = 80  # 2026-12-31 owner: page cap 80 (was 40)
+MAX_INDEX = 5  # next-page links reported per page; the database allows 15 index pages per source
 MAX_CARD_TEXT = 1500
 # A place named "... Reservation" (Blue Mountain Reservation, Ward Pound Ridge
 # Reservation; owner request 2026-12-29). Only as a proper name: capitalised
@@ -73,6 +73,9 @@ TRACKING = re.compile(r"^(?:utm_[a-z_]+|fbclid|gclid|dclid|msclkid|mc_[ce]id|_ga
 ASSET = re.compile(r"\.(?:pdf|jpe?g|png|gif|svg|webp|docx?|xlsx?|pptx?|zip|ics|mp[34])$", re.I)
 NEXT_TEXT = re.compile(r"^(?:next(?: page)?|more results|older|[›»>]|next\s*[›»>])$", re.I)
 PAGE_QUERY = re.compile(r"^(?:page|pg|p|paged|start|offset)$", re.I)
+# OpenCities list views (City of Orlando, 2026-12-31) page with
+# ?dlv_<list name>=(pageindex=2): the key varies, the value is fixed.
+PAGE_VALUE = re.compile(r"^\(pageindex=\d{1,3}\)$", re.I)
 PAGE_PATH = re.compile(r"/page/(\d{1,3})/?$")
 STRIP = ("nav", "header", "footer", "aside", "script", "style", "noscript", "form", "iframe",
          "[role=navigation]", "[role=banner]", "[role=contentinfo]", ".breadcrumb",
@@ -414,7 +417,8 @@ def index_links(raw, page_url, context, *, in_scope=None):
         there = urlsplit(target)
         if there.netloc != here.netloc or (in_scope is not None and not in_scope(target, context)):
             return
-        same_path = there.path == here.path and any(PAGE_QUERY.match(k) for k, _ in parse_qsl(there.query))
+        same_path = there.path == here.path and any(
+            PAGE_QUERY.match(k) or PAGE_VALUE.match(v) for k, v in parse_qsl(there.query))
         paged = PAGE_PATH.search(there.path) and (
             PAGE_PATH.sub("", there.path).rstrip("/") == PAGE_PATH.sub("", here.path).rstrip("/"))
         if same_path or paged or rel_next:

@@ -29,7 +29,7 @@ PARKS = frozenset({
 HOST = "www.novaparks.com"
 PARENT_EVIDENCE_PARK = "meadowlark-botanical-gardens"
 PARENT_EVIDENCE_URL = "https://" + HOST + "/parks/" + PARENT_EVIDENCE_PARK
-MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
+MAX_RECORDS = 80  # discovered links per page (owner 2026-12-31: was 40); activities use MAX_PAGE_RECORDS
 # Database-owned autonomous policies. evergreen-v1 is the finished canary;
 # evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
 # directory extraction, the daily robots cache and pause refunds (2026-11-30);

@@ -119,3 +119,15 @@ def test_address_heading_section_reads_a_definition_list_location():
     assert reading.template == "address_heading_section"
     assert [(r["title"], r["location_text"]) for r in reading.records] == [
         ("Cherokee Park", "745 Cochran Hill Rd, Louisville, KY 40206")]
+
+
+def test_opencities_list_view_pages_are_index_pages():
+    url = "https://www.orlando.gov/Parks-the-Environment/Directory"
+    raw = ("<html><body><main><div class='pagination'>"
+           "<a href='/Parks-the-Environment/Directory?dlv_OC%20CL%20Public%20Directory=(pageindex=2)'>2</a>"
+           "<a href='/Parks-the-Environment/Directory?dlv_OC%20CL%20Public%20Directory=(pageindex=3)'>3</a>"
+           "<a href='/Parks-the-Environment/Directory?sort=name'>9</a></div></main></body></html>")
+    pages = directory.index_links(raw, url, ORL, in_scope=lambda u, c: True)
+    from urllib.parse import parse_qsl, urlsplit
+    assert [dict(parse_qsl(urlsplit(p).query)) for p in pages] == [
+        {"dlv_OC CL Public Directory": "(pageindex=2)"}, {"dlv_OC CL Public Directory": "(pageindex=3)"}]
