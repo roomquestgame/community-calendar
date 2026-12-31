@@ -19,7 +19,7 @@ from roomquest.collector_errors import failure_details, safe_error_code
 from roomquest.preview_worker import PreviewError, fetch_publisher, seed_activity_robots, supabase_rpc
 from roomquest.publisher_pacing import capture_publisher_pacing
 from roomquest.activity_request_admission import admitted_requests
-from roomquest.things_to_do_records import FINISH_BATCH, MAX_PAGE_RECORDS
+from roomquest.things_to_do_records import FINISH_BATCH, MAX_PAGE_RECORDS, READ_LIMIT
 
 RPC = "community_collector_things_to_do"
 PARKS = frozenset({
@@ -156,7 +156,7 @@ def same_site(source, target):
 
 def _finish(database, claim, outcome, *, pacing=None, activities=None, links=None,
             content_hash=None, error_code=None, robots_detail=None, index_links=None,
-            robots_snapshot=None, feeds=None, redirect_to=None):
+            robots_snapshot=None, feeds=None, redirect_to=None, next_record_offset=None):
     pacing = pacing or {}
     payload = {
         "job_id": claim["job_id"], "lease_token": claim["lease_token"],
@@ -181,6 +181,10 @@ def _finish(database, claim, outcome, *, pacing=None, activities=None, links=Non
         # database admits that URL as a new page (robots and pacing apply to it
         # like any other read) and, for a seed, adds it to the source's scope.
         payload["redirected_to"] = urljoin(claim["page_url"], redirect_to).split("#", 1)[0]
+    if (outcome == "success" and type(next_record_offset) is int
+            and 0 < next_record_offset <= READ_LIMIT and next_record_offset % MAX_PAGE_RECORDS == 0):
+        # Record continuation: the page has more records from this offset on.
+        payload["next_record_offset"] = next_record_offset
     if error_code == "robots_denied" and robots_detail in ROBOTS_DETAILS:
         # Diagnostic only: distinguishes a robots.txt access denial from a
         # disallow rule. The shared error code and fail-closed outcome stay.
@@ -289,7 +293,10 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
         discover = discover or discover_links
         index = index_links
         _robots_from_claim(claim)
-        context = claim['scope']
+        context = dict(claim['scope'])
+        # Record continuation: the slice of a long page this claim saves.
+        offset = claim.get('record_offset')
+        context['record_offset'] = offset if type(offset) is int and 0 <= offset <= READ_LIMIT else 0
         if supplied_fetch is None:
             def fetch(url, *, deadline_at):
                 return fetch_publisher(url, 'text/html', respect_robots=True,
@@ -392,6 +399,8 @@ def run_batch(*, database=None, fetch=None, parse=None, discover=None, clock=Non
             return _finish(database, claim, "held", pacing=pacing,
                            error_code="things_to_do_parser_unexpected",
                            robots_snapshot=_robots_payload(admission), feeds=feeds)
+        next_offset = context.pop('_next_record_offset', None) if isinstance(context, dict) else None
         return _finish(database, claim, "success", pacing=pacing,
                        activities=activities, links=links, index_links=pages,
-                       content_hash=digest, robots_snapshot=_robots_payload(admission), feeds=feeds)
+                       content_hash=digest, robots_snapshot=_robots_payload(admission), feeds=feeds,
+                       next_record_offset=next_offset)

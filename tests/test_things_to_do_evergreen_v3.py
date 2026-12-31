@@ -264,17 +264,21 @@ def test_seeded_disallow_still_denies():
 
 # --- worker -------------------------------------------------------------------
 
-def run(raw, *, previous=None, parse=None):
+def run(raw, *, previous=None, parse=None, record_offset=None):
     payloads = []
     claim = dict(status='claimed', job_id='11111111-1111-1111-1111-111111111111',
                  lease_token='22222222-2222-2222-2222-222222222222', source_key=KEY,
                  page_url=URL, park_context={}, policy_version='evergreen-v3', scope=CTX,
                  previous_content_hash=previous)
+    if record_offset is not None:
+        claim['record_offset'] = record_offset
 
     def database(action, payload):
         if action == 'claim':
             return claim
         payloads.append(payload)
+        if action == 'stage':
+            return dict(status='staged', accepted=len(payload['activities']))
         return dict(status='finished', outcome=payload['status'])
 
     kwargs = dict(parse=parse) if parse else {}
@@ -364,3 +368,37 @@ def test_same_site_rule():
     assert not same_site('https://columbusrecparks.com/', 'https://columbusrecparks.com:8443/')
     assert not same_site('https://a.example.gov/', 'https://b.example.gov/')
     assert not same_site('https://example.gov/', 'https://user@example.gov/')
+
+
+def big_directory_page(n):
+    cards = ''.join(card(i, address=True) for i in range(n))
+    return page(f'<div class="grid">{cards}</div>')
+
+
+def test_long_page_is_saved_in_slices_with_a_continuation_offset():
+    # Owner request 2026-12-31 (Austin's ~380-park table): a claim saves 150
+    # records and reports where the next slice starts; the last slice reports none.
+    raw = big_directory_page(320)
+
+    def collect(result_payloads):
+        return [a['title'] for p in result_payloads for a in p['activities']]
+
+    result, payloads = run(raw)
+    assert result['outcome'] == 'success'
+    last = payloads[-1]
+    assert last['next_record_offset'] == 150
+    titles = collect(payloads)
+    assert titles[:2] == ['Park 0', 'Park 1'] and len(titles) == 150
+    result, payloads = run(raw, record_offset=150)
+    assert payloads[-1]['next_record_offset'] == 300
+    assert collect(payloads)[0] == 'Park 150' and len(collect(payloads)) == 150
+    result, payloads = run(raw, record_offset=300)
+    assert 'next_record_offset' not in payloads[-1]
+    assert collect(payloads)[0] == 'Park 300' and len(collect(payloads)) == 20
+
+
+def test_a_short_page_reports_no_continuation_and_bad_offsets_read_from_the_start():
+    result, [payload] = run(directory_page())
+    assert 'next_record_offset' not in payload
+    result, [payload] = run(directory_page(), record_offset='150')
+    assert payload['activities'][0]['title'] == 'Park 0'

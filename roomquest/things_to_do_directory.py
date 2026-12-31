@@ -25,7 +25,8 @@ from bs4 import BeautifulSoup
 from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
+from roomquest.things_to_do_records import (HOUSE_NUMBER, MAX_PAGE_RECORDS, READ_LIMIT as MAX_RECORDS,
+                                             drop_route_alias)
 
 MAX_LEADS = 150  # links reported per page; the window admits at most 80 new pages
 MAX_INDEX = 5  # next-page links reported per page; the database allows 15 index pages per source

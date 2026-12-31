@@ -31,7 +31,8 @@ from roomquest import things_to_do_fairfax as fairfax
 from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
-from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
+from roomquest.things_to_do_records import (HOUSE_NUMBER, MAX_PAGE_RECORDS, READ_LIMIT as MAX_RECORDS,
+                                             drop_route_alias)
 
 TYPES = {"Park", "Playground", "Museum", "TouristAttraction", "PublicSwimmingPool"}
 BAD = re.compile(r"\b(access denied|captcha|page not found|sign in to continue|403 forbidden)\b", re.I)
@@ -65,6 +66,8 @@ class Reading:
     records: list = field(default_factory=list)
     template: str = None
     platform: str = None
+    total: int = 0
+    next_offset: int = None
 
 
 def platform(raw):
@@ -1391,12 +1394,19 @@ def read(raw, url, context, in_scope):
         if not context.get("city") or not context.get("state"):
             raise ValueError("unverified_locality_context")
     reading = Reading(platform=platform(raw))
+    offset = context.get("record_offset") or 0
+    offset = offset if type(offset) is int and 0 <= offset <= MAX_RECORDS else 0
     for template in chain:
         if template.detect(page):
             found = [r for r in template.records(page)
-                     if not NONRECREATION.search(str(r.get("title", "")))]
+                     if not NONRECREATION.search(str(r.get("title", "")))][:MAX_RECORDS]
             if found:
-                reading.records, reading.template = found[:MAX_RECORDS], template.name
+                # One claim saves MAX_PAGE_RECORDS records; the rest of a long
+                # page is read from next_offset by the following claim.
+                reading.records = found[offset:offset + MAX_PAGE_RECORDS]
+                reading.template, reading.total = template.name, len(found)
+                if len(found) > offset + MAX_PAGE_RECORDS:
+                    reading.next_offset = offset + MAX_PAGE_RECORDS
                 break
     return reading
 
