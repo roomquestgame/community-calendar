@@ -80,3 +80,14 @@ def test_a_listing_without_main_follows_its_own_child_pages():
     assert reading.records == []
     links = discover_links(raw, url, LV)
     assert links == [url + "/" + n for n in ("All-American-Park", "Aloha-Shores-Park", "Alyn-Beck-Park", "Angel-Park")]
+
+
+def test_a_place_named_all_something_is_not_a_listing():
+    from roomquest.things_to_do_templates import LISTING_TITLE
+    assert not LISTING_TITLE.search("All-American Park")
+    assert not LISTING_TITLE.search("All Saints Park")
+    for title in ("All Locations", "Our Parks", "Find a Park", "Parks & Trails", "All City Parks"):
+        assert LISTING_TITLE.search(title), title
+    page = heritage("1551 S. Buffalo Drive, 89117").replace("Heritage Park", "All-American Park")
+    reading = read_page(page, "https://www.lasvegasnevada.gov/Residents/Parks-Facilities/All-American-Park", LV)
+    assert [r["title"] for r in reading.records] == ["All-American Park"]

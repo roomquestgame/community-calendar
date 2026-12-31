@@ -479,7 +479,11 @@ PARK_PARENT = re.compile(r"/(?:parks?|parks-and-trails|parks-trails|parks-and-re
 MAIN_ENTRANCE = re.compile(r"\b(?:main|primary|park) (?:entrance|entry|address|gate)\b|^main\b", re.I)
 MAX_ENTRANCES = 5
 # Listing headings, never one place: "Find a Park", "Parks & Trails", "All Locations".
-LISTING_TITLE = re.compile(r"^(?:find|search|explore|browse|all|our|list of|view)\b|\b(?:parks|locations|facilities|places|trails|directory)\s*$", re.I)
+# "All" and "Our" start a listing only with a listing noun ("All Locations",
+# "Our Parks"); "All-American Park" and "All Saints Park" are places.
+LISTING_TITLE = re.compile(r"^(?:find|search|explore|browse|view)\b"
+                           r"|^(?:all|our|list of)\s(?:\S+\s+){0,3}(?:parks|locations|facilities|places|trails|amenities)\b"
+                           r"|\b(?:parks|locations|facilities|places|trails|directory)\s*$", re.I)
 
 
 def _place_key(value):
