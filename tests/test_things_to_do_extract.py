@@ -48,7 +48,7 @@ class ExtractionTests(unittest.TestCase):
         raw = '<main>' + ''.join(f'<a href="/parks/trail-{i}">Trail</a>' for i in range(100))
         raw += '<a href="https://other.test/parks/trail">Trail</a></main>'
         links = discover_links(raw, URL, CONTEXT)
-        self.assertEqual(len(links), 40)
+        self.assertEqual(len(links), 80)
         self.assertTrue(all(x.startswith('https://parks.example.gov/parks/') for x in links))
 
 

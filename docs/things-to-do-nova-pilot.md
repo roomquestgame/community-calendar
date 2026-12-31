@@ -554,3 +554,17 @@ without `<main>`), or a `<dt>` label with the address in its `<dd>` (Olmsted Par
 Conservancy, whose `h1` sits in a hero `<header>`). Child-page links skip
 `feed`, `rss` and `page` paths. "All-American Park" is no longer taken for a
 listing title: "All"/"Our" start a listing only with a listing noun.
+
+## Page cap 80 and faster pace (2026-12-31)
+
+Owner request: raise the page cap to 80 and read several pages per wake.
+
+* The collector follows up to 80 links from one page (was 40); the database
+  window caps (new pages, links per page, pages per wake check) are 80, and a
+  source may have 15 index pages (was 5).
+* Pace: the wake job runs every minute (was every 5 minutes) and the same host
+  is held for 60 seconds after each request (was 2 minutes). One request at a
+  time is unchanged, so a host sees at most about one page a minute, roughly
+  4-5 pages per 5 minutes instead of one.
+* OpenCities list views (City of Orlando) page with `?dlv_<list>=(pageindex=N)`;
+  those links are now index pages.
