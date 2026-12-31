@@ -59,8 +59,10 @@ def parse_page(raw, url, context):
     return read_page(raw, url, context).records
 
 
-# Links followed from one page (2026-12-31 owner: page cap 80, was 40).
-MAX_LINKS = 80
+# Links reported from one page. The database admits at most 80 new pages per
+# window (owner 2026-12-31); links it already knows do not count, so a listing
+# reports up to 150 and the unread ones are not crowded out by known pages.
+MAX_LINKS = 150
 
 
 def discover_links(raw, url, context):

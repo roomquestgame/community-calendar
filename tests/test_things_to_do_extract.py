@@ -45,10 +45,10 @@ class ExtractionTests(unittest.TestCase):
             parse_page('<main>Access denied</main>', URL, CONTEXT)
 
     def test_links_are_bounded_scoped_and_do_not_blacklist_known_domain(self):
-        raw = '<main>' + ''.join(f'<a href="/parks/trail-{i}">Trail</a>' for i in range(100))
+        raw = '<main>' + ''.join(f'<a href="/parks/trail-{i}">Trail</a>' for i in range(200))
         raw += '<a href="https://other.test/parks/trail">Trail</a></main>'
         links = discover_links(raw, URL, CONTEXT)
-        self.assertEqual(len(links), 80)
+        self.assertEqual(len(links), 150)
         self.assertTrue(all(x.startswith('https://parks.example.gov/parks/') for x in links))
 
 

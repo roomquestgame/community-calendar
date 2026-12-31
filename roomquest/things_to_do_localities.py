@@ -281,6 +281,58 @@ PROFILES = {
             "Ozona", "Indian Shores", "Redington Shores", "Lealman")),
         "zip": re.compile(r"^(?:32[78]\d\d|33[5-7]\d\d|346\d\d)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-31 (owner request: the next four metros). KC Parks
+    # (kcparks.org) refuses the collector; Nashville's park pages give no park
+    # address, so Cincinnati replaces it.
+    # Minneapolis-St. Paul: Hennepin, Ramsey and the Three Rivers suburbs.
+    "twin-cities-mn": {
+        "state": "MN",
+        "towns": frozenset(name.casefold() for name in (
+            "Minneapolis", "St. Paul", "Saint Paul", "Bloomington", "Brooklyn Park", "Plymouth",
+            "Maple Grove", "Eden Prairie", "Minnetonka", "Edina", "Richfield", "St. Louis Park",
+            "Golden Valley", "Robbinsdale", "Brooklyn Center", "Crystal", "New Hope", "Champlin",
+            "Dayton", "Rogers", "Maple Plain", "Medina", "Wayzata", "Minnetrista", "Mound",
+            "Orono", "Excelsior", "Shorewood", "Chanhassen", "Chaska", "Victoria", "Carver",
+            "Savage", "Prior Lake", "Shakopee", "Burnsville", "Eagan", "Apple Valley",
+            "Lakeville", "Inver Grove Heights", "West St. Paul", "South St. Paul", "Mendota Heights",
+            "Roseville", "Maplewood", "Shoreview", "Arden Hills", "New Brighton", "White Bear Lake",
+            "Vadnais Heights", "Little Canada", "North St. Paul", "Falcon Heights", "Lauderdale",
+            "Fridley", "Columbia Heights", "Coon Rapids", "Blaine", "Anoka", "Ramsey", "Andover",
+            "Corcoran", "Greenfield", "Independence", "Hopkins", "Long Lake", "Loretto",
+            "Hanover", "Elk River", "Woodbury", "Cottage Grove", "Stillwater", "Hastings")),
+        "zip": re.compile(r"^55(?:0[0-9]\d|1\d\d|3[0-9]\d|4\d\d)(?:-\d{4})?$"),
+    },
+    # Kansas City metro, Kansas side: Johnson County (660xx-662xx).
+    "kansas-city-metro-ks": {
+        "state": "KS",
+        "towns": frozenset(name.casefold() for name in (
+            "Overland Park", "Olathe", "Shawnee", "Lenexa", "Leawood", "Prairie Village",
+            "Merriam", "Mission", "Roeland Park", "Fairway", "Mission Hills", "Westwood",
+            "Gardner", "Spring Hill", "De Soto", "Edgerton", "Lake Quivira", "Stilwell",
+            "Kansas City", "Bonner Springs", "Edwardsville")),
+        "zip": re.compile(r"^66(?:0[0-9]\d|1\d\d|2[0-2]\d)(?:-\d{4})?$"),
+    },
+    # Cincinnati metro: Hamilton County, OH (450xx-452xx).
+    "cincinnati-metro-oh": {
+        "state": "OH",
+        "towns": frozenset(name.casefold() for name in (
+            "Cincinnati", "Sharonville", "Harrison", "Cleves", "North Bend", "Blue Ash",
+            "Montgomery", "Springdale", "Forest Park", "Mount Healthy", "Norwood", "Reading",
+            "Loveland", "Madeira", "Indian Hill", "Cheviot", "Wyoming", "Glendale",
+            "Evendale", "Milford", "Terrace Park", "Newtown", "Addyston", "Elmwood Place",
+            "St. Bernard", "Deer Park", "Silverton", "Fairfax", "Mariemont", "Amberley",
+            "Colerain Township", "Green Township", "Anderson Township", "Miami Township")),
+        "zip": re.compile(r"^45(?:0[0-9]\d|1\d\d|2[0-4]\d)(?:-\d{4})?$"),
+    },
+    # Austin metro: Travis County (786xx-787xx).
+    "austin-metro-tx": {
+        "state": "TX",
+        "towns": frozenset(name.casefold() for name in (
+            "Austin", "Pflugerville", "Round Rock", "Cedar Park", "Leander", "Lakeway",
+            "Bee Cave", "West Lake Hills", "Rollingwood", "Manor", "Del Valle", "Sunset Valley",
+            "Lago Vista", "Jonestown", "Manchaca", "Buda", "Kyle", "Dripping Springs", "Spicewood")),
+        "zip": re.compile(r"^78(?:6\d\d|7\d\d)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (
