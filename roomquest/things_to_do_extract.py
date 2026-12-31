@@ -99,6 +99,13 @@ def discover_links(raw, url, context):
             links.append(target)
         if len(links) >= 40:
             break
+    # Listings without <main>/<article>: the page's own child pages (2026-12-30).
+    if soup.select_one("main, article") is None:
+        for target in directory.child_links(raw, url, context, in_scope=in_scope):
+            if len(links) >= 40:
+                break
+            if target not in links and target not in pages:
+                links.append(target)
     # Layout templates (EVE-219): child lists that the generic readers strip,
     # such as CivicPlus's in-content nav.widgetPages.
     from roomquest import things_to_do_templates as templates

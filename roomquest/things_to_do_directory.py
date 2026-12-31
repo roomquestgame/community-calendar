@@ -367,6 +367,37 @@ def leads(raw, page_url, context, *, root_selector=None, exclude=(), in_scope=No
     return out
 
 
+def child_links(raw, page_url, context, *, in_scope=None):
+    """Links to the page's own child pages, for listings without <main> (2026-12-30).
+
+    City of Las Vegas lists its parks as links from /Residents/Parks-Facilities
+    to /Residents/Parks-Facilities/Heritage-Park on a page with no <main> or
+    <article>. A child page is one more path segment under the listing's own
+    path on the same host; header, footer, navigation and asides are removed
+    first, so site menus never count.
+    """
+    soup = BeautifulSoup(raw, "html.parser")
+    body = soup.body or soup
+    for junk in body.select(", ".join(STRIP)):
+        junk.decompose()
+    here = urlsplit(page_url)
+    base = here.path.rstrip("/").casefold() + "/"
+    out = []
+    for a in body.find_all("a", href=True):
+        target = crawl_url(a["href"], page_url)
+        if not target or target == page_url or target in out:
+            continue
+        there = urlsplit(target)
+        rest = there.path.casefold()[len(base):].strip("/") if there.path.casefold().startswith(base) else ""
+        if (there.netloc != here.netloc or not rest or "/" in rest or there.query
+                or ASSET.search(there.path) or (in_scope is not None and not in_scope(target, context))):
+            continue
+        out.append(target)
+        if len(out) >= MAX_LEADS:
+            break
+    return out
+
+
 def index_links(raw, page_url, context, *, in_scope=None):
     """Following pages of the same directory (rel=next, "Next", numbered)."""
     soup = BeautifulSoup(raw, "html.parser")
