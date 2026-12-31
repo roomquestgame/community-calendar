@@ -565,6 +565,58 @@ class PlaceMapLink(Template):
         return [record]
 
 
+class HeadingAddress(Template):
+    """A place's own page whose ``h1`` sits in a header block with one address
+    element beside it (2026-12-30, City of Las Vegas): ``<h1>Heritage Park</h1>``
+    then ``<div class="address">908 N. Las Vegas Blvd., 89101</div>`` in the same
+    hero container. Not tied to one site: it anchors on the heading and an
+    element whose class names an address, within three levels of the heading,
+    so it may read pages without ``<main>``. Exactly one such element with one
+    local address (full or, on a profiled source, short) must be there; header,
+    footer and navigation are removed first.
+    """
+    name = "heading_address"
+
+    def detect(self, page):
+        return "<h1" in page.raw and "address" in page.raw.lower()
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.body or soup
+        for junk in root.select(", ".join(directory.STRIP)):
+            junk.decompose()
+        heading = root.find("h1")
+        title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+        if not place_title_ok(title, page.url) or LISTING_TITLE.search(title):
+            return []
+        block, nodes = heading, []
+        for _ in range(3):
+            block = block.parent
+            if block is None or block.name in ("body", "html", "[document]"):
+                return []
+            nodes = [n for n in block.find_all(True) if n.name == "address" or any(
+                ADDRESS_CLASS.search(c) for c in (n.get("class") or []))]
+            nodes = [n for n in nodes if not any(p in nodes for p in n.parents)]
+            if nodes:
+                break
+        if len(nodes) != 1 or nodes[0].select_one("time[datetime]"):
+            return []
+        lines = [x for x in (_clean(x) for x in nodes[0].get_text("\n").splitlines()) if x]
+        found = directory.address("\n".join(lines), page.context, locality=localities.address_ok)
+        if not found:
+            return []
+        location, quote = found
+        url = canonical_url(page.url)
+        record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                  "extracted_from_url": url, "location_text": location,
+                  "source_key": page.context["source_key"], "evidence_level": "detail",
+                  "location_evidence": {"url": url, "method": "publisher_heading_address", "quote": quote}}
+        meta = soup.find("meta", attrs={"name": "description"})
+        if meta and _clean(meta.get("content", "")):
+            record["description"] = _clean(meta["content"])[:500]
+        return [record]
+
+
 MAX_SECTION_TITLE = 80
 ADDRESS_LABEL_TEXT = re.compile(r"^(?:physical |park |street |site |property )?address\s*:?$|^location\s*:?$", re.I)
 
@@ -1228,12 +1280,14 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), LabelledAddressSections(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), LabelledAddressSections(), HeadingAddress(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory",
               # Anchors on its own structure (an h1 plus exactly one map-link address),
               # so it may read pages without <main>/<article> (Columbus uses #content).
-              "place_map_link", "labelled_address_sections")
+              "place_map_link", "labelled_address_sections",
+              # An h1 with one address element beside it (City of Las Vegas has no <main>).
+              "heading_address")
 
 
 def read(raw, url, context, in_scope):

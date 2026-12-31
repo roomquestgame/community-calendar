@@ -231,6 +231,56 @@ PROFILES = {
             "Westerville", "Whitehall", "Worthington", "Ashville", "Galena", "Sunbury", "Blacklick")),
         "zip": re.compile(r"^43(?:0\d\d|1\d\d|2[0-3]\d)(?:-\d{4})?$"),
     },
+    # Reviewed 2026-12-30 (owner request: Las Vegas, Grand Rapids, Louisville
+    # and Orlando/Tampa in sequence). Henderson, North Las Vegas, Kent County,
+    # Louisville Metro Parks and Hillsborough County refuse the collector (403 or
+    # a challenge page); these profiles cover the park sites it may read.
+    # Las Vegas metro: Clark County. Every 891xx ZIP is the USPS town
+    # "Las Vegas", so a street-and-ZIP address there names its town.
+    "las-vegas-metro-nv": {
+        "state": "NV",
+        "towns": frozenset(name.casefold() for name in (
+            "Las Vegas", "North Las Vegas", "Henderson", "Boulder City", "Blue Diamond",
+            "Indian Springs", "Laughlin", "Logandale", "Overton", "Moapa", "Mesquite",
+            "Searchlight", "Sandy Valley", "Mount Charleston", "Bunkerville", "Goodsprings")),
+        "zip": re.compile(r"^89(?:0[0-4]\d|1[0-9]\d)(?:-\d{4})?$"),
+        "zip_towns": ((re.compile(r"^891\d\d$"), "Las Vegas"),),
+    },
+    # Grand Rapids metro: Kent and Ottawa counties (494xx-495xx, Kent's 493xx).
+    "grand-rapids-metro-mi": {
+        "state": "MI",
+        "towns": frozenset(name.casefold() for name in (
+            "Grand Rapids", "Wyoming", "Kentwood", "Walker", "Grandville", "East Grand Rapids",
+            "Rockford", "Cedar Springs", "Lowell", "Ada", "Byron Center", "Caledonia",
+            "Comstock Park", "Sparta", "Kent City", "Alto", "Belmont", "Grand Haven", "Holland",
+            "Zeeland", "Hudsonville", "Jenison", "Allendale", "Coopersville", "Spring Lake",
+            "West Olive", "Marne", "Nunica", "Conklin", "Ferrysburg", "Rockford")),
+        "zip": re.compile(r"^49(?:3[0-4]\d|4[0-6]\d|5\d\d)(?:-\d{4})?$"),
+    },
+    # Louisville metro: Jefferson County and Oldham County.
+    "louisville-metro-ky": {
+        "state": "KY",
+        "towns": frozenset(name.casefold() for name in (
+            "Louisville", "Jeffersontown", "St. Matthews", "Saint Matthews", "Shively",
+            "Prospect", "Fern Creek", "Fairdale", "Okolona", "Middletown", "Anchorage",
+            "Lyndon", "Pewee Valley", "Crestwood", "La Grange", "Goshen", "Buckner")),
+        "zip": re.compile(r"^40(?:0[1-7]\d|2[0-9]\d)(?:-\d{4})?$"),
+    },
+    # Orlando/Tampa: Orange, Hillsborough and Pinellas counties.
+    "orlando-tampa-fl": {
+        "state": "FL",
+        "towns": frozenset(name.casefold() for name in (
+            "Orlando", "Winter Park", "Apopka", "Ocoee", "Winter Garden", "Windermere",
+            "Maitland", "Gotha", "Oakland", "Zellwood", "Tampa", "Brandon", "Riverview",
+            "Plant City", "Temple Terrace", "Lutz", "Valrico", "Seffner", "Ruskin",
+            "Apollo Beach", "Clearwater", "Clearwater Beach", "St. Petersburg", "Saint Petersburg",
+            "Largo", "Pinellas Park", "Dunedin", "Tarpon Springs", "Palm Harbor",
+            "Safety Harbor", "Seminole", "Oldsmar", "Tierra Verde", "Gulfport",
+            "Treasure Island", "Madeira Beach", "St. Pete Beach", "Indian Rocks Beach",
+            "Belleair", "Belleair Bluffs", "Kenneth City", "South Pasadena", "Crystal Beach",
+            "Ozona", "Indian Shores", "Redington Shores", "Lealman")),
+        "zip": re.compile(r"^(?:32[78]\d\d|33[5-7]\d\d|346\d\d)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (
@@ -333,6 +383,17 @@ PROFILES = {
 
 def profile(context):
     return PROFILES.get(str(context.get("locality_key", "")).strip().casefold())
+
+
+def zip_town(context, postal):
+    """The one USPS town the profile names for ``postal`` (``zip_towns``), else None."""
+    found = profile(context)
+    if not found or not found["zip"].match(postal or ""):
+        return None
+    for pattern, town in found.get("zip_towns", ()):
+        if pattern.match(postal):
+            return town
+    return None
 
 
 def town_ok(context, town, state=None):
