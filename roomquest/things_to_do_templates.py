@@ -583,7 +583,7 @@ class HeadingAddress(Template):
     def records(self, page):
         soup = page.soup()
         root = soup.body or soup
-        for junk in root.select(", ".join(directory.STRIP)):
+        for junk in root.select(", ".join(directory.LAYOUT_STRIP)):
             junk.decompose()
         heading = root.find("h1")
         title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""

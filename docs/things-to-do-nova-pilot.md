@@ -543,4 +543,6 @@ Two reusable changes:
 page with no `<main>`/`<article>` and no structural reader is no longer dropped
 as unusable when it links to three or more of its own child pages (one more
 path segment under its own path, same host, outside header/footer/navigation).
-Those links are followed; the page itself yields no records.
+Those links are followed; the page itself yields no records. Both this and
+`heading_address` keep `<form>` elements, since ASP.NET/DNN sites (City of Las
+Vegas) wrap the whole page in one form.

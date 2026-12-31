@@ -18,12 +18,12 @@ NOPROFILE = ctx("", "Las Vegas", "NV", "https://www.lasvegasnevada.gov/")
 def heritage(address="908 N. Las Vegas Blvd., 89101"):
     # City of Las Vegas, as published 2026-12-30: no <main>, the h1 and the
     # address share a hero block; City Hall is in the footer.
-    return ("<html><body><header><a href='/'>Home</a></header>"
+    return ("<html><body><form id='Form' method='post'><header><a href='/'>Home</a></header>"
             "<div class='top-hero'><div class='interior-hero-info content-wrap'>"
             "<h1>Heritage Park</h1><p></p><div class='pt-2 location-info-wrap'>"
             f"<div class='address'>{address}</div><div class='hours'>7 a.m. – 11 p.m.</div>"
             "</div></div></div><div><p>This park features a desert garden.</p></div>"
-            "<footer>495 S. Main St. Las Vegas, NV 89101</footer></body></html>")
+            "<footer>495 S. Main St. Las Vegas, NV 89101</footer></form></body></html>")
 
 
 def test_heading_address_reads_a_street_and_zip_on_a_profiled_source():
@@ -71,10 +71,10 @@ def test_a_listing_without_main_follows_its_own_child_pages():
     from roomquest.things_to_do_extract import discover_links
     items = "".join(f"<li><a href='/Residents/Parks-Facilities/{n}'>{n.replace('-', ' ')}</a></li>"
                     for n in ("All-American-Park", "Aloha-Shores-Park", "Alyn-Beck-Park", "Angel-Park"))
-    raw = ("<html><body><nav><a href='/Residents/Parks-Facilities/Menu-Item'>Menu</a></nav>"
+    raw = ("<html><body><form id='Form' method='post'><nav><a href='/Residents/Parks-Facilities/Menu-Item'>Menu</a></nav>"
            "<div class='dnn'><h1>Parks &amp; Facilities</h1><ul>" + items + "</ul>"
            "<a href='/Residents/Parks-Facilities/Angel-Park/Map'>map</a><a href='/News'>News</a></div>"
-           "<footer>495 S. Main St. Las Vegas, NV 89101</footer></body></html>")
+           "<footer>495 S. Main St. Las Vegas, NV 89101</footer></form></body></html>")
     url = "https://www.lasvegasnevada.gov/Residents/Parks-Facilities"
     reading = read_page(raw, url, LV)
     assert reading.records == []
