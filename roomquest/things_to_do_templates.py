@@ -621,6 +621,66 @@ class HeadingAddress(Template):
         return [record]
 
 
+class AddressHeadingSection(Template):
+    """A place's own page with an "Address" section (2026-12-30, Ottawa County
+    Parks, MI): the ``h1`` names the place and an ``h2``-``h4`` heading reading
+    "Address", "Location" or "Park Address" is followed, before the next
+    heading, by the street and "Town, ST ZIP". A definition-list label works
+    the same way (Olmsted Parks Conservancy: ``<dt>Location</dt><dd>...</dd>``). Not tied to one site; it may
+    read pages without ``<main>`` (Divi pages have none). Exactly one such
+    section with one local address; header, footer and navigation are removed.
+    """
+    name = "address_heading_section"
+
+    def detect(self, page):
+        return "<h1" in page.raw and bool(re.search(r"<(?:h[2-4]|dt)[^>]*>\s*(?:<[^>]+>\s*)*(?:park |street )?(?:address|location)\s*:?\s*<", page.raw, re.I))
+
+    def records(self, page):
+        soup = page.soup()
+        root = soup.select_one("main, [role=main], article") or soup.body or soup
+        # The page heading may sit in a hero <header> (Olmsted Parks): read it first.
+        heading = root.find("h1") or soup.find("h1")
+        title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
+        for junk in root.select(", ".join(directory.LAYOUT_STRIP)):
+            junk.decompose()
+        if not place_title_ok(title, page.url) or LISTING_TITLE.search(title):
+            return []
+        found = []
+        for label in root.find_all(["h2", "h3", "h4", "dt"]):
+            if not ADDRESS_LABEL_TEXT.match(_clean(label.get_text(" "))):
+                continue
+            lines = []
+            if label.name == "dt":
+                # <dt>Location</dt><dd>Cherokee Park, 745 Cochran Hill Rd, Louisville, KY 40206</dd>
+                dd = label.find_next_sibling(["dd", "dt"])
+                if dd is not None and dd.name == "dd":
+                    lines = [x for x in (_clean(x) for x in dd.get_text("\n").splitlines()) if x]
+            for nxt in (() if label.name == "dt" else label.next_elements):
+                if getattr(nxt, "name", None) in ("h1", "h2", "h3", "h4", "h5", "h6"):
+                    break
+                if isinstance(nxt, str) and getattr(nxt, "name", None) is None and not label in nxt.parents:
+                    text = _clean(nxt)
+                    if text:
+                        lines.append(text)
+                    if len(lines) >= 4:
+                        break
+            where = directory.address("\n".join(lines), page.context, locality=localities.address_ok)
+            if where and where[0] not in {f[0] for f in found}:
+                found.append(where)
+        if len(found) != 1:
+            return []
+        location, quote = found[0]
+        url = canonical_url(page.url)
+        record = {"external_id": directory.url_identity(url), "title": title, "source_url": url,
+                  "extracted_from_url": url, "location_text": location,
+                  "source_key": page.context["source_key"], "evidence_level": "detail",
+                  "location_evidence": {"url": url, "method": "publisher_address_heading", "quote": quote}}
+        meta = soup.find("meta", attrs={"name": "description"})
+        if meta and _clean(meta.get("content", "")):
+            record["description"] = _clean(meta["content"])[:500]
+        return [record]
+
+
 MAX_SECTION_TITLE = 80
 ADDRESS_LABEL_TEXT = re.compile(r"^(?:physical |park |street |site |property )?address\s*:?$|^location\s*:?$", re.I)
 
@@ -1284,14 +1344,16 @@ class MapMarkerDirectory(Template):
 FAIRFAX_TEMPLATES = (ParkHub(), Directory(fairfax.ROOT, fairfax.EXCLUDE, fairfax.locality_ok),
                      NameTownList(fairfax.ROOT))
 GENERAL_TEMPLATES = (BrowardParkLocations(), SitefinityFacilityDirectory(), NextAccordionDirectory(), MapMarkerDirectory(), PalmBeachSharePoint(), JsonLdPlace(), HCardAddress(),
-                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), LabelledAddressSections(), HeadingAddress(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
+                     PlaceAddressSentence(), AddressTable(), PlaceAddressBlock(), PlaceMapLink(), LabelledAddressSections(), HeadingAddress(), AddressHeadingSection(), HtmlDetail(), Directory(), NameTownList(), CivicPlusSubpages())
 STRUCTURAL = ("hcard_address", "civicplus_subpages", "pbc_sharepoint", "sitefinity_facility_directory",
               "next_accordion_directory", "map_marker_directory",
               # Anchors on its own structure (an h1 plus exactly one map-link address),
               # so it may read pages without <main>/<article> (Columbus uses #content).
               "place_map_link", "labelled_address_sections",
               # An h1 with one address element beside it (City of Las Vegas has no <main>).
-              "heading_address")
+              "heading_address",
+              # An h1 plus one "Address" section heading (Ottawa County Parks, Divi, no <main>).
+              "address_heading_section")
 
 
 def read(raw, url, context, in_scope):

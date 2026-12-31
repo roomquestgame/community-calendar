@@ -546,3 +546,11 @@ path segment under its own path, same host, outside header/footer/navigation).
 Those links are followed; the page itself yields no records. Both this and
 `heading_address` keep `<form>` elements, since ASP.NET/DNN sites (City of Las
 Vegas) wrap the whole page in one form.
+
+**Address heading sections** (`address_heading_section`, structural). A place's
+`h1` plus exactly one section labelled "Address", "Location" or "Park Address":
+an `h2`-`h4` heading followed by the address (Ottawa County Parks, Divi pages
+without `<main>`), or a `<dt>` label with the address in its `<dd>` (Olmsted Parks
+Conservancy, whose `h1` sits in a hero `<header>`). Child-page links skip
+`feed`, `rss` and `page` paths. "All-American Park" is no longer taken for a
+listing title: "All"/"Our" start a listing only with a listing noun.
