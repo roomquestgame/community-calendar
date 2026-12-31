@@ -50,7 +50,7 @@ MAX_RECORDS = 40  # discovered links per page; activities use MAX_PAGE_RECORDS
 # evergreen-v21 is a one-hour Boston re-read, evergreen-v22 the next metro run.
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30', 'evergreen-v31', 'evergreen-v32', 'evergreen-v33', 'evergreen-v34'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30', 'evergreen-v31', 'evergreen-v32', 'evergreen-v33', 'evergreen-v34', 'evergreen-v35', 'evergreen-v36', 'evergreen-v37', 'evergreen-v38', 'evergreen-v39', 'evergreen-v40'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5

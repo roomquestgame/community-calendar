@@ -22,6 +22,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
+from roomquest import things_to_do_localities as localities
 from roomquest.things_to_do_search import canonical_url
 
 from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
@@ -136,12 +137,57 @@ def address(text, context, locality=None):
             continue
         key = (_clean(m["street"]).rstrip(","), _clean(m["city"]), state, m["zip"])
         found[key] = _clean(m.group(0))
+    if not found:
+        return short_address(text, context)
     if len(found) != 1:
         return None
     (street, city, state, postal), quote = found.popitem()
     if not locality(city, state, postal, context):
         return None
     return f"{street}, {city}, {state} {postal}", quote
+
+
+# Short local addresses (2026-12-30, Las Vegas / Grand Rapids / Orlando): city
+# sites often print only part of an address. Read only for sources with a
+# reviewed locality profile, and only when the page has no full address:
+#   "2230 Eastern Ave NE, Grand Rapids, Michigan United States of America"
+#       (no ZIP: the town must be on the profile's list, in its state);
+#   "512 East Washington Street, Orlando 32801" (no state: listed town + profile ZIP);
+#   "908 N. Las Vegas Blvd., 89101" (street and ZIP: the profile's ``zip_towns``
+#       names the one USPS town for that ZIP range).
+_SEG_END = r"(?=\s*(?:$|[|\n;]))"
+_STREET = r"(?<![\w-])(?P<street>" + HOUSE_NUMBER + r"[ \t]+[A-Za-z0-9 .'’#-]{2,80}?)\s*,\s*"
+SHORT_NO_ZIP = re.compile(_STREET + r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)\s*,\s*"
+                          r"(?P<state>[A-Za-z]{2}|[A-Za-z][A-Za-z ]{3,19}?)"
+                          r"(?:\s+(?:United States(?: of America)?|USA|U\.S\.A\.?))?\.?" + _SEG_END)
+SHORT_NO_STATE = re.compile(_STREET + r"(?P<city>[A-Za-z][A-Za-z .'-]{1,40}?)[ \t]+(?P<zip>\d{5})(?:-\d{4})?" + _SEG_END)
+SHORT_ZIP_ONLY = re.compile(_STREET + r"(?P<zip>\d{5})(?:-\d{4})?" + _SEG_END)
+
+
+def short_address(text, context):
+    """(location_text, quote) for one short local address on a profiled source."""
+    profile = localities.profile(context)
+    if not profile:
+        return None
+    text = drop_route_alias(text).replace("\xa0", " ")
+    state_code = profile["state"]
+    found = {}
+    for m in SHORT_NO_ZIP.finditer(text):
+        city = _clean(m["city"])
+        if _state(m["state"]) == state_code and city.casefold() in profile["towns"]:
+            found[(_clean(m["street"]).rstrip(","), city.title() if city.islower() else city, "")] = _clean(m.group(0))
+    for m in SHORT_NO_STATE.finditer(text):
+        city = _clean(m["city"])
+        if city.casefold() in profile["towns"] and profile["zip"].match(m["zip"]):
+            found[(_clean(m["street"]).rstrip(","), city, m["zip"])] = _clean(m.group(0))
+    for m in SHORT_ZIP_ONLY.finditer(text):
+        town = localities.zip_town(context, m["zip"])
+        if town:
+            found[(_clean(m["street"]).rstrip(","), town, m["zip"])] = _clean(m.group(0))
+    if len(found) != 1:
+        return None
+    (street, city, postal), quote = found.popitem()
+    return (f"{street}, {city}, {state_code} {postal}".rstrip(), quote)
 
 
 def _root(soup, selector=None, exclude=()):

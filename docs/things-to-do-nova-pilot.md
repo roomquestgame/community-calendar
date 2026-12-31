@@ -517,3 +517,24 @@ Versions `evergreen-v31` to `evergreen-v34` added.
 * A directory card that already gives a place's own page and a street address
   is a complete activity: its own page is not queued (`covered_links`), so
   detail pages are fetched only for places a listing does not finish.
+
+## Short local addresses and heading addresses (2026-12-30)
+
+Owner request: process Las Vegas, Grand Rapids, Louisville and Orlando/Tampa in
+sequence. New locality profiles: `las-vegas-metro-nv`, `grand-rapids-metro-mi`,
+`louisville-metro-ky`, `orlando-tampa-fl`. Henderson, North Las Vegas, Kent
+County Parks, Louisville Metro Parks (louisvilleky.gov) and Kentwood refused the
+collector (403, challenge page or bad request); they are not read.
+
+Two reusable changes:
+
+* **Short local addresses** (`directory.short_address`). When a page has no full
+  address and the source has a reviewed profile, three shorter shapes are read:
+  "street, Town, State" with no ZIP (town on the profile list, profile state;
+  a trailing "United States of America" is allowed), "street, Town ZIP" with no
+  state (listed town, profile ZIP) and "street, ZIP" (the profile's `zip_towns`
+  must name the single USPS town for that ZIP range, e.g. 891xx → Las Vegas).
+  Exactly one distinct short address must be present; a full address always wins.
+* **Heading address** (`heading_address`, structural). A place's `h1` with
+  exactly one address element (`<address>` or an address class) within three
+  levels of it, so pages without `<main>` (City of Las Vegas) can be read.
