@@ -56,7 +56,11 @@ def read_page(raw, url, context):
 
 
 def parse_page(raw, url, context):
-    return read_page(raw, url, context).records
+    reading = read_page(raw, url, context)
+    # Record continuation: the worker reads this after parsing and reports it.
+    if isinstance(context, dict) and reading.next_offset is not None:
+        context["_next_record_offset"] = reading.next_offset
+    return reading.records
 
 
 # Links reported from one page. The database admits at most 80 new pages per

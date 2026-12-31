@@ -16,6 +16,12 @@ import re
 # 150 records are 9 stage batches and a finish; the database allows 10 stages.
 MAX_PAGE_RECORDS = 150
 FINISH_BATCH = 15
+# Record continuation (owner request 2026-12-31, Austin's ~380-park table): a
+# reader may find up to READ_LIMIT records on one page. Each claim saves the
+# next MAX_PAGE_RECORDS of them, in page order, and reports where the next
+# slice starts; the database keeps that offset on the page and queues it again
+# at once, so a long one-page directory is read in slices across claims.
+READ_LIMIT = 3000
 
 PLACE = re.compile(r"\b(park|parks|garden|gardens|nature center|center|centre|farm|preserve|museum|"
                    r"library|sportsplex|complex|fields?|lake|plantation|estate|store|area|"

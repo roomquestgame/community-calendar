@@ -584,3 +584,17 @@ New profiles: `twin-cities-mn`, `kansas-city-metro-ks`, `cincinnati-metro-oh`,
 * Address tables: the header may be any of the first five rows (Austin opens
   each letter group with a letter row and repeats "Park Name | Address"), and a
   cell holding a full local address is used as is, with its own town.
+
+## Record continuation for long one-page directories (2026-12-31)
+
+Owner request (Austin review): read past the 150-records-per-page limit.
+
+A reader may now find up to `READ_LIMIT` (3,000) records on one page. Each
+claim still saves `MAX_PAGE_RECORDS` (150) of them, in page order, then reports
+`next_record_offset`. The database keeps that offset on the page
+(`things_to_do_pilot_pages.record_offset`), queues the page again at once and
+skips its unchanged-content shortcut while an offset is set, so the next claim
+saves the next slice. The last slice reports no offset and the page goes back
+to its normal refresh. Every reader inherits this: it applies to any long table,
+card list or directory, not to one site. The window's own caps (new activities,
+attempts) still bound a run; a page left mid-way continues in the next window.
