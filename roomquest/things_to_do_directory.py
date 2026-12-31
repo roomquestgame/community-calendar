@@ -392,7 +392,7 @@ def child_links(raw, page_url, context, *, in_scope=None):
             continue
         there = urlsplit(target)
         rest = there.path.casefold()[len(base):].strip("/") if there.path.casefold().startswith(base) else ""
-        if (there.netloc != here.netloc or not rest or "/" in rest or there.query
+        if (there.netloc != here.netloc or not rest or "/" in rest or there.query or rest in ("feed", "rss", "page")
                 or ASSET.search(there.path) or (in_scope is not None and not in_scope(target, context))):
             continue
         out.append(target)

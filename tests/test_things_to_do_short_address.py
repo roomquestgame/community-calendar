@@ -91,3 +91,31 @@ def test_a_place_named_all_something_is_not_a_listing():
     page = heritage("1551 S. Buffalo Drive, 89117").replace("Heritage Park", "All-American Park")
     reading = read_page(page, "https://www.lasvegasnevada.gov/Residents/Parks-Facilities/All-American-Park", LV)
     assert [r["title"] for r in reading.records] == ["All-American Park"]
+
+
+def test_address_heading_section_reads_one_address_section_without_main():
+    gr = ctx("grand-rapids-metro-mi", "Grand Haven", "MI", "https://miottawa.org/park-locations/")
+    raw = ("<html><body><header><a href='/'>Ottawa County</a></header><div id='page-container'>"
+           "<h1>Hager Park</h1><a href='/HagerParkMap.pdf'>Park Map</a>"
+           "<div><h2>Address</h2><p>8134 28th Avenue<br />Jenison, MI 49428<br /><a href='https://goo.gl/maps/x'>Directions</a></p></div>"
+           "<div><h2>Hours</h2><p>7 a.m. to sunset</p></div>"
+           "<h2>Contact Us</h2><h3>Administration</h3><p>12220 Fillmore St<br/>West Olive, MI 49460</p></div>"
+           "<footer>12220 Fillmore St, West Olive, MI 49460</footer></body></html>")
+    reading = read_page(raw, "https://miottawa.org/park-locations/hager-park/", gr)
+    assert reading.template == "address_heading_section"
+    [record] = reading.records
+    assert (record["title"], record["location_text"]) == ("Hager Park", "8134 28th Avenue, Jenison, MI 49428")
+
+
+def test_address_heading_section_reads_a_definition_list_location():
+    lou = ctx("louisville-metro-ky", "Louisville", "KY", "https://www.olmstedparks.org/park/")
+    raw = ("<html><body><main><header class='hero'><h1>Cherokee Park</h1></header>"
+           "<div class='single-park-info'><dl><dt><span></span>Location</dt>"
+           "<dd>Cherokee Park, 745 Cochran Hill Rd, Louisville, KY 40206</dd>"
+           "<dt>Hours</dt><dd>6 am - 11 pm</dd></dl></div>"
+           "<section><h2>Other parks</h2><p>Iroquois Park, 5216 New Cut Rd, Louisville, KY 40214</p></section>"
+           "</main></body></html>")
+    reading = read_page(raw, "https://www.olmstedparks.org/park/cherokee-park/", lou)
+    assert reading.template == "address_heading_section"
+    assert [(r["title"], r["location_text"]) for r in reading.records] == [
+        ("Cherokee Park", "745 Cochran Hill Rd, Louisville, KY 40206")]
