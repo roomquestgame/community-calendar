@@ -77,6 +77,9 @@ PAGE_PATH = re.compile(r"/page/(\d{1,3})/?$")
 STRIP = ("nav", "header", "footer", "aside", "script", "style", "noscript", "form", "iframe",
          "[role=navigation]", "[role=banner]", "[role=contentinfo]", ".breadcrumb",
          ".breadcrumbs", "#breadcrumbs", ".skip-link", ".pagination", ".pager")
+# ASP.NET/DNN sites (City of Las Vegas) wrap the whole page in one <form>;
+# readers that work without <main> keep forms and remove only layout chrome.
+LAYOUT_STRIP = tuple(x for x in STRIP if x != "form")
 ACCORDION = ".accordion-item, .accordion__item, .collapsible-item, .panel.panel-default"
 
 
@@ -378,7 +381,7 @@ def child_links(raw, page_url, context, *, in_scope=None):
     """
     soup = BeautifulSoup(raw, "html.parser")
     body = soup.body or soup
-    for junk in body.select(", ".join(STRIP)):
+    for junk in body.select(", ".join(LAYOUT_STRIP)):
         junk.decompose()
     here = urlsplit(page_url)
     base = here.path.rstrip("/").casefold() + "/"
