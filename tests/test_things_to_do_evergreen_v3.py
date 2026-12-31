@@ -39,7 +39,7 @@ def page(body, extra_head=''):
 
 
 def directory_page():
-    cards = ''.join(card(i, address=i < 10) for i in range(90))
+    cards = ''.join(card(i, address=i < 10) for i in range(160))
     return page(f'<div class="grid">{cards}</div>')
 
 
@@ -51,7 +51,7 @@ def test_card_directory_yields_addressed_records_and_detail_leads():
     assert records[0]['location_evidence']['method'] == 'listing_card_address'
     assert all(r['extracted_from_url'] == URL and r['evidence_level'] == 'listing' for r in records)
     leads = discover_links(raw, URL, CTX)
-    assert leads == [f'{SITE}/parks/park-{i}' for i in range(80)]
+    assert leads == [f'{SITE}/parks/park-{i}' for i in range(150)]
     assert not any(link.endswith(('/parks/hq', '/parks/park-footer', '/parks/home')) for link in leads)
 
 
@@ -288,7 +288,7 @@ def test_v3_worker_sends_records_leads_and_index_pages():
     result, [payload] = run(raw)
     assert result['outcome'] == 'success'
     # 2026-12-26: the 10 complete listing cards do not queue their own pages.
-    assert len(payload['activities']) == 10 and len(payload['discovered_urls']) == 70
+    assert len(payload['activities']) == 10 and len(payload['discovered_urls']) == 140
     assert not {a['source_url'] for a in payload['activities']} & set(payload['discovered_urls'])
     assert payload['discovered_index_urls'] == [URL + '?page=2']
 

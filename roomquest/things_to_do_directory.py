@@ -27,7 +27,7 @@ from roomquest.things_to_do_search import canonical_url
 
 from roomquest.things_to_do_records import HOUSE_NUMBER, MAX_PAGE_RECORDS as MAX_RECORDS, drop_route_alias
 
-MAX_LEADS = 80  # 2026-12-31 owner: page cap 80 (was 40)
+MAX_LEADS = 150  # links reported per page; the window admits at most 80 new pages
 MAX_INDEX = 5  # next-page links reported per page; the database allows 15 index pages per source
 MAX_CARD_TEXT = 1500
 # A place named "... Reservation" (Blue Mountain Reservation, Ward Pound Ridge

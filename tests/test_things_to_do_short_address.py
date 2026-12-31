@@ -131,3 +131,18 @@ def test_opencities_list_view_pages_are_index_pages():
     from urllib.parse import parse_qsl, urlsplit
     assert [dict(parse_qsl(urlsplit(p).query)) for p in pages] == [
         {"dlv_OC CL Public Directory": "(pageindex=2)"}, {"dlv_OC CL Public Directory": "(pageindex=3)"}]
+
+
+def test_address_table_finds_a_repeated_header_and_reads_full_addresses():
+    atx = ctx("austin-metro-tx", "Austin", "TX", "https://www.austintexas.gov/parks/")
+    rows = "".join(f"<tr><td>&nbsp;</td><td>{n}</td><td>{a}</td><td>1.0</td></tr>" for n, a in (
+        ("A.B. Dittmar Neighborhood Park", "1009 W Dittmar Rd., Austin, Texas 78748"),
+        ("Adams-Hemphill Neighborhood Park", "201 W 30th St., Austin, Texas 78705"),
+        ("Agave Neighborhood Park", "5900 Sendero Hills Parkway")))
+    raw = ("<html><body><main><table><tr><td>&nbsp;</td><td>A</td><td>&nbsp;</td><td>&nbsp;</td></tr>"
+           "<tr><td>&nbsp;</td><td><strong>Park Name</strong></td><td><strong>Address</strong></td><td>Acres</td></tr>"
+           + rows + "</table></main></body></html>")
+    reading = read_page(raw, "https://www.austintexas.gov/parks/park-directory", atx)
+    assert reading.template == "address_table"
+    assert [r["location_text"] for r in reading.records] == [
+        "1009 W Dittmar Rd., Austin, TX 78748", "201 W 30th St., Austin, TX 78705", "5900 Sendero Hills Parkway, Austin, TX"]

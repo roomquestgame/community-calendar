@@ -568,3 +568,19 @@ Owner request: raise the page cap to 80 and read several pages per wake.
   4-5 pages per 5 minutes instead of one.
 * OpenCities list views (City of Orlando) page with `?dlv_<list>=(pageindex=N)`;
   those links are now index pages.
+
+## Four-metro batch 2 (2026-12-31)
+
+Owner request: Minneapolis-St. Paul, Kansas City, Nashville and Austin.
+KC Parks (kcparks.org) refuses the collector, so Kansas City reads Johnson
+County Park & Recreation (KS). Nashville's park pages give no park address, so
+Cincinnati (Great Parks of Hamilton County, seeded park pages) replaces it.
+New profiles: `twin-cities-mn`, `kansas-city-metro-ks`, `cincinnati-metro-oh`,
+`austin-metro-tx`.
+
+* Links per page: a page reports up to 150 links; the window still admits at
+  most 80 new pages, and links already known do not count, so unread pages are
+  no longer crowded out (Las Vegas re-read).
+* Address tables: the header may be any of the first five rows (Austin opens
+  each letter group with a letter row and repeats "Park Name | Address"), and a
+  cell holding a full local address is used as is, with its own town.

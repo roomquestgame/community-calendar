@@ -368,8 +368,13 @@ class AddressTable(Template):
         city = _clean(str(page.context.get("city", "")))
         rows = []
         for table in root.find_all("table"):
-            heads = [_clean(th.get_text(" ")) for th in table.select("thead th")] or \
-                [_clean(c.get_text(" ")) for c in (table.find("tr") or soup.new_tag("tr")).find_all(["th", "td"])]
+            # The header is the thead, or the first of the table's first rows whose
+            # cells name the place and address columns. Austin (2026-12-31) opens
+            # each letter group with a "B" row and repeats "Park Name | Address".
+            candidates = [[_clean(th.get_text(" ")) for th in table.select("thead th")]] if table.select("thead th") else []
+            candidates += [[_clean(c.get_text(" ")) for c in tr.find_all(["th", "td"])] for tr in table.find_all("tr")[:5]]
+            heads = next((h for h in candidates if any(TABLE_NAME_HEAD.match(x) for x in h)
+                          and any(TABLE_ADDRESS_HEAD.match(x) for x in h)), [])
             name_i = next((i for i, h in enumerate(heads) if TABLE_NAME_HEAD.match(h)), None)
             addr_i = next((i for i, h in enumerate(heads) if TABLE_ADDRESS_HEAD.match(h)), None)
             if name_i is None or addr_i is None:
@@ -385,8 +390,12 @@ class AddressTable(Template):
         out, ids = [], set()
         for name_cell, street, notes in rows:
             title = _clean(name_cell.get_text(" "))
-            if (not title or not ACTIVITY.search(title) or SUBAREA.search(title) or not TABLE_STREET.match(street)
-                    or len(TABLE_NUMBER.findall(street)) > 1):
+            # A cell may hold the full address ("14501 Lippincott St. Austin, Texas 78725");
+            # then its own town is used, checked against the profile.
+            full = directory.address(street, page.context, locality=localities.address_ok) if street else None
+            if (not title or TABLE_NAME_HEAD.match(title) or not ACTIVITY.search(title) or SUBAREA.search(title)
+                    or not (full or TABLE_STREET.match(street))
+                    or (not full and len(TABLE_NUMBER.findall(street)) > 1)):
                 continue
             link = name_cell.find("a", href=True)
             target = directory.crawl_url(link["href"], page.url) if link else None
@@ -398,7 +407,8 @@ class AddressTable(Template):
                 continue
             ids.add(identity)
             record = {"external_id": identity, "title": title[:300], "source_url": source,
-                      "extracted_from_url": page.url, "location_text": f"{street.rstrip('.')}, {city}, {state}",
+                      "extracted_from_url": page.url,
+                      "location_text": full[0] if full else f"{street.rstrip('.')}, {city}, {state}",
                       "source_key": page.context["source_key"], "evidence_level": "listing",
                       "location_evidence": {"url": page.url, "method": "listing_address_table",
                                             "quote": f"{title} | {street}"}}

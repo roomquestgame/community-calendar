@@ -29,7 +29,7 @@ PARKS = frozenset({
 HOST = "www.novaparks.com"
 PARENT_EVIDENCE_PARK = "meadowlark-botanical-gardens"
 PARENT_EVIDENCE_URL = "https://" + HOST + "/parks/" + PARENT_EVIDENCE_PARK
-MAX_RECORDS = 80  # discovered links per page (owner 2026-12-31: was 40); activities use MAX_PAGE_RECORDS
+MAX_RECORDS = 150  # discovered links per page; at most 80 new pages are admitted per window; activities use MAX_PAGE_RECORDS
 # Database-owned autonomous policies. evergreen-v1 is the finished canary;
 # evergreen-v2 is the owner-approved successor (2026-11-22); evergreen-v3 adds
 # directory extraction, the daily robots cache and pause refunds (2026-11-30);
@@ -50,7 +50,7 @@ MAX_RECORDS = 80  # discovered links per page (owner 2026-12-31: was 40); activi
 # evergreen-v21 is a one-hour Boston re-read, evergreen-v22 the next metro run.
 AUTONOMOUS_POLICIES = frozenset({'evergreen-v1', 'evergreen-v2', 'evergreen-v3', 'evergreen-v4',
                                  'evergreen-v5', 'evergreen-v6', 'evergreen-v7',
-                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30', 'evergreen-v31', 'evergreen-v32', 'evergreen-v33', 'evergreen-v34', 'evergreen-v35', 'evergreen-v36', 'evergreen-v37', 'evergreen-v38', 'evergreen-v39', 'evergreen-v40'})
+                                 'evergreen-v8', 'evergreen-v9', 'evergreen-v10', 'evergreen-v11', 'evergreen-v12', 'evergreen-v13', 'evergreen-v14', 'evergreen-v15', 'evergreen-v16', 'evergreen-v17', 'evergreen-v18', 'evergreen-v19', 'evergreen-v20', 'evergreen-v21', 'evergreen-v22', 'evergreen-v23', 'evergreen-v24', 'evergreen-v25', 'evergreen-v26', 'evergreen-v27', 'evergreen-v28', 'evergreen-v29', 'evergreen-v30', 'evergreen-v31', 'evergreen-v32', 'evergreen-v33', 'evergreen-v34', 'evergreen-v35', 'evergreen-v36', 'evergreen-v37', 'evergreen-v38', 'evergreen-v39', 'evergreen-v40', 'evergreen-v41', 'evergreen-v42', 'evergreen-v43', 'evergreen-v44', 'evergreen-v45', 'evergreen-v46'})
 MAX_INDEX_URLS = 5
 ROBOTS_DETAILS = frozenset({'access_http_401', 'access_http_403', 'path_disallowed'})
 MAX_CLAIM_SECONDS = 1.5
