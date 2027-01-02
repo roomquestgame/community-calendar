@@ -333,6 +333,49 @@ PROFILES = {
             "Lago Vista", "Jonestown", "Manchaca", "Buda", "Kyle", "Dripping Springs", "Spicewood")),
         "zip": re.compile(r"^78(?:6\d\d|7\d\d)(?:-\d{4})?$"),
     },
+    # Reviewed 2027-01-01 (owner request: the next four metros, batch 3).
+    # Portland metro: Multnomah, Washington and Clackamas counties (970xx-972xx).
+    "portland-metro-or": {
+        "state": "OR",
+        "towns": frozenset(name.casefold() for name in (
+            "Portland", "Gresham", "Troutdale", "Fairview", "Wood Village", "Maywood Park",
+            "Beaverton", "Hillsboro", "Tigard", "Tualatin", "Lake Oswego", "Milwaukie",
+            "West Linn", "Oregon City", "Happy Valley", "Clackamas", "Sherwood", "Forest Grove",
+            "Cornelius", "Wilsonville", "Gladstone", "Boring", "Corbett", "Damascus")),
+        "zip": re.compile(r"^97(?:0[0-9]\d|1\d\d|2[0-2]\d)(?:-\d{4})?$"),
+    },
+    # Seattle metro: King County (980xx-981xx).
+    "seattle-metro-wa": {
+        "state": "WA",
+        "towns": frozenset(name.casefold() for name in (
+            "Seattle", "Bellevue", "Kent", "Renton", "Federal Way", "Kirkland", "Redmond",
+            "Auburn", "Shoreline", "Burien", "Sammamish", "Issaquah", "Bothell", "SeaTac",
+            "Tukwila", "Des Moines", "Lake Forest Park", "Mercer Island", "Kenmore",
+            "Woodinville", "Newcastle", "Normandy Park", "Maple Valley", "Covington",
+            "Snoqualmie", "North Bend", "Vashon", "Enumclaw", "Duvall", "Carnation")),
+        "zip": re.compile(r"^98[01]\d\d(?:-\d{4})?$"),
+    },
+    # Albuquerque metro: Bernalillo and Sandoval towns next to the city (870xx-871xx).
+    # The city's park table gives quadrant streets ("9709 Layton NE") with no town.
+    "albuquerque-metro-nm": {
+        "state": "NM",
+        "towns": frozenset(name.casefold() for name in (
+            "Albuquerque", "Rio Rancho", "Corrales", "Los Ranchos de Albuquerque", "Tijeras",
+            "Bosque Farms", "Los Lunas", "Placitas", "Bernalillo", "Cedar Crest", "Sandia Park")),
+        "zip": re.compile(r"^87(?:0[0-6]\d|1[0-9]\d)(?:-\d{4})?$"),
+    },
+    # San Antonio metro: Bexar County (782xx) and its suburban ZIPs.
+    "san-antonio-metro-tx": {
+        "state": "TX",
+        "towns": frozenset(name.casefold() for name in (
+            "San Antonio", "Alamo Heights", "Converse", "Helotes", "Kirby", "Leon Valley",
+            "Live Oak", "Universal City", "Schertz", "Selma", "Windcrest", "Terrell Hills",
+            "Olmos Park", "Castle Hills", "Shavano Park", "Balcones Heights", "China Grove",
+            "Saint Hedwig", "St. Hedwig", "Von Ormy", "Elmendorf", "Somerset", "Hill Country Village",
+            "Hollywood Park", "Fair Oaks Ranch", "Cibolo", "Boerne")),
+        "zip": re.compile(r"^(?:782\d\d|7800[56]|78015|78023|78069|78073|78101|78108|78109|78112"
+                          r"|78148|78150|78152|78154)(?:-\d{4})?$"),
+    },
     "hampton-roads-va": {
         "state": "VA",
         "towns": frozenset(name.casefold() for name in (

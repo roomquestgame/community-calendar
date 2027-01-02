@@ -48,6 +48,7 @@ def _nodes(value, depth=0):
 def read_page(raw, url, context):
     """Records plus the template that produced them (EVE-219 registry)."""
     from roomquest import things_to_do_templates as templates
+    raw = directory.apply_base(raw, url)
     reading = templates.read(raw, url, context, in_scope)
     if (not reading.records and not fairfax.applies(url, context)
             and directory.client_only_accordion(raw) and not discover_links(raw, url, context)):
@@ -70,6 +71,7 @@ MAX_LINKS = 150
 
 
 def discover_links(raw, url, context):
+    raw = directory.apply_base(raw, url)
     if in_scope(url, context) and fairfax.applies(url, context):
         found = directory.leads(raw, url, context, root_selector=fairfax.ROOT,
                                 exclude=fairfax.EXCLUDE, in_scope=in_scope)
@@ -134,4 +136,5 @@ def index_links(raw, url, context):
     """Following pages of the same directory; the database caps them per source."""
     if not in_scope(url, context) or len(raw.encode()) > 1_500_000:
         raise ValueError("invalid_activity_scope")
+    raw = directory.apply_base(raw, url)
     return directory.index_links(raw, url, context, in_scope=in_scope)
