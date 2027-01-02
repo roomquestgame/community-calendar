@@ -336,7 +336,11 @@ TABLE_NOTES_HEAD = re.compile(r"facilit|amenit|features", re.I)
 TABLE_STREET = re.compile(
     r"^" + HOUSE_NUMBER + r"\s+(?:[A-Za-z0-9.'’-]+\s+){0,5}?"
     r"(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Lane|Ln|Way|Parkway|Pkwy|Court|Ct"
-    r"|Highway|Hwy|Place|Pl|Circle|Cir|Terrace|Ter|Square|Sq|Row|Wharf|Plaza|Pike|Turnpike)\.?$", re.I)
+    r"|Highway|Hwy|Place|Pl|Circle|Cir|Terrace|Ter|Square|Sq|Row|Wharf|Plaza|Pike|Turnpike)\.?"
+    # Quadrant cities (2027-01-01, Albuquerque: "9709 Layton NE") print the
+    # street name and quadrant without a suffix; a suffix may still come first.
+    r"(?:\s+(?:NE|NW|SE|SW))?$"
+    r"|^" + HOUSE_NUMBER + r"\s+(?:[A-Za-z0-9.'’-]+\s+){1,5}?(?:NE|NW|SE|SW)$", re.I)
 
 # A house number: a word of digits, a range such as 95-111, or 19P. A cell with
 # two ("420 West Street 260 West Street") names two places, so it is skipped.
@@ -385,7 +389,9 @@ class AddressTable(Template):
             notes_i = next((i for i, h in enumerate(heads) if TABLE_NOTES_HEAD.search(h)), None)
             body = table.find("tbody") or table
             for tr in body.find_all("tr"):
-                cells = tr.find_all("td")
+                # A row may name its place in a row header (``<th scope="row">``,
+                # 2027-01-01 Albuquerque); header and data cells share the columns.
+                cells = tr.find_all(["th", "td"]) if tr.find("td") else []
                 if len(cells) <= max(name_i, addr_i):
                     continue
                 rows.append((cells[name_i], drop_route_alias(_clean(cells[addr_i].get_text(" "))),
@@ -600,8 +606,15 @@ class HeadingAddress(Template):
     def records(self, page):
         soup = page.soup()
         root = soup.body or soup
+        # The page's own title header (``<header><h1>Park</h1></header>`` inside
+        # a hero, 2027-01-01 Seattle) is kept when it holds no navigation; the
+        # site banner and other layout chrome are still removed.
+        first = root.find("h1")
+        keep = {id(p) for p in (first.parents if first else ()) if p.name == "header"
+                and not p.find(["nav", "ul", "form"]) and not p.find(attrs={"role": "navigation"})}
         for junk in root.select(", ".join(directory.LAYOUT_STRIP)):
-            junk.decompose()
+            if id(junk) not in keep and not any(id(p) in keep for p in junk.parents):
+                junk.decompose()
         heading = root.find("h1")
         title = _clean(heading.get_text(" "))[:300].rstrip(" -–—,:") if heading else ""
         if not place_title_ok(title, page.url) or LISTING_TITLE.search(title):
@@ -616,6 +629,18 @@ class HeadingAddress(Template):
             nodes = [n for n in nodes if not any(p in nodes for p in n.parents)]
             if nodes:
                 break
+            # A hero block followed by its own address strip (2027-01-01, Seattle
+            # Parks: ``<div class="banner"><h1>..</h1></div><section class=
+            # "locationDetail"><address>..``): the next sibling, when it holds
+            # no heading and is not the main content, belongs to the hero.
+            strip = block.find_next_sibling(True)
+            if (strip is not None and strip.name not in ("main", "article")
+                    and not strip.find(["h1", "h2", "main", "article"])):
+                nodes = [n for n in [strip] + strip.find_all(True) if n.name == "address" or any(
+                    ADDRESS_CLASS.search(c) for c in (n.get("class") or []))]
+                nodes = [n for n in nodes if not any(p in nodes for p in n.parents)]
+                if nodes:
+                    break
         if len(nodes) != 1 or nodes[0].select_one("time[datetime]"):
             return []
         lines = [x for x in (_clean(x) for x in nodes[0].get_text("\n").splitlines()) if x]

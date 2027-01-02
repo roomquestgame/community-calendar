@@ -598,3 +598,21 @@ saves the next slice. The last slice reports no offset and the page goes back
 to its normal refresh. Every reader inherits this: it applies to any long table,
 card list or directory, not to one site. The window's own caps (new activities,
 attempts) still bound a run; a page left mid-way continues in the next window.
+
+## Batch 3 readers and profiles (2027-01-01)
+
+Owner request: process the next four metros (Portland OR, Albuquerque NM,
+Seattle WA, San Antonio TX). New locality profiles: `portland-metro-or`,
+`seattle-metro-wa`, `albuquerque-metro-nm`, `san-antonio-metro-tx`; policy
+versions up to `evergreen-v54`. Reader changes, none tied to one site:
+
+* Document base: a same-host `<base href>` is honoured before any reader or
+  link finder runs, so relative links resolve as in a browser (Seattle's
+  `<base href="/">` had produced `/parks/parks/parks/...`). A base on another
+  host is ignored.
+* Hero title headers: the heading-address reader keeps a `<header>` that holds
+  the page's `h1` and no navigation, and also reads an address strip that is
+  the hero block's next sibling (Seattle's `locationDetail` section).
+* Address tables: a row may name its place in a row header (`<th scope="row">`),
+  and quadrant streets without a suffix ("9709 Layton NE") count as one street
+  (Albuquerque's park address table).

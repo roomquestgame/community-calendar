@@ -99,6 +99,29 @@ def crawl_url(href, base):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
+# A document base (2027-01-01, Seattle Parks): ``<base href="/">`` makes the
+# relative link "parks/parks/12th-ave-square-park" resolve against the site
+# root, not the page's folder. Only a same-host base is honoured; the page's
+# relative links are rewritten against it and the tag removed, so every reader
+# resolves links as a browser would.
+BASE_TAG = re.compile(r"<base\b[^>]*\bhref\s*=\s*([\"'])(?P<href>[^\"'<>]*)\1[^>]*>", re.I)
+RELATIVE_HREF = re.compile(r"(\bhref\s*=\s*)([\"'])(?P<href>(?![a-z][a-z0-9+.-]*:|/|#)[^\"'<>]*)\2", re.I)
+
+
+def apply_base(raw, url):
+    if not isinstance(raw, str) or "<base" not in raw[:200_000].lower():
+        return raw
+    match = BASE_TAG.search(raw[:200_000])
+    if not match:
+        return raw
+    base = urljoin(url, match["href"].strip())
+    if urlsplit(base).scheme not in ("http", "https") or urlsplit(base).netloc.lower() != urlsplit(url).netloc.lower():
+        return raw
+    head, rest = raw[:match.start()], raw[match.end():]
+    rest = RELATIVE_HREF.sub(lambda m: f"{m.group(1)}{m.group(2)}{urljoin(base, m['href'].strip())}{m.group(2)}", rest)
+    return head + rest
+
+
 def norm_title(value):
     value = " ".join(str(value).replace("\xa0", " ").split())
     value = re.sub(r"\s+location$", "", value, flags=re.I)
