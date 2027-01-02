@@ -64,3 +64,30 @@ def test_row_header_table_with_quadrant_streets():
     assert reading.template == "address_table"
     assert [r["location_text"] for r in reading.records] == [
         "9709 Layton NE, Albuquerque, NM", "1100 Bataan SW, Albuquerque, NM", "4200 Hannette NE, Albuquerque, NM"]
+
+
+def test_blocked_redirect_reports_its_location():
+    # Portland Parks 2027-01-01: /parks/find-park answers 301 -> /parks/search.
+    # The worker never follows it; it reports the address so the database can
+    # admit it as a separate, robots-checked page.
+    from contextlib import ExitStack
+    from unittest.mock import Mock, patch
+    import pytest
+    from roomquest import preview_worker as w
+    response = Mock(status_code=301, encoding="utf-8")
+    response.headers = {"Location": "/parks/search", "Content-Type": "text/html"}
+    session = Mock()
+    session.__enter__ = Mock(return_value=session)
+    session.__exit__ = Mock(return_value=False)
+    session.get.return_value = response
+    patches = [patch.object(w.requests, "Session", return_value=session), patch.object(w, "validate_public_dns"),
+               patch.object(w, "robots_allowed", return_value=True), patch.object(w, "pace_publisher"),
+               patch.object(w, "activity_before_request"), patch.object(w, "current_snapshot")]
+    with ExitStack() as stack:
+        for item in patches:
+            stack.enter_context(item)
+        with pytest.raises(w.PreviewError, match="^redirect_blocked$") as caught:
+            w.fetch_publisher("https://www.portland.gov/parks/find-park", "text/html", respect_robots=True,
+                              allowed_hosts=("www.portland.gov",), follow_redirects=False)
+    assert caught.value.redirect_to == "https://www.portland.gov/parks/search"
+    response.close.assert_called_once()
