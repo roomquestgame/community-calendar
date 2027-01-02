@@ -1155,8 +1155,15 @@ def _fetch_publisher_request(url: str, accept: str, *, respect_robots: bool = Fa
                         raise
                 if response.status_code in (301, 302, 303, 307, 308):
                     if not follow_redirects:
+                        # Diagnostic only (2027-01-01, Portland Parks): report where the
+                        # publisher pointed, as the urllib path does; nothing follows it.
+                        from urllib.parse import urljoin
+                        location = response.headers.get("Location")
                         response.close()
-                        raise PreviewError("redirect_blocked")
+                        error = PreviewError("redirect_blocked")
+                        error.redirect_to = (urljoin(current, location)
+                                             if isinstance(location, str) and 0 < len(location) <= 2000 else None)
+                        raise error
                     if calendar_form is not None or calendar_json is not None or localhop_app_id is not None or cardboard_arena_calendar or visit_raleigh_api or game_theory_key is not None or chapel_calendar_body is not None or comedyworx_instance is not None or brewing_instance is not None:
                         response.close()
                         raise PreviewError('calendar_render_redirect_blocked')
